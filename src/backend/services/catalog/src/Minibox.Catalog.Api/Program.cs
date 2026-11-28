@@ -10,6 +10,7 @@ using Minibox.Catalog.Api.Endpoints.Products;
 using Minibox.Catalog.Api.Endpoints.Taxa;
 using Minibox.Catalog.Application;
 using Minibox.Catalog.Infrastructure;
+using Minibox.Catalog.Infrastructure.Messaging;
 using Minibox.Catalog.Infrastructure.Persistence;
 using Npgsql;
 using Wolverine;
@@ -42,6 +43,7 @@ if (!MiniboxConfiguration.IsGeneratingOpenApi)
         o.Discovery.DisableConventionalDiscovery();
         o.UseMiniboxMessaging(appConnection, CatalogDbContext.Schema, new Uri(rabbitMq))
             .ReceiveLocaleChanges(o, CatalogDbContext.Schema);
+        o.PublishCatalogEvents();
     });
 builder.Services
     .AddMiniboxWeb()

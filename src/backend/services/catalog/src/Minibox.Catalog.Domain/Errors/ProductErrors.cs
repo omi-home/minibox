@@ -26,4 +26,29 @@ public static class ProductErrors
     public static readonly Error AttributeValueInvalid = Error.Validation("Product.AttributeValueInvalid",
         "Giá trị thuộc tính không hợp lệ: thuộc tính phải thuộc nhóm của sản phẩm, không lặp, không phải thuộc tính tạo biến thể; " +
         $"text 1..{Product.TextValueMaxLength} ký tự, number là số, boolean 'true'/'false', select đúng một mã cho phép, multi_select ít nhất một mã cho phép.");
+
+    /// <summary>Đổi nhóm của sản phẩm đã có biến thể.</summary>
+    public static readonly Error ProductTypeLocked = Error.Conflict("Product.ProductTypeLocked", "Sản phẩm đã có biến thể nên không đổi nhóm được.");
+
+    /// <summary>SKU sai dạng.</summary>
+    public static readonly Error SkuInvalid = Error.Validation("Product.SkuInvalid",
+        "SKU không hợp lệ: 1..64 ký tự chữ/số ASCII, '.', '_', '-', bắt đầu bằng chữ hoặc số (không phân biệt hoa thường).");
+
+    /// <summary>SKU đã được biến thể khác dùng (toàn hệ thống).</summary>
+    public static readonly Error SkuTaken = Error.Conflict("Product.SkuTaken", "SKU đã được dùng.");
+
+    /// <summary>Tổ hợp sai: thiếu/thừa thuộc tính tạo biến thể, thuộc tính lặp hoặc giá trị ngoài danh sách cho phép.</summary>
+    public static readonly Error VariantOptionsInvalid = Error.Validation("Product.VariantOptionsInvalid",
+        "Tổ hợp không hợp lệ: chọn đúng một giá trị cho phép cho mỗi thuộc tính tạo biến thể của nhóm, không thêm thuộc tính khác.");
+
+    /// <summary>Tổ hợp đã có biến thể trong sản phẩm.</summary>
+    public static readonly Error VariantCombinationTaken = Error.Conflict("Product.VariantCombinationTaken", "Tổ hợp này đã có biến thể.");
+
+    /// <summary>Dữ liệu riêng của biến thể sai.</summary>
+    public static readonly Error VariantDataInvalid = Error.Validation("Product.VariantDataInvalid",
+        $"Dữ liệu biến thể không hợp lệ: chế độ theo dõi sku/lot/serial, khối lượng/kích thước > 0, tối đa {Product.MaxVariantImages} ảnh, " +
+        $"khoá ảnh 1..{Product.ImageKeyMaxLength} ký tự.");
+
+    /// <summary>Không có biến thể theo Id trong sản phẩm.</summary>
+    public static readonly Error VariantNotFound = Error.NotFound("Product.VariantNotFound", "Không tìm thấy biến thể.");
 }

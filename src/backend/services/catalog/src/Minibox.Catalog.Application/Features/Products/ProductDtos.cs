@@ -37,6 +37,40 @@ public sealed record ProductAttributeDto(string Code, string[] Values)
         items?.Select(a => a is null ? null! : new AttributeValueInput(a.Code, a.Values ?? [])).ToArray() ?? [];
 }
 
+/// <summary>Giá trị chọn cho một thuộc tính tạo biến thể.</summary>
+/// <param name="Code">Mã thuộc tính tạo biến thể.</param>
+/// <param name="Value">Mã giá trị cho phép.</param>
+public sealed record VariantOptionDto(string Code, string Value)
+{
+    /// <summary>Chuyển sang đầu vào của aggregate.</summary>
+    /// <param name="items">Tổ hợp nhận từ client; <c>null</c> coi như rỗng.</param>
+    /// <returns>Tổ hợp cho <see cref="Product.AddVariant"/>.</returns>
+    public static VariantOptionInput[] ToDomain(IEnumerable<VariantOptionDto>? items) =>
+        items?.Select(o => o is null ? null! : new VariantOptionInput(o.Code, o.Value)).ToArray() ?? [];
+}
+
+/// <summary>Dữ liệu riêng sửa được của biến thể.</summary>
+/// <param name="TrackingMode">Chế độ theo dõi: <c>sku</c>, <c>lot</c> hoặc <c>serial</c>.</param>
+/// <param name="WeightGrams">Khối lượng (gram, &gt; 0).</param>
+/// <param name="LengthMm">Dài (mm, &gt; 0).</param>
+/// <param name="WidthMm">Rộng (mm, &gt; 0).</param>
+/// <param name="HeightMm">Cao (mm, &gt; 0).</param>
+/// <param name="Images">Khoá object ảnh trong bucket <c>catalog-files</c> theo thứ tự hiển thị.</param>
+public sealed record VariantDataDto(string TrackingMode, int? WeightGrams, int? LengthMm, int? WidthMm, int? HeightMm, string[] Images)
+{
+    /// <summary>Chuyển sang đầu vào của aggregate.</summary>
+    /// <returns>Dữ liệu cho <see cref="Product.AddVariant"/>/<see cref="Product.UpdateVariant"/>.</returns>
+    public VariantData ToDomain() => new(TrackingMode, WeightGrams, LengthMm, WidthMm, HeightMm, Images ?? []);
+}
+
+/// <summary>Biến thể của sản phẩm cho trang quản trị.</summary>
+/// <param name="Id">Id biến thể.</param>
+/// <param name="Sku">SKU.</param>
+/// <param name="Options">Tổ hợp theo thứ tự thuộc tính trong nhóm.</param>
+/// <param name="Active">Đang bán được; <c>false</c> = đã vô hiệu.</param>
+/// <param name="Data">Dữ liệu riêng.</param>
+public sealed record ProductVariantDto(Guid Id, string Sku, VariantOptionDto[] Options, bool Active, VariantDataDto Data);
+
 /// <summary>Luật chung cho dữ liệu vào của lệnh sản phẩm (chặn payload phình; chi tiết do aggregate kiểm).</summary>
 public static class ProductRules
 {
@@ -63,4 +97,11 @@ public static class ProductRules
     public static IRuleBuilderOptions<T, ProductAttributeDto[]> Attributes<T>(this IRuleBuilder<T, ProductAttributeDto[]> rule) =>
         rule.NotNull().Must(x => x.Length <= MaxAttributes && x.All(a => a is null || (a.Values?.Length ?? 0) <= MaxValues))
             .WithMessage($"Tối đa {MaxAttributes} thuộc tính, {MaxValues} giá trị mỗi thuộc tính.");
+
+    /// <summary>Thêm luật: có dữ liệu biến thể, tối đa <see cref="Product.MaxVariantImages"/> ảnh (chi tiết do aggregate kiểm).</summary>
+    /// <typeparam name="T">Kiểu lệnh.</typeparam>
+    /// <param name="rule">Luật trên trường dữ liệu biến thể.</param>
+    /// <returns>Luật để nối tiếp.</returns>
+    public static IRuleBuilderOptions<T, VariantDataDto> VariantData<T>(this IRuleBuilder<T, VariantDataDto> rule) =>
+        rule.NotNull().Must(x => (x.Images?.Length ?? 0) <= Product.MaxVariantImages).WithMessage($"Tối đa {Product.MaxVariantImages} ảnh.");
 }

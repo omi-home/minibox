@@ -12,6 +12,36 @@ public static class ProductStatuses
     public const string Draft = "draft";
 }
 
+/// <summary>Chế độ theo dõi tồn của biến thể (giá trị cột <c>product_variant.tracking_mode</c>, BRD BR-CAT-04).</summary>
+public static class TrackingModes
+{
+    /// <summary>Chỉ theo SKU (số lượng).</summary>
+    public const string Sku = "sku";
+
+    /// <summary>Theo lô.</summary>
+    public const string Lot = "lot";
+
+    /// <summary>Theo từng serial.</summary>
+    public const string Serial = "serial";
+
+    /// <summary>Mọi chế độ hợp lệ.</summary>
+    public static readonly IReadOnlyList<string> All = [Sku, Lot, Serial];
+}
+
+/// <summary>Giá trị chọn cho một thuộc tính tạo biến thể (đầu vào của <see cref="Product.AddVariant"/>).</summary>
+/// <param name="Code">Mã thuộc tính tạo biến thể của nhóm.</param>
+/// <param name="Value">Mã giá trị cho phép.</param>
+public sealed record VariantOptionInput(string Code, string Value);
+
+/// <summary>Dữ liệu riêng sửa được của biến thể (đầu vào của <see cref="Product.AddVariant"/>/<see cref="Product.UpdateVariant"/>).</summary>
+/// <param name="TrackingMode">Chế độ theo dõi (<see cref="TrackingModes"/>).</param>
+/// <param name="WeightGrams">Khối lượng (gram, &gt; 0); <c>null</c> = chưa có.</param>
+/// <param name="LengthMm">Dài (mm, &gt; 0); <c>null</c> = chưa có.</param>
+/// <param name="WidthMm">Rộng (mm, &gt; 0); <c>null</c> = chưa có.</param>
+/// <param name="HeightMm">Cao (mm, &gt; 0); <c>null</c> = chưa có.</param>
+/// <param name="Images">Khoá object ảnh trong bucket <c>catalog-files</c> theo thứ tự hiển thị.</param>
+public sealed record VariantData(string TrackingMode, int? WeightGrams, int? LengthMm, int? WidthMm, int? HeightMm, IReadOnlyList<string> Images);
+
 /// <summary>Nội dung dịch của sản phẩm ở một locale (đầu vào của <see cref="Product.Create"/>/<see cref="Product.Update"/>).</summary>
 /// <param name="Locale">Mã BCP 47.</param>
 /// <param name="Name">Tên hiển thị.</param>
@@ -29,7 +59,8 @@ public sealed record AttributeValueInput(string Code, IReadOnlyList<string> Valu
 /// <summary>Sản phẩm (bảng <c>product</c>, BRD BR-CAT-01/02): thuộc một nhóm (<see cref="ProductType"/>) và một danh mục, nhiều bộ sưu tập/thẻ
 /// (<c>product_taxon</c>); tên/mô tả/slug/SEO theo locale ở <c>product_translation</c>, slug cũ ở <c>product_slug_history</c>;
 /// giá trị thuộc tính mô tả ở <c>product_attribute_value</c>.</summary>
-/// <remarks>Thuộc tính tạo biến thể không đặt ở sản phẩm mà ở biến thể. Giá trị chuẩn hoá: number dạng invariant bỏ số 0 thừa,
+/// <remarks>Thuộc tính tạo biến thể không đặt ở sản phẩm mà ở biến thể (<see cref="Variants"/>, bảng <c>product_variant</c>): chỉ tổ hợp người dùng chọn
+/// mới thành biến thể, mỗi tổ hợp một lần, SKU duy nhất (trong sản phẩm kiểm ở đây, toàn hệ thống do repository + unique index). Giá trị chuẩn hoá: number dạng invariant bỏ số 0 thừa,
 /// boolean <c>true</c>/<c>false</c>, select/multi_select là mã giá trị cho phép (mỗi mã một dòng).</remarks>
 public sealed class Product : AggregateRoot<Guid>
 {
@@ -51,10 +82,17 @@ public sealed class Product : AggregateRoot<Guid>
     /// <summary>Độ dài tối đa của giá trị thuộc tính kiểu text.</summary>
     public const int TextValueMaxLength = 2000;
 
+    /// <summary>Số ảnh tối đa mỗi biến thể.</summary>
+    public const int MaxVariantImages = 20;
+
+    /// <summary>Độ dài tối đa của khoá ảnh.</summary>
+    public const int ImageKeyMaxLength = 500;
+
     readonly List<ProductTranslation> _translations = [];
     readonly List<ProductSlugRedirect> _slugHistory = [];
     readonly List<ProductAttributeValue> _attributeValues = [];
     readonly List<ProductTaxonLink> _taxa = [];
+    readonly List<ProductVariant> _variants = [];
 
     Product(Guid id) : base(id) { }
 
@@ -81,6 +119,9 @@ public sealed class Product : AggregateRoot<Guid>
 
     /// <summary>Liên kết bộ sưu tập/thẻ (dòng <c>product_taxon</c>).</summary>
     public IReadOnlyList<ProductTaxonLink> Taxa => _taxa;
+
+    /// <summary>Biến thể theo thứ tự tạo.</summary>
+    public IReadOnlyList<ProductVariant> Variants => _variants;
 
     /// <summary>Bộ sưu tập và thẻ đang gắn.</summary>
     public IReadOnlyList<Guid> TaxonIds => _taxa.Select(t => t.TaxonId).ToArray();
@@ -111,7 +152,7 @@ public sealed class Product : AggregateRoot<Guid>
     /// <param name="texts">Bộ bản dịch mới (thay hết bộ cũ).</param>
     /// <param name="values">Bộ giá trị thuộc tính mới (thay hết bộ cũ).</param>
     /// <param name="now">Thời điểm sửa.</param>
-    /// <returns>Thành công; lỗi như <see cref="Create"/>; lỗi thì không đổi gì.</returns>
+    /// <returns>Thành công; lỗi như <see cref="Create"/> hoặc <see cref="ProductErrors.ProductTypeLocked"/> (đổi nhóm khi đã có biến thể); lỗi thì không đổi gì.</returns>
     public Result Update(ProductType type, Guid categoryId, IReadOnlyCollection<ProductText> texts, IReadOnlyCollection<AttributeValueInput> values, DateTimeOffset now)
     {
         var set = Set(type, categoryId, texts, values, now);
@@ -131,6 +172,105 @@ public sealed class Product : AggregateRoot<Guid>
         Raise(new ProductTaxaChanged(Id, ids, now));
     }
 
+    /// <summary>Thêm biến thể cho một tổ hợp được chọn (đúng một giá trị cho mỗi thuộc tính tạo biến thể của nhóm; nhóm không có thì tổ hợp rỗng).
+    /// Biến thể mới đang hoạt động; phát <see cref="ProductVariantChanged"/>.</summary>
+    /// <param name="type">Nhóm hiện tại của sản phẩm.</param>
+    /// <param name="sku">SKU; được trim và viết hoa.</param>
+    /// <param name="options">Tổ hợp giá trị thuộc tính tạo biến thể.</param>
+    /// <param name="data">Dữ liệu riêng.</param>
+    /// <param name="now">Thời điểm tạo (sinh Id UUIDv7).</param>
+    /// <returns>Biến thể mới; lỗi <see cref="ProductErrors.SkuInvalid"/>, <see cref="ProductErrors.SkuTaken"/> (trùng trong sản phẩm),
+    /// <see cref="ProductErrors.VariantOptionsInvalid"/>, <see cref="ProductErrors.VariantDataInvalid"/> hoặc <see cref="ProductErrors.VariantCombinationTaken"/>.</returns>
+    /// <exception cref="ArgumentException">Khi <paramref name="type"/> không phải nhóm của sản phẩm.</exception>
+    public Result<ProductVariant> AddVariant(ProductType type, string sku, IReadOnlyCollection<VariantOptionInput> options, VariantData data, DateTimeOffset now)
+    {
+        if (type.Id != ProductTypeId)
+            throw new ArgumentException("Nhóm không khớp sản phẩm.", nameof(type));
+        var cleanSku = sku?.Trim().ToUpperInvariant();
+        if (cleanSku is null || !TextRules.Sku().IsMatch(cleanSku))
+            return ProductErrors.SkuInvalid;
+        if (_variants.Any(v => v.Sku == cleanSku))
+            return ProductErrors.SkuTaken;
+        var rows = ValidateOptions(type, options);
+        if (rows is null)
+            return ProductErrors.VariantOptionsInvalid;
+        var clean = ValidateData(data);
+        if (clean is null)
+            return ProductErrors.VariantDataInvalid;
+        if (_variants.Any(v => v.Options.Count == rows.Length && rows.All(r => v.Options.Any(o => o.AttributeId == r.AttributeId && o.Value == r.Value))))
+            return ProductErrors.VariantCombinationTaken;
+        var variant = new ProductVariant(Guid.CreateVersion7(now), cleanSku, rows, clean);
+        _variants.Add(variant);
+        RaiseVariantChanged(variant);
+        return variant;
+    }
+
+    /// <summary>Sửa dữ liệu riêng của biến thể (thay trọn); SKU và tổ hợp không đổi. Phát <see cref="ProductVariantChanged"/>.</summary>
+    /// <param name="variantId">Biến thể của sản phẩm.</param>
+    /// <param name="data">Dữ liệu mới.</param>
+    /// <returns>Thành công; lỗi <see cref="ProductErrors.VariantNotFound"/> hoặc <see cref="ProductErrors.VariantDataInvalid"/>; lỗi thì không đổi gì.</returns>
+    public Result UpdateVariant(Guid variantId, VariantData data)
+    {
+        var variant = _variants.FirstOrDefault(v => v.Id == variantId);
+        if (variant is null)
+            return ProductErrors.VariantNotFound;
+        var clean = ValidateData(data);
+        if (clean is null)
+            return ProductErrors.VariantDataInvalid;
+        variant.Set(clean);
+        RaiseVariantChanged(variant);
+        return Result.Success();
+    }
+
+    /// <summary>Vô hiệu (không đặt mới, không hiện để chọn) hoặc kích hoạt lại biến thể; idempotent. Đổi trạng thái thì phát <see cref="ProductVariantChanged"/>.</summary>
+    /// <param name="variantId">Biến thể của sản phẩm.</param>
+    /// <param name="active"><c>true</c> = kích hoạt, <c>false</c> = vô hiệu.</param>
+    /// <returns>Thành công; lỗi <see cref="ProductErrors.VariantNotFound"/>.</returns>
+    public Result SetVariantActive(Guid variantId, bool active)
+    {
+        var variant = _variants.FirstOrDefault(v => v.Id == variantId);
+        if (variant is null)
+            return ProductErrors.VariantNotFound;
+        if (variant.Active == active)
+            return Result.Success();
+        variant.Active = active;
+        RaiseVariantChanged(variant);
+        return Result.Success();
+    }
+
+    void RaiseVariantChanged(ProductVariant v) => Raise(new ProductVariantChanged(Id, v.Id, v.Sku,
+        v.Options.Select(o => new AttributeUsage(o.AttributeId, o.Value)).ToArray(), v.TrackingMode, v.Active, v.WeightGrams, v.LengthMm, v.WidthMm, v.HeightMm, v.Images));
+
+    // Đúng một giá trị cho phép cho mỗi thuộc tính tạo biến thể, không thừa; null nếu sai.
+    static ProductVariantOption[]? ValidateOptions(ProductType type, IReadOnlyCollection<VariantOptionInput>? options)
+    {
+        var input = (options ?? []).ToArray();
+        var variantAttributes = type.Attributes.Where(a => a.Variant).ToArray();
+        if (input.Length != variantAttributes.Length || input.Any(o => o is null))
+            return null;
+        var rows = new List<ProductVariantOption>();
+        foreach (var attribute in variantAttributes)
+        {
+            var chosen = input.Where(o => o.Code == attribute.Code).ToArray();
+            if (chosen.Length != 1 || attribute.Values.All(v => v.Code != chosen[0].Value))
+                return null;
+            rows.Add(new ProductVariantOption(attribute.Id, chosen[0].Value));
+        }
+        return rows.ToArray();
+    }
+
+    // Dữ liệu đã chuẩn hoá (ảnh trim, bỏ trùng); null nếu sai.
+    static VariantData? ValidateData(VariantData? d)
+    {
+        if (d is null || d.TrackingMode is null || !TrackingModes.All.Contains(d.TrackingMode)
+            || new[] { d.WeightGrams, d.LengthMm, d.WidthMm, d.HeightMm }.Any(x => x <= 0))
+            return null;
+        var images = (d.Images ?? []).Select(i => i?.Trim()).ToArray();
+        if (images.Length > MaxVariantImages || images.Any(i => string.IsNullOrEmpty(i) || i.Length > ImageKeyMaxLength))
+            return null;
+        return d with { Images = images.Distinct().ToArray()! };
+    }
+
     /// <summary>Liệt kê thuộc tính mô tả bắt buộc của nhóm mà sản phẩm chưa có giá trị (kiểm khi gửi duyệt).</summary>
     /// <param name="type">Nhóm hiện tại của sản phẩm.</param>
     /// <returns>Mã thuộc tính theo thứ tự trong nhóm; rỗng = đủ.</returns>
@@ -145,6 +285,8 @@ public sealed class Product : AggregateRoot<Guid>
     Result<(ProductText[] Texts, AttributeValueInput[] Values)> Set(ProductType type, Guid categoryId, IReadOnlyCollection<ProductText> texts,
         IReadOnlyCollection<AttributeValueInput> values, DateTimeOffset now)
     {
+        if (_variants.Count > 0 && type.Id != ProductTypeId)
+            return ProductErrors.ProductTypeLocked;
         var cleanTexts = ValidateTexts(texts);
         if (cleanTexts.IsFailure)
             return cleanTexts.Error;
@@ -296,6 +438,81 @@ public sealed class ProductTaxonLink
     /// <summary>Taxon.</summary>
     public Guid TaxonId { get; private set; }
 }
+
+/// <summary>Biến thể của sản phẩm (dòng <c>product_variant</c>, SKU duy nhất toàn hệ thống); tổ hợp ở <c>product_variant_option</c>.</summary>
+public sealed class ProductVariant
+{
+    readonly List<ProductVariantOption> _options = [];
+
+    ProductVariant() { }
+
+    internal ProductVariant(Guid id, string sku, IEnumerable<ProductVariantOption> options, VariantData data)
+    {
+        (Id, Sku, Active) = (id, sku, true);
+        _options.AddRange(options);
+        Set(data);
+    }
+
+    /// <summary>Id (UUIDv7); service khác tham chiếu biến thể bằng Id này.</summary>
+    public Guid Id { get; private set; }
+
+    /// <summary>SKU (chữ hoa), không đổi sau khi tạo.</summary>
+    public string Sku { get; private set; } = "";
+
+    /// <summary>Chế độ theo dõi (<see cref="TrackingModes"/>).</summary>
+    public string TrackingMode { get; private set; } = TrackingModes.Sku;
+
+    /// <summary>Đang bán được; <c>false</c> = đã vô hiệu (không đặt mới, không hiện để chọn).</summary>
+    public bool Active { get; internal set; }
+
+    /// <summary>Khối lượng (gram).</summary>
+    public int? WeightGrams { get; private set; }
+
+    /// <summary>Dài (mm).</summary>
+    public int? LengthMm { get; private set; }
+
+    /// <summary>Rộng (mm).</summary>
+    public int? WidthMm { get; private set; }
+
+    /// <summary>Cao (mm).</summary>
+    public int? HeightMm { get; private set; }
+
+    /// <summary>Khoá object ảnh theo thứ tự hiển thị.</summary>
+    public string[] Images { get; private set; } = [];
+
+    /// <summary>Tổ hợp giá trị thuộc tính tạo biến thể (không đổi sau khi tạo).</summary>
+    public IReadOnlyList<ProductVariantOption> Options => _options;
+
+    internal void Set(VariantData d) =>
+        (TrackingMode, WeightGrams, LengthMm, WidthMm, HeightMm, Images) = (d.TrackingMode, d.WeightGrams, d.LengthMm, d.WidthMm, d.HeightMm, d.Images.ToArray());
+}
+
+/// <summary>Một giá trị trong tổ hợp của biến thể (dòng <c>product_variant_option</c>, khoá <c>(variant_id, attribute_id)</c>).</summary>
+public sealed class ProductVariantOption
+{
+    internal ProductVariantOption(Guid attributeId, string value) => (AttributeId, Value) = (attributeId, value);
+
+    /// <summary>Thuộc tính tạo biến thể của nhóm.</summary>
+    public Guid AttributeId { get; private set; }
+
+    /// <summary>Mã giá trị cho phép.</summary>
+    public string Value { get; private set; }
+}
+
+/// <summary>Biến thể vừa được tạo, sửa hoặc đổi trạng thái hoạt động; mang trạng thái đầy đủ (ghi audit, phát <c>catalog.VariantChanged.v1</c>).</summary>
+/// <param name="ProductId">Sản phẩm.</param>
+/// <param name="VariantId">Biến thể.</param>
+/// <param name="Sku">SKU.</param>
+/// <param name="Options">Tổ hợp (thuộc tính, mã giá trị).</param>
+/// <param name="TrackingMode">Chế độ theo dõi.</param>
+/// <param name="Active">Đang bán được.</param>
+/// <param name="WeightGrams">Khối lượng (gram).</param>
+/// <param name="LengthMm">Dài (mm).</param>
+/// <param name="WidthMm">Rộng (mm).</param>
+/// <param name="HeightMm">Cao (mm).</param>
+/// <param name="Images">Khoá object ảnh.</param>
+public sealed record ProductVariantChanged(Guid ProductId, Guid VariantId, string Sku, IReadOnlyList<AttributeUsage> Options, string TrackingMode, bool Active,
+    int? WeightGrams, int? LengthMm, int? WidthMm, int? HeightMm, IReadOnlyList<string> Images) : IDomainEvent;
 
 /// <summary>Sản phẩm nháp vừa được tạo (ghi audit).</summary>
 /// <param name="ProductId">Id.</param>

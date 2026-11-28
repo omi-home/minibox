@@ -19,6 +19,7 @@ using Minibox.Catalog.Application.Features.Categories.Queries.GetCategoryTree;
 using Minibox.Catalog.Application.Features.Categories.Queries.ListCategoryTree;
 using Minibox.Catalog.Application.Abstractions;
 using Minibox.Catalog.Application.Features.Taxa.Queries.GetTaxa;
+using Minibox.Catalog.Infrastructure.Messaging;
 using Npgsql;
 using Testcontainers.PostgreSql;
 using Testcontainers.RabbitMq;
@@ -525,6 +526,182 @@ public sealed class ApiHostTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, (await Client(other).PutAsJsonAsync($"/admin/products/{id}", body, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await Client(other).GetAsync($"/admin/products/{id}", Ct)).StatusCode);
         Assert.Equal(0L, await Scalar("SELECT count(*) FROM product_translation WHERE slug = 's4-x'"));
+    }
+
+    // ---- Biến thể (#488) ----
+
+    async Task<Guid> VariantProduct(string prefix)
+    {
+        var typeResponse = await Client(AttributeManager).PostAsJsonAsync("/admin/product-types", Lamp(prefix + "-type", variant: true), Ct);
+        var type = await typeResponse.Content.ReadFromJsonAsync<Guid>(Ct);
+        var response = await Client(Editor).PostAsJsonAsync("/admin/products",
+            ProductBody(type, await Create(prefix + "-cat"), prefix, [new { code = "wattage", values = new[] { "5" } }]), Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<Guid>(Ct);
+    }
+
+    static object VariantData(string trackingMode = "sku") =>
+        new { trackingMode, weightGrams = 250, lengthMm = 100, widthMm = 100, heightMm = 200, images = new[] { "lamp/1.webp" } };
+
+    async Task<HttpResponseMessage> AddVariant(Guid product, string sku, string power, string trackingMode = "sku", string? token = null) =>
+        await Client(token ?? Editor).PostAsJsonAsync($"/admin/products/{product}/variants", new
+        {
+            sku,
+            options = new[] { new { code = "power-source", value = power } },
+            data = VariantData(trackingMode),
+            version = (await Product(product)).Version,
+        }, Ct);
+
+    [Fact(DisplayName = "ac237_1: SKU duy nhất toàn hệ thống — tạo trùng ở sản phẩm khác (khác hoa thường) bị 409, SKU sai dạng 400, không ghi thêm")]
+    public async Task ac237_1_sku_unique_system_wide()
+    {
+        var (a, b) = (await VariantProduct("v1-a"), await VariantProduct("v1-b"));
+        Assert.Equal(HttpStatusCode.OK, (await AddVariant(a, "V1-LAMP-USB", "usb")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await AddVariant(b, "v1-lamp-usb", "usb")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await AddVariant(b, "V1 LAMP", "usb")).StatusCode);
+        Assert.Equal(1L, await Scalar("SELECT count(*) FROM product_variant WHERE sku LIKE 'V1%'"));
+        Assert.Equal("V1-LAMP-USB", Assert.Single((await Product(a)).Variants).Sku);
+    }
+
+    [Fact(DisplayName = "ac237_2: chỉ tổ hợp được chọn thành biến thể (1 trong 2 giá trị, không sinh tự động); tổ hợp lặp 409, giá trị ngoài danh sách 400")]
+    public async Task ac237_2_only_chosen_combination()
+    {
+        var product = await VariantProduct("v2");
+        Assert.Equal(HttpStatusCode.OK, (await AddVariant(product, "V2-USB", "usb")).StatusCode);
+        var variant = Assert.Single((await Product(product)).Variants);
+        Assert.Equal([("power-source", "usb")], variant.Options.Select(o => (o.Code, o.Value)));
+        Assert.Equal(HttpStatusCode.Conflict, (await AddVariant(product, "V2-USB-2", "usb")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await AddVariant(product, "V2-SOLAR", "solar")).StatusCode);
+        Assert.Equal(1L, await Scalar($"SELECT count(*) FROM product_variant WHERE product_id = '{product}'"));
+        Assert.Equal(1L, await Scalar($"SELECT count(*) FROM audit_log WHERE action = 'ProductVariantChanged' AND aggregate_id = '{product}'"));
+    }
+
+    [Fact(DisplayName = "ac237_3: vô hiệu biến thể lưu active=false và phát catalog.VariantChanged.v1 (active=false, khớp JSON Schema) cho giỏ/shop; kích hoạt lại được")]
+    public async Task ac237_3_deactivated_variant_published()
+    {
+        const string queue = "catalog-variant-changed-capture";
+        var factory = new RabbitMQ.Client.ConnectionFactory { Uri = new Uri(_mq.GetConnectionString()) };
+        await using var conn = await factory.CreateConnectionAsync(Ct);
+        await using var channel = await conn.CreateChannelAsync(cancellationToken: Ct);
+        await channel.ExchangeDeclareAsync(CatalogMessaging.VariantChangedExchange, "fanout", durable: true, autoDelete: false, cancellationToken: Ct);
+        await channel.QueueDeclareAsync(queue, durable: true, exclusive: false, autoDelete: false, cancellationToken: Ct);
+        await channel.QueueBindAsync(queue, CatalogMessaging.VariantChangedExchange, "", cancellationToken: Ct);
+
+        var product = await VariantProduct("v3");
+        var id = await (await AddVariant(product, "V3-USB", "usb")).Content.ReadFromJsonAsync<Guid>(Ct);
+        var p = await Product(product);
+        var client = Client(Editor);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync($"/admin/products/{product}/variants/{id}/active", new { active = false, p.Version }, Ct)).StatusCode);
+        Assert.False(Assert.Single((await Product(product)).Variants).Active);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync($"/admin/products/{product}/variants/{Guid.CreateVersion7()}/active",
+            new { active = false, (await Product(product)).Version }, Ct)).StatusCode);
+
+        var messages = new List<JsonElement>();
+        for (var until = DateTime.UtcNow.AddSeconds(15); messages.Count < 2 && DateTime.UtcNow < until; await Task.Delay(100, Ct))
+            if (await channel.BasicGetAsync(queue, autoAck: true, Ct) is { } msg)
+            {
+                var json = System.Text.Encoding.UTF8.GetString(msg.Body.Span);
+                var result = VariantSchema.Evaluate(JsonDocument.Parse(json).RootElement);
+                Assert.True(result.IsValid, json);
+                messages.Add(JsonDocument.Parse(json).RootElement.Clone());
+            }
+        Assert.Equal([true, false], messages.Select(m => m.GetProperty("active").GetBoolean()));
+        Assert.Equal(("V3-USB", id), (messages[1].GetProperty("sku").GetString(), messages[1].GetProperty("variantId").GetGuid()));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync($"/admin/products/{product}/variants/{id}/active",
+            new { active = true, (await Product(product)).Version }, Ct)).StatusCode);
+        Assert.True(Assert.Single((await Product(product)).Variants).Active);
+    }
+
+    static readonly Json.Schema.JsonSchema VariantSchema = LoadSchema("catalog.VariantChanged.v1.json");
+
+    static Json.Schema.JsonSchema LoadSchema(string name)
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+            if (File.Exists(Path.Combine(dir.FullName, "contracts", "events", name)))
+                return Json.Schema.JsonSchema.FromFile(Path.Combine(dir.FullName, "contracts", "events", name));
+        throw new FileNotFoundException(name);
+    }
+
+    [Fact(DisplayName = "Schema catalog.VariantChanged.v1 chặn message lệch: thiếu trường, SKU chữ thường, chế độ theo dõi lạ, thêm trường lạ")]
+    public void variant_schema_rejects_drift()
+    {
+        bool Valid(string json) => VariantSchema.Evaluate(JsonDocument.Parse(json).RootElement).IsValid;
+        const string id = "0193a6f0-0000-7000-8000-000000000001";
+        Assert.True(Valid($$"""{"variantId":"{{id}}","productId":"{{id}}","sku":"A-1","trackingMode":"lot","active":true,"weightGrams":null}"""));
+        Assert.False(Valid($$"""{"variantId":"{{id}}","productId":"{{id}}","sku":"A-1","active":true}"""));
+        Assert.False(Valid($$"""{"variantId":"{{id}}","productId":"{{id}}","sku":"a-1","trackingMode":"lot","active":true}"""));
+        Assert.False(Valid($$"""{"variantId":"{{id}}","productId":"{{id}}","sku":"A-1","trackingMode":"batch","active":true}"""));
+        Assert.False(Valid($$"""{"variantId":"{{id}}","productId":"{{id}}","sku":"A-1","trackingMode":"lot","active":true,"price":1}"""));
+    }
+
+    [Fact(DisplayName = "ac237_4: biến thể lưu chế độ theo dõi sku/lot/serial (đọc lại đúng, sửa được); chế độ khác 400; dữ liệu riêng lưu khối lượng/kích thước/ảnh")]
+    public async Task ac237_4_tracking_mode_stored()
+    {
+        var product = await VariantProduct("v4");
+        var id = await (await AddVariant(product, "V4-USB", "usb", "serial")).Content.ReadFromJsonAsync<Guid>(Ct);
+        var variant = Assert.Single((await Product(product)).Variants);
+        Assert.Equal(("serial", 250, 200), (variant.Data.TrackingMode, variant.Data.WeightGrams, variant.Data.HeightMm));
+        Assert.Equal(["lamp/1.webp"], variant.Data.Images);
+        Assert.Equal(HttpStatusCode.BadRequest, (await AddVariant(product, "V4-BAT", "battery", "batch")).StatusCode);
+
+        var client = Client(Editor);
+        var update = new { data = VariantData("lot"), (await Product(product)).Version };
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync($"/admin/products/{product}/variants/{id}", update, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync($"/admin/products/{product}/variants/{id}", update, Ct)).StatusCode);
+        Assert.Equal("lot", Assert.Single((await Product(product)).Variants).Data.TrackingMode);
+        Assert.Equal("lot", await Text($"SELECT tracking_mode FROM product_variant WHERE id = '{id}'"));
+    }
+
+    [Fact(DisplayName = "Nhóm sản phẩm: không bỏ giá trị hoặc tắt cờ tạo biến thể của thuộc tính đang được biến thể dùng (409); sản phẩm có biến thể không đổi nhóm (409)")]
+    public async Task variant_locks_attribute_and_type()
+    {
+        var product = await VariantProduct("v5");
+        Assert.Equal(HttpStatusCode.OK, (await AddVariant(product, "V5-USB", "usb")).StatusCode);
+        var p = await Product(product);
+        var row = await ProductType(p.ProductTypeId);
+        object Body(bool variant, params string[] codes) => new
+        {
+            sortOrder = 0, names = new[] { new { locale = "vi", label = "Đèn" } }, version = row.Version,
+            attributes = new object[]
+            {
+                new
+                {
+                    code = "power-source", dataType = "select", required = true, variant, labels = new[] { new { locale = "vi", label = "Nguồn" } },
+                    values = codes.Select(c => new { code = c, labels = new[] { new { locale = "vi", label = c } } }).ToArray(),
+                },
+                new { code = "wattage", dataType = "number", unit = "W", required = false, variant = false, labels = new[] { new { locale = "vi", label = "W" } }, values = Array.Empty<object>() },
+            },
+        };
+        var client = Client(AttributeManager);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync($"/admin/product-types/{p.ProductTypeId}", Body(true, "battery"), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync($"/admin/product-types/{p.ProductTypeId}", Body(false, "usb"), Ct)).StatusCode);
+
+        var otherType = await NewProductType("v5-other");
+        Assert.Equal(HttpStatusCode.Conflict, (await Client(Editor).PutAsJsonAsync($"/admin/products/{product}",
+            ProductBody(otherType, p.CategoryId, "v5", version: p.Version), Ct)).StatusCode);
+    }
+
+    [Fact(DisplayName = "ac236_4: thiếu quyền catalog.product.manage 403 khi tạo/sửa/vô hiệu biến thể; 401 khi chưa đăng nhập")]
+    public async Task variant_writes_require_permission()
+    {
+        var product = await VariantProduct("v6");
+        var id = await (await AddVariant(product, "V6-USB", "usb")).Content.ReadFromJsonAsync<Guid>(Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, (await AddVariant(product, "V6-BAT", "battery", token: AttributeManager)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client().PostAsJsonAsync($"/admin/products/{product}/variants", new { sku = "V6-X" }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Client(AttributeManager).PutAsJsonAsync($"/admin/products/{product}/variants/{id}",
+            new { data = VariantData(), version = 0 }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Client(AttributeManager).PutAsJsonAsync($"/admin/products/{product}/variants/{id}/active",
+            new { active = false, version = 0 }, Ct)).StatusCode);
+        Assert.Equal(1L, await Scalar($"SELECT count(*) FROM product_variant WHERE product_id = '{product}' AND active"));
+    }
+
+    async Task<string> Text(string sql)
+    {
+        await using var c = new NpgsqlConnection(Connection);
+        await c.OpenAsync(Ct);
+        await using var cmd = new NpgsqlCommand(sql, c);
+        return (string)(await cmd.ExecuteScalarAsync(Ct))!;
     }
 
     async Task<long> Scalar(string sql)

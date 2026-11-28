@@ -18,7 +18,11 @@ public sealed class ProductTypeRepository(CatalogDbContext db) : EfRepository<Pr
     public async Task<AttributeUsage[]> UsageAsync(Guid productTypeId, CancellationToken cancellationToken = default)
     {
         var attributeIds = Set.AsNoTracking().Where(t => t.Id == productTypeId).SelectMany(t => t.Attributes).Select(a => a.Id);
-        return await Db.Set<Product>().AsNoTracking().SelectMany(p => p.AttributeValues).Where(v => attributeIds.Contains(v.AttributeId))
+        var products = Db.Set<Product>().AsNoTracking();
+        var values = await products.SelectMany(p => p.AttributeValues).Where(v => attributeIds.Contains(v.AttributeId))
             .Select(v => new AttributeUsage(v.AttributeId, v.Value)).Distinct().ToArrayAsync(cancellationToken);
+        var options = await products.SelectMany(p => p.Variants).SelectMany(v => v.Options).Where(o => attributeIds.Contains(o.AttributeId))
+            .Select(o => new AttributeUsage(o.AttributeId, o.Value)).Distinct().ToArrayAsync(cancellationToken);
+        return [.. values, .. options];
     }
 }

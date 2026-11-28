@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://minibox.vn/contracts/events/catalog.VariantChanged.v1.json",
+  "title": "catalog.VariantChanged.v1",
+  "description": "Biến thể vừa được tạo, sửa dữ liệu riêng hoặc vô hiệu/kích hoạt lại. Mang trạng thái đầy đủ để service khác giữ bản sao (ghi đè theo variantId).",
+  "type": "object",
+  "required": ["variantId", "productId", "sku", "trackingMode", "active"],
+  "additionalProperties": false,
+  "properties": {
+    "variantId": { "type": "string", "format": "uuid", "description": "Id biến thể (UUIDv7)." },
+    "productId": { "type": "string", "format": "uuid", "description": "Sản phẩm chứa biến thể." },
+    "sku": { "type": "string", "pattern": "^[A-Z0-9][A-Z0-9._-]{0,63}$", "description": "SKU duy nhất toàn hệ thống, không đổi sau khi tạo." },
+    "trackingMode": { "enum": ["sku", "lot", "serial"], "description": "Chế độ theo dõi tồn." },
+    "active": { "type": "boolean", "description": "false = đã vô hiệu: không thêm vào giỏ, không hiện để chọn trên shop." },
+    "weightGrams": { "type": ["integer", "null"], "exclusiveMinimum": 0, "description": "Khối lượng (gram)." },
+    "lengthMm": { "type": ["integer", "null"], "exclusiveMinimum": 0, "description": "Dài (mm)." },
+    "widthMm": { "type": ["integer", "null"], "exclusiveMinimum": 0, "description": "Rộng (mm)." },
+    "heightMm": { "type": ["integer", "null"], "exclusiveMinimum": 0, "description": "Cao (mm)." }
+  }
+}

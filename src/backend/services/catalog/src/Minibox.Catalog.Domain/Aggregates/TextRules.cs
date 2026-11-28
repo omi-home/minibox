@@ -15,4 +15,8 @@ internal static partial class TextRules
     // Mã ổn định (nhóm, thuộc tính, giá trị): ASCII chữ thường/số, bắt đầu bằng chữ, nối bằng '-'.
     [GeneratedRegex(@"^[a-z][a-z0-9]*(-[a-z0-9]+)*\z")]
     internal static partial Regex Code();
+
+    // SKU: ASCII chữ hoa/số, bắt đầu bằng chữ/số, có thể chứa '.', '_', '-'; tối đa 64 ký tự (đã trim + viết hoa trước khi kiểm).
+    [GeneratedRegex(@"^[A-Z0-9][A-Z0-9._-]{0,63}\z")]
+    internal static partial Regex Sku();
 }
