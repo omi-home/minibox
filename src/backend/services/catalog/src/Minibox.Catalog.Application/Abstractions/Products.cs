@@ -13,6 +13,13 @@ public interface IProductRepository : IRepository<Product, Guid>
     /// <param name="cancellationToken">Huỷ thao tác.</param>
     /// <returns><c>true</c> nếu trùng.</returns>
     Task<bool> AnySlugTakenAsync(Guid productId, IReadOnlyCollection<ProductText> texts, CancellationToken cancellationToken = default);
+
+    /// <summary>Kiểm SKU đã được biến thể khác dùng (mọi sản phẩm, kể cả biến thể đã vô hiệu).</summary>
+    /// <param name="variantId">Biến thể đang ghi (bỏ qua chính nó).</param>
+    /// <param name="sku">SKU đã chuẩn hoá.</param>
+    /// <param name="cancellationToken">Huỷ thao tác.</param>
+    /// <returns><c>true</c> nếu trùng.</returns>
+    Task<bool> SkuTakenAsync(Guid variantId, string sku, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Chi tiết sản phẩm cho trang quản trị.</summary>
@@ -24,8 +31,9 @@ public interface IProductRepository : IRepository<Product, Guid>
 /// <param name="Translations">Bản dịch.</param>
 /// <param name="Attributes">Giá trị thuộc tính theo thứ tự trong nhóm.</param>
 /// <param name="TaxonIds">Bộ sưu tập và thẻ đang gắn.</param>
+/// <param name="Variants">Biến thể theo thứ tự tạo (kể cả đã vô hiệu).</param>
 public sealed record ProductAdminDetail(Guid Id, Guid ProductTypeId, Guid CategoryId, string Status, long Version,
-    ProductTranslationDto[] Translations, ProductAttributeDto[] Attributes, Guid[] TaxonIds);
+    ProductTranslationDto[] Translations, ProductAttributeDto[] Attributes, Guid[] TaxonIds, ProductVariantDto[] Variants);
 
 /// <summary>Port đọc sản phẩm (phía query): Infrastructure chiếu thẳng ra DTO, không tải aggregate.</summary>
 public interface IProductReadService

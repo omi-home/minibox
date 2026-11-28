@@ -21,6 +21,12 @@ public sealed class ProductReadService(CatalogDbContext db) : IProductReadServic
                     .Select(t => new ProductTranslationDto(t.Locale, t.Name, t.Description, t.Slug, t.SeoTitle, t.SeoDescription)).ToArray(),
                 Values = x.AttributeValues.Select(v => new { v.AttributeId, v.Value }).ToArray(),
                 TaxonIds = x.Taxa.Select(t => t.TaxonId).ToArray(),
+                Variants = x.Variants.OrderBy(v => v.Id).Select(v => new
+                {
+                    v.Id, v.Sku, v.Active,
+                    Data = new VariantDataDto(v.TrackingMode, v.WeightGrams, v.LengthMm, v.WidthMm, v.HeightMm, v.Images),
+                    Options = v.Options.Select(o => new { o.AttributeId, o.Value }).ToArray(),
+                }).ToArray(),
             })
             .SingleOrDefaultAsync(cancellationToken);
         if (p is null)
@@ -31,6 +37,10 @@ public sealed class ProductReadService(CatalogDbContext db) : IProductReadServic
         var values = attributes.OrderBy(a => a.SortOrder)
             .Select(a => new ProductAttributeDto(a.Code, p.Values.Where(v => v.AttributeId == a.Id).Select(v => v.Value).Order(StringComparer.Ordinal).ToArray()))
             .Where(a => a.Values.Length > 0).ToArray();
-        return new ProductAdminDetail(p.Id, p.ProductTypeId, p.CategoryId, p.Status, p.Version, p.Translations, values, p.TaxonIds);
+        var ordered = attributes.OrderBy(a => a.SortOrder).ToArray();
+        var variants = p.Variants.Select(v => new ProductVariantDto(v.Id, v.Sku,
+            ordered.SelectMany(a => v.Options.Where(o => o.AttributeId == a.Id).Select(o => new VariantOptionDto(a.Code, o.Value))).ToArray(),
+            v.Active, v.Data)).ToArray();
+        return new ProductAdminDetail(p.Id, p.ProductTypeId, p.CategoryId, p.Status, p.Version, p.Translations, values, p.TaxonIds, variants);
     }
 }

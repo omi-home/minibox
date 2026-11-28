@@ -5,7 +5,10 @@ using Minibox.BuildingBlocks.Web;
 using Minibox.Catalog.Application;
 using Minibox.Catalog.Application.Abstractions;
 using Minibox.Catalog.Application.Features.Products;
+using Minibox.Catalog.Application.Features.Products.Commands.AddVariant;
 using Minibox.Catalog.Application.Features.Products.Commands.CreateProduct;
+using Minibox.Catalog.Application.Features.Products.Commands.SetVariantActive;
+using Minibox.Catalog.Application.Features.Products.Commands.UpdateVariant;
 using Minibox.Catalog.Application.Features.Products.Commands.UpdateProduct;
 using Minibox.Catalog.Application.Features.Products.Queries.GetProduct;
 
@@ -26,10 +29,28 @@ public sealed record CreateProductRequest(Guid ProductTypeId, Guid CategoryId, P
 /// <param name="Version">Phiên bản lúc tải.</param>
 public sealed record UpdateProductRequest(Guid ProductTypeId, Guid CategoryId, ProductTranslationDto[] Translations, ProductAttributeDto[] Attributes, long Version);
 
+/// <summary>Thân request tạo biến thể.</summary>
+/// <param name="Sku">SKU, duy nhất toàn hệ thống.</param>
+/// <param name="Options">Tổ hợp được chọn.</param>
+/// <param name="Data">Dữ liệu riêng.</param>
+/// <param name="Version">Phiên bản sản phẩm lúc tải.</param>
+public sealed record AddVariantRequest(string Sku, VariantOptionDto[] Options, VariantDataDto Data, long Version);
+
+/// <summary>Thân request sửa dữ liệu riêng của biến thể.</summary>
+/// <param name="Data">Dữ liệu mới (thay trọn).</param>
+/// <param name="Version">Phiên bản sản phẩm lúc tải.</param>
+public sealed record UpdateVariantRequest(VariantDataDto Data, long Version);
+
+/// <summary>Thân request vô hiệu/kích hoạt biến thể.</summary>
+/// <param name="Active"><c>true</c> = kích hoạt, <c>false</c> = vô hiệu.</param>
+/// <param name="Version">Phiên bản sản phẩm lúc tải.</param>
+public sealed record SetVariantActiveRequest(bool Active, long Version);
+
 /// <summary>Endpoint sản phẩm (Minimal API mỏng): request → command/query qua <see cref="ISender"/> → <c>Result</c> → HTTP/ProblemDetails.</summary>
 public static class ProductEndpoints
 {
-    /// <summary>Map <c>POST /admin/products</c>, <c>GET|PUT /admin/products/{id}</c> (quyền <see cref="CatalogPermissions.ProductManage"/>).</summary>
+    /// <summary>Map <c>POST /admin/products</c>, <c>GET|PUT /admin/products/{id}</c>, <c>POST /admin/products/{id}/variants</c>,
+    /// <c>PUT /admin/products/{id}/variants/{variantId}</c> và <c>…/active</c> (quyền <see cref="CatalogPermissions.ProductManage"/>).</summary>
     /// <param name="endpoints">Bộ định tuyến.</param>
     /// <returns><paramref name="endpoints"/> để gọi tiếp.</returns>
     public static IEndpointRouteBuilder MapProductEndpoints(this IEndpointRouteBuilder endpoints)
@@ -44,6 +65,16 @@ public static class ProductEndpoints
             .Produces<ProductAdminDetail>();
         admin.MapPut("{id:guid}", async (Guid id, UpdateProductRequest body, ISender sender, CancellationToken ct) =>
                 (await sender.Send(new UpdateProduct(id, body.ProductTypeId, body.CategoryId, body.Translations, body.Attributes, body.Version), ct)).ToHttpResult())
+            .Produces(StatusCodes.Status204NoContent);
+        admin.MapPost("{id:guid}/variants", async (Guid id, AddVariantRequest body, [FromHeader(Name = IdempotencyKey.HeaderName)] string idempotencyKey,
+                ISender sender, CancellationToken ct) =>
+                (await sender.Send(new AddVariant(id, body.Sku, body.Options, body.Data, body.Version, idempotencyKey), ct)).ToHttpResult())
+            .Produces<Guid>();
+        admin.MapPut("{id:guid}/variants/{variantId:guid}", async (Guid id, Guid variantId, UpdateVariantRequest body, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new UpdateVariant(id, variantId, body.Data, body.Version), ct)).ToHttpResult())
+            .Produces(StatusCodes.Status204NoContent);
+        admin.MapPut("{id:guid}/variants/{variantId:guid}/active", async (Guid id, Guid variantId, SetVariantActiveRequest body, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new SetVariantActive(id, variantId, body.Active, body.Version), ct)).ToHttpResult())
             .Produces(StatusCodes.Status204NoContent);
         return endpoints;
     }

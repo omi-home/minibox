@@ -18,4 +18,9 @@ public sealed class ProductRepository(CatalogDbContext db) : EfRepository<Produc
             .Where(t => slugs.Contains(t.Slug)).Select(t => new { t.Locale, t.Slug }).ToListAsync(cancellationToken);
         return taken.Any(t => texts.Any(x => x.Locale == t.Locale && x.Slug == t.Slug));
     }
+
+    /// <inheritdoc/>
+    /// <remarks>ponytail: kiểm trước khi ghi; hai lệnh song song cùng SKU ở hai sản phẩm vẫn vỡ unique index <c>product_variant_sku</c> (500, không ghi trùng).</remarks>
+    public Task<bool> SkuTakenAsync(Guid variantId, string sku, CancellationToken cancellationToken = default) =>
+        Set.AsNoTracking().SelectMany(p => p.Variants).AnyAsync(v => v.Sku == sku && v.Id != variantId, cancellationToken);
 }

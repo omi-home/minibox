@@ -51,7 +51,7 @@ public sealed record AttributeValueSpec(string Code, IReadOnlyList<LocalizedLabe
 public sealed record AttributeSpec(string Code, string DataType, string? Unit, bool Required, bool Variant,
     IReadOnlyList<LocalizedLabel> Labels, IReadOnlyList<AttributeValueSpec> Values);
 
-/// <summary>Một giá trị sản phẩm đang dùng thuộc tính (đầu vào kiểm của <see cref="ProductType.Update"/>).</summary>
+/// <summary>Một giá trị sản phẩm hoặc biến thể đang dùng thuộc tính (đầu vào kiểm của <see cref="ProductType.Update"/>).</summary>
 /// <param name="AttributeId">Thuộc tính.</param>
 /// <param name="Value">Giá trị đã chuẩn hoá (mã giá trị với select/multi_select).</param>
 public sealed record AttributeUsage(Guid AttributeId, string Value);
@@ -122,11 +122,12 @@ public sealed class ProductType : AggregateRoot<Guid>
     /// <param name="names">Tên mới theo locale (thay hết bộ cũ), bắt buộc có <c>vi</c>.</param>
     /// <param name="attributes">Bộ thuộc tính mới (thay hết bộ cũ).</param>
     /// <param name="now">Thời điểm sửa (sinh Id cho thuộc tính/giá trị mới).</param>
-    /// <param name="inUse">Giá trị sản phẩm đang dùng thuộc tính của nhóm; <c>null</c> = chưa dùng.</param>
+    /// <param name="inUse">Giá trị sản phẩm/biến thể đang dùng thuộc tính của nhóm; <c>null</c> = chưa dùng.</param>
     /// <returns>Thành công; lỗi <see cref="ProductTypeErrors.Archived"/>, <see cref="ProductTypeErrors.TranslationInvalid"/>,
     /// <see cref="ProductTypeErrors.DefaultTranslationMissing"/>, <see cref="ProductTypeErrors.AttributeInvalid"/>,
     /// <see cref="ProductTypeErrors.VariantRequiresSelect"/> hoặc <see cref="ProductTypeErrors.AttributeInUse"/>; lỗi thì không đổi gì.</returns>
-    /// <remarks>ponytail: chỉ xét giá trị cấp sản phẩm; task biến thể bổ sung giá trị của thuộc tính tạo biến thể vào <paramref name="inUse"/>.</remarks>
+    /// <remarks>Thuộc tính đang dùng không được bỏ, đổi kiểu hay đổi cờ tạo biến thể; giá trị cho phép đang dùng không được bỏ.
+    /// ponytail: thêm thuộc tính tạo biến thể mới vào nhóm đã có biến thể thì biến thể cũ thiếu giá trị đó; chặn khi cần.</remarks>
     public Result Update(int sortOrder, IReadOnlyCollection<LocalizedLabel> names, IReadOnlyCollection<AttributeSpec> attributes, DateTimeOffset now,
         IReadOnlyCollection<AttributeUsage>? inUse = null)
     {
@@ -138,7 +139,7 @@ public sealed class ProductType : AggregateRoot<Guid>
             if (current is null)
                 continue;
             var next = attributes.FirstOrDefault(a => a?.Code == current.Code);
-            if (next is null || next.DataType != current.DataType || next.Variant && !current.Variant
+            if (next is null || next.DataType != current.DataType || next.Variant != current.Variant
                 || AttributeTypes.HasValues(current.DataType) && used.Any(u => next.Values?.Any(v => v?.Code == u.Value) != true))
                 return ProductTypeErrors.AttributeInUse;
         }

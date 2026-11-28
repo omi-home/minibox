@@ -6,7 +6,7 @@ using Minibox.Catalog.Domain.Aggregates.Products;
 namespace Minibox.Catalog.Infrastructure.Persistence.Configurations;
 
 /// <summary>Mapping <see cref="Product"/> ↔ <c>product</c>, bản dịch ↔ <c>product_translation</c>, lịch sử slug ↔ <c>product_slug_history</c>,
-/// giá trị thuộc tính ↔ <c>product_attribute_value</c>, bộ sưu tập/thẻ ↔ <c>product_taxon</c>.</summary>
+/// giá trị thuộc tính ↔ <c>product_attribute_value</c>, bộ sưu tập/thẻ ↔ <c>product_taxon</c>, biến thể ↔ <c>product_variant</c> (+ <c>_option</c>).</summary>
 public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
 {
     /// <inheritdoc/>
@@ -43,5 +43,22 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
             t.HasKey("ProductId", nameof(ProductTaxonLink.TaxonId));
         });
         builder.Navigation(x => x.Taxa).HasField("_taxa");
+        builder.OwnsMany(x => x.Variants, v =>
+        {
+            v.ToTable("product_variant");
+            v.WithOwner().HasForeignKey("ProductId");
+            v.HasKey(x => x.Id);
+            v.Property(x => x.Id).ValueGeneratedNever();
+            v.OwnsMany(x => x.Options, o =>
+            {
+                o.ToTable("product_variant_option");
+                o.WithOwner().HasForeignKey("VariantId");
+                o.HasKey("VariantId", nameof(ProductVariantOption.AttributeId));
+                // Khoá (FK, Guid) của owned collection mặc định bị coi là sinh khi thêm → dòng mới thành UPDATE; Id do ứng dụng gán.
+                o.Property(x => x.AttributeId).ValueGeneratedNever();
+            });
+            v.Navigation(x => x.Options).HasField("_options");
+        });
+        builder.Navigation(x => x.Variants).HasField("_variants");
     }
 }
