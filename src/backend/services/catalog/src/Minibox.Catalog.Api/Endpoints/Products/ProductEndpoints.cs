@@ -11,6 +11,7 @@ using Minibox.Catalog.Application.Features.Products.Commands.SetVariantActive;
 using Minibox.Catalog.Application.Features.Products.Commands.UpdateVariant;
 using Minibox.Catalog.Application.Features.Products.Commands.UpdateProduct;
 using Minibox.Catalog.Application.Features.Products.Queries.GetProduct;
+using Minibox.Catalog.Application.Features.Products.Queries.GetVariantBarcode;
 
 namespace Minibox.Catalog.Api.Endpoints.Products;
 
@@ -50,7 +51,7 @@ public sealed record SetVariantActiveRequest(bool Active, long Version);
 public static class ProductEndpoints
 {
     /// <summary>Map <c>POST /admin/products</c>, <c>GET|PUT /admin/products/{id}</c>, <c>POST /admin/products/{id}/variants</c>,
-    /// <c>PUT /admin/products/{id}/variants/{variantId}</c> và <c>…/active</c> (quyền <see cref="CatalogPermissions.ProductManage"/>).</summary>
+    /// <c>PUT /admin/products/{id}/variants/{variantId}</c>, <c>…/active</c> và <c>GET …/barcode?kind=code128|qr</c> (SVG) (quyền <see cref="CatalogPermissions.ProductManage"/>).</summary>
     /// <param name="endpoints">Bộ định tuyến.</param>
     /// <returns><paramref name="endpoints"/> để gọi tiếp.</returns>
     public static IEndpointRouteBuilder MapProductEndpoints(this IEndpointRouteBuilder endpoints)
@@ -76,6 +77,9 @@ public static class ProductEndpoints
         admin.MapPut("{id:guid}/variants/{variantId:guid}/active", async (Guid id, Guid variantId, SetVariantActiveRequest body, ISender sender, CancellationToken ct) =>
                 (await sender.Send(new SetVariantActive(id, variantId, body.Active, body.Version), ct)).ToHttpResult())
             .Produces(StatusCodes.Status204NoContent);
+        admin.MapGet("{id:guid}/variants/{variantId:guid}/barcode", async (Guid id, Guid variantId, string kind, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new GetVariantBarcode(id, variantId, kind), ct)).ToHttpResult(svg => Results.Content(svg, "image/svg+xml")))
+            .Produces<string>(StatusCodes.Status200OK, "image/svg+xml");
         return endpoints;
     }
 }

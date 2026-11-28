@@ -43,4 +43,11 @@ public interface IProductReadService
     /// <param name="cancellationToken">Huỷ thao tác.</param>
     /// <returns>Chi tiết; <c>null</c> nếu không có.</returns>
     Task<ProductAdminDetail?> GetAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>Đọc SKU của một biến thể thuộc sản phẩm.</summary>
+    /// <param name="productId">Sản phẩm.</param>
+    /// <param name="variantId">Biến thể.</param>
+    /// <param name="cancellationToken">Huỷ thao tác.</param>
+    /// <returns>SKU; <c>null</c> nếu không có biến thể đó trong sản phẩm.</returns>
+    Task<string?> GetSkuAsync(Guid productId, Guid variantId, CancellationToken cancellationToken = default);
 }

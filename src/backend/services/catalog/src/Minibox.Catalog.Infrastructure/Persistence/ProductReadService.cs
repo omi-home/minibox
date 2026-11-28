@@ -43,4 +43,9 @@ public sealed class ProductReadService(CatalogDbContext db) : IProductReadServic
             v.Active, v.Data)).ToArray();
         return new ProductAdminDetail(p.Id, p.ProductTypeId, p.CategoryId, p.Status, p.Version, p.Translations, values, p.TaxonIds, variants);
     }
+
+    /// <inheritdoc/>
+    public Task<string?> GetSkuAsync(Guid productId, Guid variantId, CancellationToken cancellationToken = default) =>
+        db.Set<Product>().AsNoTracking().Where(p => p.Id == productId).SelectMany(p => p.Variants)
+            .Where(v => v.Id == variantId).Select(v => v.Sku).SingleOrDefaultAsync(cancellationToken);
 }

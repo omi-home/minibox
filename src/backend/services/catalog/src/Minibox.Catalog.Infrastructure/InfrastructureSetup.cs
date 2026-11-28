@@ -3,6 +3,7 @@ using Minibox.BuildingBlocks.Application;
 using Minibox.BuildingBlocks.Infrastructure.Localization;
 using Minibox.BuildingBlocks.Infrastructure.Persistence;
 using Minibox.Catalog.Application.Abstractions;
+using Minibox.Catalog.Infrastructure.Integrations.Barcodes;
 using Minibox.Catalog.Infrastructure.Messaging;
 using Minibox.Catalog.Infrastructure.Persistence;
 
@@ -12,7 +13,7 @@ namespace Minibox.Catalog.Infrastructure;
 public static class InfrastructureSetup
 {
     /// <summary>Đăng ký <see cref="CatalogDbContext"/> kèm Unit of Work, outbox Wolverine và kho Idempotency-Key
-    /// (<see cref="PersistenceSetup.AddMiniboxPersistence{TDb}"/>), bản sao locale (<see cref="ILocaleReplica"/>), repository và read service cài port của Application, ánh xạ integration event.</summary>
+    /// (<see cref="PersistenceSetup.AddMiniboxPersistence{TDb}"/>), bản sao locale (<see cref="ILocaleReplica"/>), repository và read service cài port của Application, ánh xạ integration event, bộ vẽ mã vạch/QR.</summary>
     /// <param name="services">DI container; cần sẵn Wolverine (<c>UseMiniboxMessaging</c>), <see cref="ICurrentUser"/>, <see cref="TimeProvider"/>.</param>
     /// <param name="connectionString">Chuỗi kết nối role <c>catalog_app</c> (chỉ DML).</param>
     /// <returns><paramref name="services"/>.</returns>
@@ -27,5 +28,6 @@ public static class InfrastructureSetup
         .AddScoped<IProductTypeReadService, ProductTypeReadService>()
         .AddScoped<IProductRepository, ProductRepository>()
         .AddScoped<IProductReadService, ProductReadService>()
-        .AddSingleton<IIntegrationEventMapper, CatalogIntegrationEvents>();
+        .AddSingleton<IIntegrationEventMapper, CatalogIntegrationEvents>()
+        .AddSingleton<IBarcodeRenderer, SvgBarcodeRenderer>();
 }

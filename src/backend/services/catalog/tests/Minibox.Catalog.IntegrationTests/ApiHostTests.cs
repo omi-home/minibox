@@ -696,6 +696,58 @@ public sealed class ApiHostTests : IAsyncLifetime
         Assert.Equal(1L, await Scalar($"SELECT count(*) FROM product_variant WHERE product_id = '{product}' AND active"));
     }
 
+    // ---- Mã vạch/QR (#489) ----
+
+    static (int Width, int Height, (int X, int Y, int W)[] Rects) ParseSvg(string svg)
+    {
+        var box = System.Text.RegularExpressions.Regex.Match(svg, "viewBox=\"0 0 (\\d+) (\\d+)\"");
+        var rects = System.Text.RegularExpressions.Regex.Matches(svg, "<rect x=\"(\\d+)\" y=\"(\\d+)\" width=\"(\\d+)\"")
+            .Select(m => (int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value))).ToArray();
+        return (int.Parse(box.Groups[1].Value), int.Parse(box.Groups[2].Value), rects);
+    }
+
+    // Giải mã bằng ZXing (độc lập với bộ sinh): Code128 từ một hàng module, QR từ ma trận module (bỏ vùng trống 4).
+    static string DecodeCode128(string svg)
+    {
+        var (width, _, rects) = ParseSvg(svg);
+        var row = new ZXing.Common.BitArray(width);
+        foreach (var (x, _, w) in rects)
+            for (var i = x; i < x + w; i++)
+                row[i] = true;
+        return new ZXing.OneD.Code128Reader().decodeRow(0, row, null).Text;
+    }
+
+    static string DecodeQr(string svg)
+    {
+        var (size, _, rects) = ParseSvg(svg);
+        var bits = new ZXing.Common.BitMatrix(size - 8);
+        foreach (var (x, y, w) in rects)
+            for (var i = x; i < x + w; i++)
+                bits[i - 4, y - 4] = true;
+        return new ZXing.QrCode.Internal.Decoder().decode(bits, null).Text;
+    }
+
+    [Fact(DisplayName = "ac237_5: mã vạch Code128 và QR (SVG) sinh từ SKU giải mã lại đúng SKU, kể cả SKU 64 ký tự; loại sai 400, biến thể không có 404, thiếu quyền 403")]
+    public async Task ac237_5_barcode_and_qr_from_sku()
+    {
+        var product = await VariantProduct("b1");
+        var longSku = "B1." + new string('X', 59) + "_9";
+        var shortId = await (await AddVariant(product, "b1-usb", "usb")).Content.ReadFromJsonAsync<Guid>(Ct);
+        var longId = await (await AddVariant(product, longSku, "battery")).Content.ReadFromJsonAsync<Guid>(Ct);
+        var client = Client(Editor);
+        foreach (var (id, sku) in new[] { (shortId, "B1-USB"), (longId, longSku) })
+        {
+            var code128 = await client.GetAsync($"/admin/products/{product}/variants/{id}/barcode?kind=code128", Ct);
+            Assert.Equal("image/svg+xml", code128.Content.Headers.ContentType?.MediaType);
+            Assert.Equal(sku, DecodeCode128(await code128.Content.ReadAsStringAsync(Ct)));
+            Assert.Equal(sku, DecodeQr(await client.GetStringAsync($"/admin/products/{product}/variants/{id}/barcode?kind=qr", Ct)));
+        }
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync($"/admin/products/{product}/variants/{shortId}/barcode?kind=ean13", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/admin/products/{product}/variants/{Guid.CreateVersion7()}/barcode?kind=qr", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/admin/products/{Guid.CreateVersion7()}/variants/{shortId}/barcode?kind=qr", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Client(AttributeManager).GetAsync($"/admin/products/{product}/variants/{shortId}/barcode?kind=qr", Ct)).StatusCode);
+    }
+
     async Task<string> Text(string sql)
     {
         await using var c = new NpgsqlConnection(Connection);
