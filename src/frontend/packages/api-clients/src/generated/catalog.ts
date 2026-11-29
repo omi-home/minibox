@@ -1126,6 +1126,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/products/{id}/variants/{variantId}/cost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    variantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VariantCostView"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    variantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetVariantCostRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1289,6 +1351,24 @@ export interface components {
             /** Format: int64 */
             version: number | string;
         };
+        SetVariantCostRequest: {
+            /** Format: int64 */
+            material: number | string;
+            /** Format: int64 */
+            machine: number | string;
+            /** Format: int64 */
+            labor: number | string;
+            /** Format: int64 */
+            parts: number | string;
+            /** Format: int64 */
+            postProcessing: number | string;
+            /** Format: int64 */
+            waste: number | string;
+            /** Format: int64 */
+            packaging: number | string;
+            /** Format: int64 */
+            version: number | string;
+        };
         SetVariantPriceRequest: {
             /** Format: int64 */
             price: number | string;
@@ -1355,6 +1435,24 @@ export interface components {
             data: components["schemas"]["VariantDataDto"];
             /** Format: int64 */
             version: number | string;
+        };
+        VariantCostView: {
+            /** Format: int64 */
+            material: number | string;
+            /** Format: int64 */
+            machine: number | string;
+            /** Format: int64 */
+            labor: number | string;
+            /** Format: int64 */
+            parts: number | string;
+            /** Format: int64 */
+            postProcessing: number | string;
+            /** Format: int64 */
+            waste: number | string;
+            /** Format: int64 */
+            packaging: number | string;
+            /** Format: int64 */
+            total: number | string;
         };
         VariantDataDto: {
             trackingMode: string;

@@ -70,7 +70,25 @@ public interface IProductReadService
     /// <param name="cancellationToken">Huỷ thao tác.</param>
     /// <returns>Lịch sử (rỗng nếu chưa đặt giá); <c>null</c> nếu không có biến thể đó trong sản phẩm.</returns>
     Task<VariantPriceHistoryRow[]?> GetPriceHistoryAsync(Guid productId, Guid variantId, CancellationToken cancellationToken = default);
+
+    /// <summary>Đọc cấu phần chi phí ước tính của một biến thể thuộc sản phẩm (dữ liệu nội bộ).</summary>
+    /// <param name="productId">Sản phẩm.</param>
+    /// <param name="variantId">Biến thể.</param>
+    /// <param name="cancellationToken">Huỷ thao tác.</param>
+    /// <returns><c>Found</c> = có biến thể trong sản phẩm; <c>Cost</c> = <c>null</c> nếu chưa ước tính.</returns>
+    Task<(bool Found, VariantCostView? Cost)> GetCostAsync(Guid productId, Guid variantId, CancellationToken cancellationToken = default);
 }
+
+/// <summary>Cấu phần chi phí ước tính (VND) kèm tổng.</summary>
+/// <param name="Material">Vật liệu.</param>
+/// <param name="Machine">Máy.</param>
+/// <param name="Labor">Nhân công.</param>
+/// <param name="Parts">Linh kiện.</param>
+/// <param name="PostProcessing">Hậu xử lý.</param>
+/// <param name="Waste">Hao hụt.</param>
+/// <param name="Packaging">Đóng gói.</param>
+/// <param name="Total">Tổng ước tính.</param>
+public sealed record VariantCostView(long Material, long Machine, long Labor, long Parts, long PostProcessing, long Waste, long Packaging, long Total);
 
 /// <summary>Giá bán hiện hành của biến thể.</summary>
 /// <param name="VariantId">Biến thể.</param>

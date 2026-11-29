@@ -64,6 +64,15 @@ public sealed class ProductReadService(CatalogDbContext db) : IProductReadServic
     }
 
     /// <inheritdoc/>
+    public async Task<(bool Found, VariantCostView? Cost)> GetCostAsync(Guid productId, Guid variantId, CancellationToken cancellationToken = default)
+    {
+        var variant = await db.Set<Product>().AsNoTracking().Where(p => p.Id == productId).SelectMany(p => p.Variants).Where(v => v.Id == variantId)
+            .Select(v => new { v.Cost }).SingleOrDefaultAsync(cancellationToken);
+        return variant is null ? (false, null)
+            : (true, variant.Cost is { } c ? new VariantCostView(c.Material, c.Machine, c.Labor, c.Parts, c.PostProcessing, c.Waste, c.Packaging, c.Total) : null);
+    }
+
+    /// <inheritdoc/>
     public Task<string?> GetSkuAsync(Guid productId, Guid variantId, CancellationToken cancellationToken = default) =>
         db.Set<Product>().AsNoTracking().Where(p => p.Id == productId).SelectMany(p => p.Variants)
             .Where(v => v.Id == variantId).Select(v => v.Sku).SingleOrDefaultAsync(cancellationToken);

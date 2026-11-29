@@ -840,6 +840,32 @@ public sealed class ApiHostTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest, (await Client().GetAsync("/variants/prices", Ct)).StatusCode);
     }
 
+    sealed record CostView(long Material, long Machine, long Labor, long Parts, long PostProcessing, long Waste, long Packaging, long Total);
+
+    [Fact(DisplayName = "ac241_2: cập nhật cấu phần chi phí (quyền catalog.price.write) không đổi giá bán; chi phí chỉ đọc ở API quản trị")]
+    public async Task ac241_2_cost_independent_of_price()
+    {
+        var product = await VariantProduct("c1");
+        var usb = await (await AddVariant(product, "C1-USB", "usb")).Content.ReadFromJsonAsync<Guid>(Ct);
+        Assert.Equal(HttpStatusCode.NoContent, await SetPrice(product, usb, 200_000));
+        var url = $"/admin/products/{product}/variants/{usb}/cost";
+        async Task<HttpStatusCode> PutCost(string token, long material) => (await Client(token).PutAsJsonAsync(url, new
+        {
+            material, machine = 20_000, labor = 15_000, parts = 5_000, postProcessing = 4_000, waste = 3_000, packaging = 2_000,
+            (await Product(product)).Version,
+        }, Ct)).StatusCode;
+        Assert.Equal(HttpStatusCode.Forbidden, await PutCost(Editor, 30_000));
+        Assert.Equal(HttpStatusCode.BadRequest, await PutCost(Pricer, -1));
+        Assert.Equal(HttpStatusCode.NoContent, await PutCost(Pricer, 30_000));
+        Assert.Equal(HttpStatusCode.NoContent, await PutCost(Pricer, 90_000));
+
+        var cost = (await Client(Pricer).GetFromJsonAsync<CostView>(url, Ct))!;
+        Assert.Equal((90_000L, 139_000L), (cost.Material, cost.Total));
+        Assert.Equal([new PriceView(usb, 200_000)], (await Client().GetFromJsonAsync<PriceView[]>($"/variants/prices?ids={usb}", Ct))!);
+        Assert.Equal(1L, await Scalar($"SELECT count(*) FROM product_variant_price WHERE variant_id = '{usb}'"));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client().GetAsync(url, Ct)).StatusCode);
+    }
+
     async Task<string> Text(string sql)
     {
         await using var c = new NpgsqlConnection(Connection);

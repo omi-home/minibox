@@ -44,6 +44,22 @@ public static class SupplyMethods
     public static readonly IReadOnlyList<string> All = [StockOnly, MadeToOrder, StockThenMake];
 }
 
+/// <summary>Cấu phần chi phí ước tính của biến thể (VND, mỗi cấu phần &gt;= 0); dữ liệu nội bộ, độc lập với giá bán (BRD §4.4).</summary>
+/// <param name="Material">Vật liệu.</param>
+/// <param name="Machine">Máy.</param>
+/// <param name="Labor">Nhân công.</param>
+/// <param name="Parts">Linh kiện.</param>
+/// <param name="PostProcessing">Hậu xử lý.</param>
+/// <param name="Waste">Hao hụt.</param>
+/// <param name="Packaging">Đóng gói.</param>
+public sealed record CostEstimate(long Material, long Machine, long Labor, long Parts, long PostProcessing, long Waste, long Packaging)
+{
+    /// <summary>Tổng ước tính.</summary>
+    public long Total => Material + Machine + Labor + Parts + PostProcessing + Waste + Packaging;
+
+    internal bool IsValid => new[] { Material, Machine, Labor, Parts, PostProcessing, Waste, Packaging }.All(x => x is >= 0 and <= Product.MaxPrice);
+}
+
 /// <summary>Giá trị chọn cho một thuộc tính tạo biến thể (đầu vào của <see cref="Product.AddVariant"/>).</summary>
 /// <param name="Code">Mã thuộc tính tạo biến thể của nhóm.</param>
 /// <param name="Value">Mã giá trị cho phép.</param>
@@ -277,6 +293,24 @@ public sealed class Product : AggregateRoot<Guid>
         var old = variant.Price;
         variant.SetPrice(new ProductVariantPrice(Guid.CreateVersion7(now), price, changedBy, now));
         Raise(new ProductVariantPriceChanged(Id, variant.Id, variant.Sku, old, price, changedBy, now));
+        return Result.Success();
+    }
+
+    /// <summary>Thay trọn cấu phần chi phí ước tính của biến thể; không đụng giá bán. Phát <see cref="ProductVariantCostChanged"/>.</summary>
+    /// <param name="variantId">Biến thể của sản phẩm.</param>
+    /// <param name="cost">Cấu phần mới, mỗi cấu phần 0..<see cref="MaxPrice"/>.</param>
+    /// <returns>Thành công; lỗi <see cref="ProductErrors.CostInvalid"/> hoặc <see cref="ProductErrors.VariantNotFound"/>; lỗi thì không đổi gì.</returns>
+    public Result SetVariantCost(Guid variantId, CostEstimate cost)
+    {
+        if (cost is null || !cost.IsValid)
+            return ProductErrors.CostInvalid;
+        var variant = _variants.FirstOrDefault(v => v.Id == variantId);
+        if (variant is null)
+            return ProductErrors.VariantNotFound;
+        if (variant.Cost == cost)
+            return Result.Success();
+        variant.Cost = cost;
+        Raise(new ProductVariantCostChanged(Id, variant.Id, cost));
         return Result.Success();
     }
 
@@ -533,6 +567,9 @@ public sealed class ProductVariant
     /// <summary>Giá bán hiện hành (VND); <c>null</c> = chưa đặt giá, chưa bán được.</summary>
     public long? Price { get; private set; }
 
+    /// <summary>Cấu phần chi phí ước tính; <c>null</c> = chưa ước tính. Không ảnh hưởng <see cref="Price"/>.</summary>
+    public CostEstimate? Cost { get; internal set; }
+
     /// <summary>Lịch sử đặt giá theo thứ tự thời gian (chỉ ghi thêm).</summary>
     /// <remarks>ponytail: nạp cùng aggregate; tách đọc riêng nếu một biến thể có hàng nghìn lần đổi giá.</remarks>
     public IReadOnlyList<ProductVariantPrice> PriceHistory => _priceHistory;
@@ -606,6 +643,12 @@ public sealed record ProductVariantChanged(Guid ProductId, Guid VariantId, strin
 /// <param name="ChangedAt">Thời điểm đổi.</param>
 public sealed record ProductVariantPriceChanged(Guid ProductId, Guid VariantId, string Sku, long? OldPrice, long Price, string ChangedBy,
     DateTimeOffset ChangedAt) : IDomainEvent;
+
+/// <summary>Cấu phần chi phí ước tính của biến thể vừa đổi (ghi audit; không phát ra ngoài service).</summary>
+/// <param name="ProductId">Sản phẩm.</param>
+/// <param name="VariantId">Biến thể.</param>
+/// <param name="Cost">Cấu phần mới.</param>
+public sealed record ProductVariantCostChanged(Guid ProductId, Guid VariantId, CostEstimate Cost) : IDomainEvent;
 
 /// <summary>Sản phẩm nháp vừa được tạo (ghi audit).</summary>
 /// <param name="ProductId">Id.</param>
