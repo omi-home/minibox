@@ -17,20 +17,26 @@ public sealed record SetVariantPrice(Guid ProductId, Guid VariantId, long Price,
     public string Permission => CatalogPermissions.PriceWrite;
 }
 
-/// <summary>Đặt giá qua aggregate <see cref="Product"/>; người đặt lấy từ access token.</summary>
+/// <summary>Đặt giá qua aggregate <see cref="Product"/>; người đặt lấy từ access token (bắt buộc có).</summary>
 /// <param name="products">Repository sản phẩm.</param>
 /// <param name="user">Người gọi.</param>
 /// <param name="clock">Đồng hồ.</param>
 public sealed class SetVariantPriceHandler(IProductRepository products, ICurrentUser user, TimeProvider clock) : ICommandHandler<SetVariantPrice>
 {
     /// <inheritdoc/>
-    /// <returns>Thành công; lỗi <see cref="ProductErrors.NotFound"/>, lỗi của <see cref="Product.SetVariantPrice"/> hoặc xung đột phiên bản.</returns>
+    /// <returns>Thành công (cùng giá thì không ghi gì); lỗi <see cref="ProductErrors.NotFound"/>, lỗi của <see cref="Product.SetVariantPrice"/>,
+    /// xung đột phiên bản hoặc <see cref="ErrorType.Unauthorized"/> khi không xác định được người gọi.</returns>
     public async ValueTask<Result> Handle(SetVariantPrice command, CancellationToken cancellationToken)
     {
+        if (string.IsNullOrEmpty(user.UserId))
+            return Error.Unauthorized("Product.ActorUnknown", "Không xác định được người đặt giá.");
         var product = await products.GetAsync(command.ProductId, cancellationToken);
         if (product is null)
             return ProductErrors.NotFound;
-        var set = product.SetVariantPrice(command.VariantId, command.Price, user.UserId ?? "system", clock.GetUtcNow());
-        return set.IsFailure ? set : await products.UpdateAsync(product, command.Version, cancellationToken);
+        var events = product.DomainEvents.Count;
+        var set = product.SetVariantPrice(command.VariantId, command.Price, user.UserId, clock.GetUtcNow());
+        if (set.IsFailure || product.DomainEvents.Count == events) // cùng giá: không ghi, không kiểm phiên bản
+            return set;
+        return await products.UpdateAsync(product, command.Version, cancellationToken);
     }
 }

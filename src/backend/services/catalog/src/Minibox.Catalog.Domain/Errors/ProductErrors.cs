@@ -52,6 +52,12 @@ public static class ProductErrors
     /// <summary>Không có biến thể theo Id trong sản phẩm.</summary>
     public static readonly Error VariantNotFound = Error.NotFound("Product.VariantNotFound", "Không tìm thấy biến thể.");
 
+    /// <summary>Cấu phần chi phí âm hoặc vượt <see cref="Product.MaxPrice"/> VND.</summary>
+    public static readonly Error CostInvalid = Error.Validation("Product.CostInvalid", $"Mỗi cấu phần chi phí phải là số nguyên VND từ 0 đến {Product.MaxPrice}.");
+
+    /// <summary>Biến thể chưa có ước tính chi phí.</summary>
+    public static readonly Error CostNotEstimated = Error.NotFound("Product.CostNotEstimated", "Biến thể chưa có ước tính chi phí.");
+
     /// <summary>Giá bán ngoài 1..<see cref="Product.MaxPrice"/> VND.</summary>
     public static readonly Error PriceInvalid = Error.Validation("Product.PriceInvalid", $"Giá bán phải là số nguyên VND từ 1 đến {Product.MaxPrice}.");
 }

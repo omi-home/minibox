@@ -42,4 +42,28 @@ public sealed class VariantPriceTests
         Assert.Null(v.Price);
         Assert.Empty(v.PriceHistory);
     }
+
+    [Fact(DisplayName = "ac241_2: cập nhật cấu phần chi phí ước tính không đổi giá bán và không ghi lịch sử giá; tổng ước tính = tổng cấu phần")]
+    public void ac241_2_cost_does_not_change_price()
+    {
+        var (p, v) = NewVariant();
+        Assert.True(p.SetVariantPrice(v.Id, 200_000, "staff-1", Now).IsSuccess);
+        var cost = new CostEstimate(30_000, 20_000, 15_000, 5_000, 4_000, 3_000, 2_000);
+        Assert.True(p.SetVariantCost(v.Id, cost).IsSuccess);
+        Assert.True(p.SetVariantCost(v.Id, cost with { Material = 90_000 }).IsSuccess);
+        Assert.Equal(200_000L, v.Price);
+        Assert.Single(v.PriceHistory);
+        Assert.Equal(139_000L, v.Cost!.Total);
+        Assert.IsType<ProductVariantCostChanged>(p.DomainEvents.Last());
+    }
+
+    [Fact(DisplayName = "Cấu phần chi phí âm hoặc vượt MaxPrice bị từ chối, không đổi gì")]
+    public void invalid_cost_rejected()
+    {
+        var (p, v) = NewVariant();
+        Assert.Equal(ProductErrors.CostInvalid, p.SetVariantCost(v.Id, new CostEstimate(-1, 0, 0, 0, 0, 0, 0)).Error);
+        Assert.Equal(ProductErrors.CostInvalid, p.SetVariantCost(v.Id, new CostEstimate(0, 0, 0, 0, 0, 0, Product.MaxPrice + 1)).Error);
+        Assert.Equal(ProductErrors.VariantNotFound, p.SetVariantCost(Guid.NewGuid(), new CostEstimate(0, 0, 0, 0, 0, 0, 0)).Error);
+        Assert.Null(v.Cost);
+    }
 }

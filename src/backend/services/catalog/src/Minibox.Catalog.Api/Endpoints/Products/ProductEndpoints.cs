@@ -8,11 +8,13 @@ using Minibox.Catalog.Application.Features.Products;
 using Minibox.Catalog.Application.Features.Products.Commands.AddVariant;
 using Minibox.Catalog.Application.Features.Products.Commands.CreateProduct;
 using Minibox.Catalog.Application.Features.Products.Commands.SetVariantActive;
+using Minibox.Catalog.Application.Features.Products.Commands.SetVariantCost;
 using Minibox.Catalog.Application.Features.Products.Commands.SetVariantPrice;
 using Minibox.Catalog.Application.Features.Products.Commands.UpdateVariant;
 using Minibox.Catalog.Application.Features.Products.Commands.UpdateProduct;
 using Minibox.Catalog.Application.Features.Products.Queries.GetProduct;
 using Minibox.Catalog.Application.Features.Products.Queries.GetVariantBarcode;
+using Minibox.Catalog.Application.Features.Products.Queries.GetVariantCost;
 using Minibox.Catalog.Application.Features.Products.Queries.GetVariantPriceHistory;
 using Minibox.Catalog.Application.Features.Products.Queries.GetVariantPrices;
 using Minibox.Catalog.Application.Features.Products.Queries.GetVariantSupply;
@@ -56,12 +58,23 @@ public sealed record SetVariantActiveRequest(bool Active, long Version);
 /// <param name="Version">Phiên bản sản phẩm lúc tải.</param>
 public sealed record SetVariantPriceRequest(long Price, long Version);
 
+/// <summary>Thân request thay cấu phần chi phí ước tính (VND, mỗi cấu phần &gt;= 0).</summary>
+/// <param name="Material">Vật liệu.</param>
+/// <param name="Machine">Máy.</param>
+/// <param name="Labor">Nhân công.</param>
+/// <param name="Parts">Linh kiện.</param>
+/// <param name="PostProcessing">Hậu xử lý.</param>
+/// <param name="Waste">Hao hụt.</param>
+/// <param name="Packaging">Đóng gói.</param>
+/// <param name="Version">Phiên bản sản phẩm lúc tải.</param>
+public sealed record SetVariantCostRequest(long Material, long Machine, long Labor, long Parts, long PostProcessing, long Waste, long Packaging, long Version);
+
 /// <summary>Endpoint sản phẩm (Minimal API mỏng): request → command/query qua <see cref="ISender"/> → <c>Result</c> → HTTP/ProblemDetails.</summary>
 public static class ProductEndpoints
 {
     /// <summary>Map <c>POST /admin/products</c>, <c>GET|PUT /admin/products/{id}</c>, <c>POST /admin/products/{id}/variants</c>,
     /// <c>PUT /admin/products/{id}/variants/{variantId}</c>, <c>…/active</c> và <c>GET …/barcode?kind=code128|qr</c> (SVG) (quyền <see cref="CatalogPermissions.ProductManage"/>);
-    /// <c>PUT|GET /admin/products/{id}/variants/{variantId}/price(s)</c> (đặt giá, lịch sử; quyền <see cref="CatalogPermissions.PriceWrite"/>);
+    /// <c>PUT|GET /admin/products/{id}/variants/{variantId}/price(s)</c> (đặt giá, lịch sử), <c>PUT|GET …/cost</c> (chi phí ước tính nội bộ; quyền <see cref="CatalogPermissions.PriceWrite"/>);
     /// công khai <c>GET /variants/{variantId}/supply?quantity=n</c> (nhãn có sẵn/cần in, tách số lượng) và <c>GET /variants/prices?ids=…</c> (giá hiện hành).</summary>
     /// <param name="endpoints">Bộ định tuyến.</param>
     /// <returns><paramref name="endpoints"/> để gọi tiếp.</returns>
@@ -99,6 +112,13 @@ public static class ProductEndpoints
         pricing.MapGet("{id:guid}/variants/{variantId:guid}/prices", async (Guid id, Guid variantId, ISender sender, CancellationToken ct) =>
                 (await sender.Send(new GetVariantPriceHistory(id, variantId), ct)).ToHttpResult())
             .Produces<VariantPriceHistoryRow[]>();
+        pricing.MapPut("{id:guid}/variants/{variantId:guid}/cost", async (Guid id, Guid variantId, SetVariantCostRequest body, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new SetVariantCost(id, variantId, body.Material, body.Machine, body.Labor, body.Parts, body.PostProcessing, body.Waste,
+                    body.Packaging, body.Version), ct)).ToHttpResult())
+            .Produces(StatusCodes.Status204NoContent);
+        pricing.MapGet("{id:guid}/variants/{variantId:guid}/cost", async (Guid id, Guid variantId, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new GetVariantCost(id, variantId), ct)).ToHttpResult())
+            .Produces<VariantCostView>();
         endpoints.MapGet("/variants/prices", async ([FromQuery] Guid[]? ids, ISender sender, CancellationToken ct) =>
                 (await sender.Send(new GetVariantPrices(ids ?? []), ct)).ToHttpResult())
             .WithTags("Products").Produces<VariantPriceView[]>();
