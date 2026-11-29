@@ -1,2 +1,3 @@
 - Workflow deploy (#223): secret deploy (SSH key, Tailscale OAuth) phải nằm trong GitHub Environment, không để repo-level, nếu không người có quyền ghi vòng được bước duyệt production bằng workflow trên nhánh khác.
 - Deploy chạy root qua SSH trên homeserver: ưu tiên forced command / ACL tag:ci hẹp.
+- Upload presigned PUT + quarantine (#494): presigned URL dùng lại được tới hết hạn và không giới hạn Content-Length; kiểm/quét rồi Move từ chính key client ghi được => TOCTOU. Khi review luồng upload khác (content-media...), kiểm: copy sang key đích rồi quét bản đã copy / ETag match, và lifecycle dọn quarantine/.

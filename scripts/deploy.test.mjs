@@ -42,8 +42,10 @@ for (const env of ENVS) {
       if (name.startsWith("backend-")) assert.ok(nets.includes("otel"), `${name} gửi OTLP qua mạng otel`);
     }
     assert.ok(Object.keys(c.services["backend-identity"].secrets.reduce((o, x) => ({ ...o, [x.target]: 1 }), {})).includes("Mfa__EncryptionKey"));
-    for (const name of ["backend-localization", "backend-catalog"])
-      assert.deepEqual(c.services[name].secrets.map((x) => x.target).sort(), ["ConnectionStrings__App", "ConnectionStrings__RabbitMq"]);
+    assert.deepEqual(c.services["backend-localization"].secrets.map((x) => x.target).sort(), ["ConnectionStrings__App", "ConnectionStrings__RabbitMq"]);
+    // catalog thêm access key S3 của riêng nó (#494, spec §7.1).
+    assert.deepEqual(c.services["backend-catalog"].secrets.map((x) => x.target).sort(),
+      ["ConnectionStrings__App", "ConnectionStrings__RabbitMq", "Storage__AccessKey", "Storage__SecretKey"]);
     assert.deepEqual(c.services["frontend-admin"].secrets.map((x) => x.target).sort(), ["ADMIN_SESSION_KEY", "RABBITMQ_URL"]);
   });
 

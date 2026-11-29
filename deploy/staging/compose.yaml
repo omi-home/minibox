@@ -58,6 +58,8 @@ services:
     secrets:
       - { source: catalog_app_connection, target: ConnectionStrings__App }
       - { source: backend_rabbitmq_uri, target: ConnectionStrings__RabbitMq }
+      - { source: catalog_s3_access_key, target: Storage__AccessKey }
+      - { source: catalog_s3_secret_key, target: Storage__SecretKey }
 
   frontend-admin:
     extends: { file: apps.yaml, service: frontend-admin }
@@ -101,6 +103,11 @@ secrets:
     file: /srv/minibox/staging/secrets/localization_app.connection
   catalog_app_connection:
     file: /srv/minibox/staging/secrets/catalog_app.connection
+  # Access key của identity catalog trong seaweedfs_s3.json (chỉ quyền trên bucket catalog-*), tạo tay cùng seaweedfs_s3.json.
+  catalog_s3_access_key:
+    file: /srv/minibox/staging/secrets/catalog_s3.access_key
+  catalog_s3_secret_key:
+    file: /srv/minibox/staging/secrets/catalog_s3.secret_key
   backend_rabbitmq_uri:
     file: /srv/minibox/staging/secrets/backend_rabbitmq.uri
   frontend_rabbitmq_url:

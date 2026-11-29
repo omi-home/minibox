@@ -58,6 +58,8 @@ services:
     image: clamav/clamav:1.5@sha256:64e30c0bf976198024deb3dc6d5cfe2485fb969c0f73549ba0fdb364b9469614
     volumes:
       - clamav-data:/var/lib/clamav # giữ CSDL chữ ký, khởi động lại không tải lại
+    environment:
+      CLAMD_CONF_StreamMaxLength: 100M # ≥ dung lượng upload tối đa (FileUpload.MaxBytes)
     healthcheck:
       test: ["CMD-SHELL", "clamdcheck.sh"]
       interval: 30s
