@@ -912,6 +912,36 @@ public sealed class ApiHostTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NoContent, await Submit(product));
     }
 
+    record BatchItem(Guid ProductId, bool Succeeded, string? Code, string? Message, string[]? Details);
+
+    [Fact(DisplayName = "ac239_3: duyệt hàng loạt trả kết quả từng sản phẩm; sản phẩm lỗi (sai luồng, thiếu dữ liệu, sai phiên bản) không rollback các sản phẩm khác; lô sai 400, thiếu quyền 403")]
+    public async Task ac239_3_batch_review_reports_each_product()
+    {
+        var (a, b, bad, stale, empty) = (await NewProduct("batch-a"), await NewProduct("batch-b"), await NewProduct("batch-c"), await NewProduct("batch-d"), await NewProduct("batch-e"));
+        foreach (var (p, sku) in new[] { (a, "BATCH-A"), (b, "BATCH-B"), (stale, "BATCH-D") })
+        {
+            await Ready(p, sku);
+            Assert.Equal(HttpStatusCode.NoContent, await Submit(p));
+        }
+        var items = new[] { a, bad, b, stale, empty }.Select(async id => new { productId = id, version = (await Product(id)).Version });
+        var body = new { action = "approve", reason = (string?)null, items = await Task.WhenAll(items) };
+        body.items[3] = new { productId = stale, version = body.items[3].version + 7 };
+
+        var response = await Client(Reviewer).PostAsJsonAsync("/admin/products/review-batch", body, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var results = (await response.Content.ReadFromJsonAsync<BatchItem[]>(Ct))!;
+        Assert.Equal([a, bad, b, stale, empty], results.Select(r => r.ProductId));
+        Assert.Equal([true, false, true, false, false], results.Select(r => r.Succeeded));
+        Assert.Equal("Product.TransitionInvalid", results[1].Code);
+        Assert.Equal("Concurrency.VersionConflict", results[3].Code);
+        Assert.Equal(["published", "draft", "published", "in_review", "draft"], new[] { a, bad, b, stale, empty }.Select(id => Product(id).GetAwaiter().GetResult().Status));
+        Assert.Equal(2L, await Scalar($"SELECT count(*) FROM product_status_history WHERE to_status = 'published' AND product_id IN ('{a}', '{b}', '{bad}', '{stale}', '{empty}')"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await Client(Reviewer).PostAsJsonAsync("/admin/products/review-batch", new { action = "approve", items = new[] { body.items[0], body.items[0] } }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Client(Reviewer).PostAsJsonAsync("/admin/products/review-batch", new { action = "publish", items = new[] { body.items[0] } }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Client(Editor).PostAsJsonAsync("/admin/products/review-batch", body, Ct)).StatusCode);
+    }
+
     record RevisionBody(string Status, long Version, JsonElement[] Prices, JsonElement? Safety);
 
     [Fact(DisplayName = "ac239_4: sửa giá/thông tin an toàn của bản published tạo bản sửa nháp; bản đang bán giữ nguyên tới khi duyệt; có query khác biệt; người gửi không tự duyệt")]
