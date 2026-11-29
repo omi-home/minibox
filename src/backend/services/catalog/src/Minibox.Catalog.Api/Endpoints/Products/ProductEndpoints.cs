@@ -12,6 +12,7 @@ using Minibox.Catalog.Application.Features.Products.Commands.UpdateVariant;
 using Minibox.Catalog.Application.Features.Products.Commands.UpdateProduct;
 using Minibox.Catalog.Application.Features.Products.Queries.GetProduct;
 using Minibox.Catalog.Application.Features.Products.Queries.GetVariantBarcode;
+using Minibox.Catalog.Application.Features.Products.Queries.GetVariantSupply;
 
 namespace Minibox.Catalog.Api.Endpoints.Products;
 
@@ -51,7 +52,8 @@ public sealed record SetVariantActiveRequest(bool Active, long Version);
 public static class ProductEndpoints
 {
     /// <summary>Map <c>POST /admin/products</c>, <c>GET|PUT /admin/products/{id}</c>, <c>POST /admin/products/{id}/variants</c>,
-    /// <c>PUT /admin/products/{id}/variants/{variantId}</c>, <c>…/active</c> và <c>GET …/barcode?kind=code128|qr</c> (SVG) (quyền <see cref="CatalogPermissions.ProductManage"/>).</summary>
+    /// <c>PUT /admin/products/{id}/variants/{variantId}</c>, <c>…/active</c> và <c>GET …/barcode?kind=code128|qr</c> (SVG) (quyền <see cref="CatalogPermissions.ProductManage"/>);
+    /// công khai <c>GET /variants/{variantId}/supply?quantity=n</c> (nhãn có sẵn/cần in, tách số lượng).</summary>
     /// <param name="endpoints">Bộ định tuyến.</param>
     /// <returns><paramref name="endpoints"/> để gọi tiếp.</returns>
     public static IEndpointRouteBuilder MapProductEndpoints(this IEndpointRouteBuilder endpoints)
@@ -80,6 +82,9 @@ public static class ProductEndpoints
         admin.MapGet("{id:guid}/variants/{variantId:guid}/barcode", async (Guid id, Guid variantId, string kind, ISender sender, CancellationToken ct) =>
                 (await sender.Send(new GetVariantBarcode(id, variantId, kind), ct)).ToHttpResult(svg => Results.Content(svg, "image/svg+xml")))
             .Produces<string>(StatusCodes.Status200OK, "image/svg+xml");
+        endpoints.MapGet("/variants/{variantId:guid}/supply", async (Guid variantId, int? quantity, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new GetVariantSupply(variantId, quantity ?? 1), ct)).ToHttpResult())
+            .WithTags("Products").Produces<VariantSupplyView>();
         return endpoints;
     }
 }

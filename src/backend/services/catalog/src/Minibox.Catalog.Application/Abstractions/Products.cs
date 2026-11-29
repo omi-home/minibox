@@ -50,4 +50,21 @@ public interface IProductReadService
     /// <param name="cancellationToken">Huỷ thao tác.</param>
     /// <returns>SKU; <c>null</c> nếu không có biến thể đó trong sản phẩm.</returns>
     Task<string?> GetSkuAsync(Guid productId, Guid variantId, CancellationToken cancellationToken = default);
+
+    /// <summary>Đọc phương thức cung cấp của biến thể đang hoạt động.</summary>
+    /// <param name="variantId">Biến thể.</param>
+    /// <param name="cancellationToken">Huỷ thao tác.</param>
+    /// <returns>Phương thức; <c>null</c> nếu không có hoặc đã vô hiệu.</returns>
+    /// <remarks>ponytail: chưa lọc theo trạng thái xuất bản của sản phẩm (chỉ có <c>draft</c>); lọc khi task duyệt sản phẩm thêm trạng thái.</remarks>
+    Task<string?> GetActiveSupplyMethodAsync(Guid variantId, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Cổng tồn khả dụng theo biến thể; M1 đọc read model <c>available_stock</c> (thiếu dòng = 0), M2 nối sự kiện của <c>inventory</c>.</summary>
+public interface IAvailableStock
+{
+    /// <summary>Đọc tồn khả dụng hiện tại của biến thể.</summary>
+    /// <param name="variantId">Biến thể.</param>
+    /// <param name="cancellationToken">Huỷ thao tác.</param>
+    /// <returns>Số lượng khả dụng, &gt;= 0; chưa có dữ liệu thì 0.</returns>
+    Task<int> GetAsync(Guid variantId, CancellationToken cancellationToken = default);
 }

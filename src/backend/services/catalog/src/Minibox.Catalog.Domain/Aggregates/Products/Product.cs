@@ -28,6 +28,22 @@ public static class TrackingModes
     public static readonly IReadOnlyList<string> All = [Sku, Lot, Serial];
 }
 
+/// <summary>Phương thức cung cấp của biến thể (giá trị cột <c>product_variant.supply_method</c>, BRD BR-CAT-03).</summary>
+public static class SupplyMethods
+{
+    /// <summary>Chỉ bán từ tồn có sẵn.</summary>
+    public const string StockOnly = "stock_only";
+
+    /// <summary>In theo đơn, không dùng tồn.</summary>
+    public const string MadeToOrder = "made_to_order";
+
+    /// <summary>Lấy tồn có sẵn trước, phần thiếu in theo đơn.</summary>
+    public const string StockThenMake = "stock_then_make";
+
+    /// <summary>Mọi phương thức hợp lệ.</summary>
+    public static readonly IReadOnlyList<string> All = [StockOnly, MadeToOrder, StockThenMake];
+}
+
 /// <summary>Giá trị chọn cho một thuộc tính tạo biến thể (đầu vào của <see cref="Product.AddVariant"/>).</summary>
 /// <param name="Code">Mã thuộc tính tạo biến thể của nhóm.</param>
 /// <param name="Value">Mã giá trị cho phép.</param>
@@ -35,12 +51,13 @@ public sealed record VariantOptionInput(string Code, string Value);
 
 /// <summary>Dữ liệu riêng sửa được của biến thể (đầu vào của <see cref="Product.AddVariant"/>/<see cref="Product.UpdateVariant"/>).</summary>
 /// <param name="TrackingMode">Chế độ theo dõi (<see cref="TrackingModes"/>).</param>
+/// <param name="SupplyMethod">Phương thức cung cấp (<see cref="SupplyMethods"/>), bắt buộc.</param>
 /// <param name="WeightGrams">Khối lượng (gram, &gt; 0); <c>null</c> = chưa có.</param>
 /// <param name="LengthMm">Dài (mm, &gt; 0); <c>null</c> = chưa có.</param>
 /// <param name="WidthMm">Rộng (mm, &gt; 0); <c>null</c> = chưa có.</param>
 /// <param name="HeightMm">Cao (mm, &gt; 0); <c>null</c> = chưa có.</param>
 /// <param name="Images">Khoá object ảnh trong bucket <c>catalog-files</c> theo thứ tự hiển thị.</param>
-public sealed record VariantData(string TrackingMode, int? WeightGrams, int? LengthMm, int? WidthMm, int? HeightMm, IReadOnlyList<string> Images);
+public sealed record VariantData(string TrackingMode, string SupplyMethod, int? WeightGrams, int? LengthMm, int? WidthMm, int? HeightMm, IReadOnlyList<string> Images);
 
 /// <summary>Nội dung dịch của sản phẩm ở một locale (đầu vào của <see cref="Product.Create"/>/<see cref="Product.Update"/>).</summary>
 /// <param name="Locale">Mã BCP 47.</param>
@@ -239,7 +256,7 @@ public sealed class Product : AggregateRoot<Guid>
     }
 
     void RaiseVariantChanged(ProductVariant v) => Raise(new ProductVariantChanged(Id, v.Id, v.Sku,
-        v.Options.Select(o => new AttributeUsage(o.AttributeId, o.Value)).ToArray(), v.TrackingMode, v.Active, v.WeightGrams, v.LengthMm, v.WidthMm, v.HeightMm, v.Images));
+        v.Options.Select(o => new AttributeUsage(o.AttributeId, o.Value)).ToArray(), v.TrackingMode, v.SupplyMethod, v.Active, v.WeightGrams, v.LengthMm, v.WidthMm, v.HeightMm, v.Images));
 
     // Đúng một giá trị cho phép cho mỗi thuộc tính tạo biến thể, không thừa; null nếu sai.
     static ProductVariantOption[]? ValidateOptions(ProductType type, IReadOnlyCollection<VariantOptionInput>? options)
@@ -263,6 +280,7 @@ public sealed class Product : AggregateRoot<Guid>
     static VariantData? ValidateData(VariantData? d)
     {
         if (d is null || d.TrackingMode is null || !TrackingModes.All.Contains(d.TrackingMode)
+            || d.SupplyMethod is null || !SupplyMethods.All.Contains(d.SupplyMethod)
             || new[] { d.WeightGrams, d.LengthMm, d.WidthMm, d.HeightMm }.Any(x => x <= 0))
             return null;
         var images = (d.Images ?? []).Select(i => i?.Trim()).ToArray();
@@ -462,6 +480,9 @@ public sealed class ProductVariant
     /// <summary>Chế độ theo dõi (<see cref="TrackingModes"/>).</summary>
     public string TrackingMode { get; private set; } = TrackingModes.Sku;
 
+    /// <summary>Phương thức cung cấp (<see cref="SupplyMethods"/>).</summary>
+    public string SupplyMethod { get; private set; } = SupplyMethods.StockOnly;
+
     /// <summary>Đang bán được; <c>false</c> = đã vô hiệu (không đặt mới, không hiện để chọn).</summary>
     public bool Active { get; internal set; }
 
@@ -484,7 +505,8 @@ public sealed class ProductVariant
     public IReadOnlyList<ProductVariantOption> Options => _options;
 
     internal void Set(VariantData d) =>
-        (TrackingMode, WeightGrams, LengthMm, WidthMm, HeightMm, Images) = (d.TrackingMode, d.WeightGrams, d.LengthMm, d.WidthMm, d.HeightMm, d.Images.ToArray());
+        (TrackingMode, SupplyMethod, WeightGrams, LengthMm, WidthMm, HeightMm, Images) =
+        (d.TrackingMode, d.SupplyMethod, d.WeightGrams, d.LengthMm, d.WidthMm, d.HeightMm, d.Images.ToArray());
 }
 
 /// <summary>Một giá trị trong tổ hợp của biến thể (dòng <c>product_variant_option</c>, khoá <c>(variant_id, attribute_id)</c>).</summary>
@@ -505,13 +527,15 @@ public sealed class ProductVariantOption
 /// <param name="Sku">SKU.</param>
 /// <param name="Options">Tổ hợp (thuộc tính, mã giá trị).</param>
 /// <param name="TrackingMode">Chế độ theo dõi.</param>
+/// <param name="SupplyMethod">Phương thức cung cấp.</param>
 /// <param name="Active">Đang bán được.</param>
 /// <param name="WeightGrams">Khối lượng (gram).</param>
 /// <param name="LengthMm">Dài (mm).</param>
 /// <param name="WidthMm">Rộng (mm).</param>
 /// <param name="HeightMm">Cao (mm).</param>
 /// <param name="Images">Khoá object ảnh.</param>
-public sealed record ProductVariantChanged(Guid ProductId, Guid VariantId, string Sku, IReadOnlyList<AttributeUsage> Options, string TrackingMode, bool Active,
+public sealed record ProductVariantChanged(Guid ProductId, Guid VariantId, string Sku, IReadOnlyList<AttributeUsage> Options, string TrackingMode,
+    string SupplyMethod, bool Active,
     int? WeightGrams, int? LengthMm, int? WidthMm, int? HeightMm, IReadOnlyList<string> Images) : IDomainEvent;
 
 /// <summary>Sản phẩm nháp vừa được tạo (ghi audit).</summary>

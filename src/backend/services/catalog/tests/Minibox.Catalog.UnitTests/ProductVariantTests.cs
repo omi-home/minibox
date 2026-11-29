@@ -22,7 +22,7 @@ public sealed class ProductVariantTests
 
     static VariantOptionInput[] O(string color, string size) => [new("color", color), new("size", size)];
 
-    static VariantData D(string tracking = TrackingModes.Sku, int? weight = 250, params string[] images) => new(tracking, weight, 100, 100, 200, images);
+    static VariantData D(string tracking = TrackingModes.Sku, int? weight = 250, params string[] images) => new(tracking, SupplyMethods.StockOnly, weight, 100, 100, 200, images);
 
     [Fact(DisplayName = "ac237_1: SKU trùng (không phân biệt hoa thường) trong sản phẩm bị từ chối; SKU sai dạng bị từ chối; SKU chuẩn hoá chữ hoa")]
     public void ac237_1_sku_unique_and_valid()
@@ -108,7 +108,7 @@ public sealed class ProductVariantTests
         Assert.Equal(ProductErrors.VariantDataInvalid, p.UpdateVariant(v.Id, D(images: [" "])).Error);
         Assert.Equal(ProductErrors.VariantDataInvalid, p.UpdateVariant(v.Id, D(images: [.. Enumerable.Range(0, 21).Select(i => $"a/{i}.webp")])).Error);
         Assert.Equal(250, v.WeightGrams);
-        Assert.True(p.UpdateVariant(v.Id, new VariantData(TrackingModes.Sku, null, null, null, null, [])).IsSuccess);
+        Assert.True(p.UpdateVariant(v.Id, new VariantData(TrackingModes.Sku, SupplyMethods.StockOnly, null, null, null, null, [])).IsSuccess);
         Assert.Equal((null, (int?)null), (v.WeightGrams, v.HeightMm));
         Assert.Empty(v.Images);
         Assert.Equal(ProductErrors.VariantNotFound, p.UpdateVariant(Guid.CreateVersion7(), D()).Error);

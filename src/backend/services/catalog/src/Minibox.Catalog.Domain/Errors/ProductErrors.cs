@@ -46,7 +46,7 @@ public static class ProductErrors
 
     /// <summary>Dữ liệu riêng của biến thể sai.</summary>
     public static readonly Error VariantDataInvalid = Error.Validation("Product.VariantDataInvalid",
-        $"Dữ liệu biến thể không hợp lệ: chế độ theo dõi sku/lot/serial, khối lượng/kích thước > 0, tối đa {Product.MaxVariantImages} ảnh, " +
+        $"Dữ liệu biến thể không hợp lệ: chế độ theo dõi sku/lot/serial, phương thức cung cấp stock_only/made_to_order/stock_then_make, khối lượng/kích thước > 0, tối đa {Product.MaxVariantImages} ảnh, " +
         $"khoá ảnh 1..{Product.ImageKeyMaxLength} ký tự.");
 
     /// <summary>Không có biến thể theo Id trong sản phẩm.</summary>

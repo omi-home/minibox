@@ -71,6 +71,48 @@
         }
       }
     },
+    "/variants/{variantId}/supply": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "parameters": [
+          {
+            "name": "variantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "quantity",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VariantSupplyView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/categories": {
       "get": {
         "tags": [
@@ -1936,6 +1978,7 @@
       "VariantDataDto": {
         "required": [
           "trackingMode",
+          "supplyMethod",
           "weightGrams",
           "lengthMm",
           "widthMm",
@@ -1945,6 +1988,9 @@
         "type": "object",
         "properties": {
           "trackingMode": {
+            "type": "string"
+          },
+          "supplyMethod": {
             "type": "string"
           },
           "weightGrams": {
@@ -2005,6 +2051,60 @@
             "type": "string"
           }
         }
+      },
+      "VariantSupplyView": {
+        "required": [
+          "supplyMethod",
+          "available",
+          "fromStock",
+          "toMake",
+          "unavailable",
+          "labels"
+        ],
+        "type": "object",
+        "properties": {
+          "supplyMethod": {
+            "type": "string"
+          },
+          "available": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "fromStock": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "toMake": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "unavailable": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
       }
     }
   },
@@ -2016,13 +2116,13 @@
       "name": "Tags"
     },
     {
+      "name": "Products"
+    },
+    {
       "name": "Categories"
     },
     {
       "name": "ProductTypes"
-    },
-    {
-      "name": "Products"
     }
   ]
 }
