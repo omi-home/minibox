@@ -541,15 +541,16 @@ public sealed class ApiHostTests : IAsyncLifetime
         return await response.Content.ReadFromJsonAsync<Guid>(Ct);
     }
 
-    static object VariantData(string trackingMode = "sku") =>
-        new { trackingMode, weightGrams = 250, lengthMm = 100, widthMm = 100, heightMm = 200, images = new[] { "lamp/1.webp" } };
+    static object VariantData(string trackingMode = "sku", string? supplyMethod = "stock_only") =>
+        new { trackingMode, supplyMethod, weightGrams = 250, lengthMm = 100, widthMm = 100, heightMm = 200, images = new[] { "lamp/1.webp" } };
 
-    async Task<HttpResponseMessage> AddVariant(Guid product, string sku, string power, string trackingMode = "sku", string? token = null) =>
+    async Task<HttpResponseMessage> AddVariant(Guid product, string sku, string power, string trackingMode = "sku", string? token = null,
+        string? supplyMethod = "stock_only") =>
         await Client(token ?? Editor).PostAsJsonAsync($"/admin/products/{product}/variants", new
         {
             sku,
             options = new[] { new { code = "power-source", value = power } },
-            data = VariantData(trackingMode),
+            data = VariantData(trackingMode, supplyMethod),
             version = (await Product(product)).Version,
         }, Ct);
 
@@ -747,6 +748,57 @@ public sealed class ApiHostTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/admin/products/{product}/variants/{Guid.CreateVersion7()}/barcode?kind=qr", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/admin/products/{Guid.CreateVersion7()}/variants/{shortId}/barcode?kind=qr", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await Client(AttributeManager).GetAsync($"/admin/products/{product}/variants/{shortId}/barcode?kind=qr", Ct)).StatusCode);
+    }
+
+    // ---- Phương thức cung cấp (#490) ----
+
+    sealed record SupplyView(string SupplyMethod, int Available, int FromStock, int ToMake, int Unavailable, string[] Labels);
+
+    async Task<SupplyView> GetSupply(Guid variant, int quantity) =>
+        (await Client().GetFromJsonAsync<SupplyView>($"/variants/{variant}/supply?quantity={quantity}", Ct))!;
+
+    [Fact(DisplayName = "ac238_1: biến thể bắt buộc có phương thức cung cấp — thiếu hoặc sai 400, không ghi; lưu và đọc lại đúng phương thức")]
+    public async Task ac238_1_variant_requires_supply_method()
+    {
+        var product = await VariantProduct("m1");
+        Assert.Equal(HttpStatusCode.BadRequest, (await AddVariant(product, "M1-USB", "usb", supplyMethod: null)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await AddVariant(product, "M1-USB", "usb", supplyMethod: "preorder")).StatusCode);
+        Assert.Equal(0L, await Scalar($"SELECT count(*) FROM product_variant WHERE product_id = '{product}'"));
+        Assert.Equal(HttpStatusCode.OK, (await AddVariant(product, "M1-USB", "usb", supplyMethod: "made_to_order")).StatusCode);
+        Assert.Equal("made_to_order", Assert.Single((await Product(product)).Variants).Data.SupplyMethod);
+    }
+
+    [Fact(DisplayName = "ac238_2: stock_then_make tách số lượng có sẵn và cần in theo tồn khả dụng hiện tại (mặc định 0 khi chưa có tồn); biến thể vô hiệu 404")]
+    public async Task ac238_2_split_available_and_to_make()
+    {
+        var product = await VariantProduct("m2");
+        var id = await (await AddVariant(product, "M2-USB", "usb", supplyMethod: "stock_then_make")).Content.ReadFromJsonAsync<Guid>(Ct);
+        var none = await GetSupply(id, 5);
+        Assert.Equal(("stock_then_make", 0, 0, 5, 0), (none.SupplyMethod, none.Available, none.FromStock, none.ToMake, none.Unavailable));
+        Assert.Equal(["made_to_order"], none.Labels);
+
+        await Scalar($"WITH x AS (INSERT INTO available_stock (variant_id, available, updated_at) VALUES ('{id}', 3, now()) RETURNING 1) SELECT count(*) FROM x");
+        var split = await GetSupply(id, 5);
+        Assert.Equal((3, 3, 2, 0), (split.Available, split.FromStock, split.ToMake, split.Unavailable));
+        Assert.Equal(HttpStatusCode.BadRequest, (await Client().GetAsync($"/variants/{id}/supply?quantity=0", Ct)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await Client(Editor).PutAsJsonAsync($"/admin/products/{product}/variants/{id}/active",
+            new { active = false, (await Product(product)).Version }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Client().GetAsync($"/variants/{id}/supply", Ct)).StatusCode);
+    }
+
+    [Fact(DisplayName = "ac238_3: shop (không đăng nhập) nhận nhãn đúng theo phương thức — có sẵn / cần in / hết hàng")]
+    public async Task ac238_3_labels_follow_method()
+    {
+        var product = await VariantProduct("m3");
+        var stockOnly = await (await AddVariant(product, "M3-USB", "usb", supplyMethod: "stock_only")).Content.ReadFromJsonAsync<Guid>(Ct);
+        var madeToOrder = await (await AddVariant(product, "M3-BAT", "battery", supplyMethod: "made_to_order")).Content.ReadFromJsonAsync<Guid>(Ct);
+        Assert.Equal(["out_of_stock"], (await GetSupply(stockOnly, 1)).Labels);
+        Assert.Equal(["made_to_order"], (await GetSupply(madeToOrder, 1)).Labels);
+        await Scalar($"WITH x AS (INSERT INTO available_stock (variant_id, available, updated_at) VALUES ('{stockOnly}', 2, now()) RETURNING 1) SELECT count(*) FROM x");
+        var supply = await GetSupply(stockOnly, 3);
+        Assert.Equal(["in_stock"], supply.Labels);
+        Assert.Equal((2, 1), (supply.FromStock, supply.Unavailable));
     }
 
     async Task<string> Text(string sql)

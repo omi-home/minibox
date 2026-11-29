@@ -24,7 +24,7 @@ public sealed class ProductReadService(CatalogDbContext db) : IProductReadServic
                 Variants = x.Variants.OrderBy(v => v.Id).Select(v => new
                 {
                     v.Id, v.Sku, v.Active,
-                    Data = new VariantDataDto(v.TrackingMode, v.WeightGrams, v.LengthMm, v.WidthMm, v.HeightMm, v.Images),
+                    Data = new VariantDataDto(v.TrackingMode, v.WeightGrams, v.LengthMm, v.WidthMm, v.HeightMm, v.Images, v.SupplyMethod),
                     Options = v.Options.Select(o => new { o.AttributeId, o.Value }).ToArray(),
                 }).ToArray(),
             })
@@ -43,6 +43,11 @@ public sealed class ProductReadService(CatalogDbContext db) : IProductReadServic
             v.Active, v.Data)).ToArray();
         return new ProductAdminDetail(p.Id, p.ProductTypeId, p.CategoryId, p.Status, p.Version, p.Translations, values, p.TaxonIds, variants);
     }
+
+    /// <inheritdoc/>
+    public Task<string?> GetActiveSupplyMethodAsync(Guid variantId, CancellationToken cancellationToken = default) =>
+        db.Set<Product>().AsNoTracking().SelectMany(p => p.Variants).Where(v => v.Id == variantId && v.Active)
+            .Select(v => v.SupplyMethod).SingleOrDefaultAsync(cancellationToken);
 
     /// <inheritdoc/>
     public Task<string?> GetSkuAsync(Guid productId, Guid variantId, CancellationToken cancellationToken = default) =>

@@ -1,4 +1,4 @@
--- Bảng product_variant (migration 0009_product-variant.sql).
+-- Bảng product_variant (migration 0009_product-variant.sql, supply_method từ 0010_supply-method.sql).
 CREATE TABLE product_variant (
   id            uuid      PRIMARY KEY,                              -- UUIDv7 do ứng dụng sinh
   product_id    uuid      NOT NULL REFERENCES product (id),
@@ -9,7 +9,8 @@ CREATE TABLE product_variant (
   length_mm     integer   CHECK (length_mm > 0),
   width_mm      integer   CHECK (width_mm > 0),
   height_mm     integer   CHECK (height_mm > 0),
-  images        text[]    NOT NULL DEFAULT '{}' CHECK (cardinality(images) <= 20)
+  images        text[]    NOT NULL DEFAULT '{}' CHECK (cardinality(images) <= 20),
+  supply_method text      NOT NULL CHECK (supply_method IN ('stock_only', 'made_to_order', 'stock_then_make'))
 );
 
 CREATE UNIQUE INDEX product_variant_sku ON product_variant (sku);

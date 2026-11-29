@@ -78,6 +78,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/variants/{variantId}/supply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    quantity?: number | string;
+                };
+                header?: never;
+                path: {
+                    variantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VariantSupplyView"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/categories": {
         parameters: {
             query?: never;
@@ -1205,10 +1244,23 @@ export interface components {
             /** Format: int32 */
             heightMm: null | number | string;
             images: string[];
+            supplyMethod?: null | string;
         };
         VariantOptionDto: {
             code: string;
             value: string;
+        };
+        VariantSupplyView: {
+            supplyMethod: string;
+            /** Format: int32 */
+            available: number | string;
+            /** Format: int32 */
+            fromStock: number | string;
+            /** Format: int32 */
+            toMake: number | string;
+            /** Format: int32 */
+            unavailable: number | string;
+            labels: string[];
         };
     };
     responses: never;
