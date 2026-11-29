@@ -1441,6 +1441,105 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/products/{id}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductMediaView"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetProductMediaRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/products/{id}/previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetProductPreviewsRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/uploads": {
         parameters: {
             query?: never;
@@ -1881,6 +1980,31 @@ export interface components {
             code: string;
             values: string[];
         };
+        ProductMediaDto: {
+            /** Format: uuid */
+            mediaId: string;
+            /** Format: uuid */
+            variantId: null | string;
+            alt: components["schemas"]["LocalizedTextDto"][];
+        };
+        ProductMediaView: {
+            /** Format: int64 */
+            version: number | string;
+            media: components["schemas"]["ProductMediaDto"][];
+            previews: components["schemas"]["ProductPreviewView"][];
+        };
+        ProductPreviewDto: {
+            sha256: string;
+            /** Format: uuid */
+            variantId: null | string;
+        };
+        ProductPreviewView: {
+            bucket: string;
+            key: string;
+            sha256: string;
+            /** Format: uuid */
+            variantId: null | string;
+        };
         ProductSafetyAdminView: {
             requiresSafetyInfo: boolean;
             warnings: components["schemas"]["LocalizedTextDto"][];
@@ -1982,6 +2106,16 @@ export interface components {
             /** Format: int64 */
             version: number | string;
             license?: null | components["schemas"]["SaleLicenseDto"];
+        };
+        SetProductMediaRequest: {
+            media: components["schemas"]["ProductMediaDto"][];
+            /** Format: int64 */
+            version: number | string;
+        };
+        SetProductPreviewsRequest: {
+            previews: components["schemas"]["ProductPreviewDto"][];
+            /** Format: int64 */
+            version: number | string;
         };
         SetProductSafetyRequest: {
             usage: components["schemas"]["LocalizedTextDto"][];
