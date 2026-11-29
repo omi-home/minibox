@@ -1,13 +1,17 @@
 import createClient, { type Client, type ClientOptions } from "openapi-fetch";
 import type { components as CatalogComponents, paths as CatalogPaths } from "./generated/catalog";
+import type { components as ContentComponents, paths as ContentPaths } from "./generated/content";
 import type { components as IdentityComponents, paths as IdentityPaths } from "./generated/identity";
 import type { components as LocalizationComponents, paths as LocalizationPaths } from "./generated/localization";
 
-export type { CatalogComponents, CatalogPaths, IdentityComponents, IdentityPaths, LocalizationComponents, LocalizationPaths };
+export type { CatalogComponents, CatalogPaths, ContentComponents, ContentPaths, IdentityComponents, IdentityPaths, LocalizationComponents, LocalizationPaths };
 export * from "./localization";
 
 /** Client có kiểu của service catalog, sinh từ `contracts/openapi/catalog.json`. */
 export type CatalogClient = Client<CatalogPaths>;
+
+/** Client có kiểu của service content, sinh từ `contracts/openapi/content.json`. */
+export type ContentClient = Client<ContentPaths>;
 
 /** Client có kiểu của service localization, sinh từ `contracts/openapi/localization.json`. */
 export type LocalizationClient = Client<LocalizationPaths>;
@@ -64,3 +68,13 @@ export const createLocalizationClient = (baseUrl: string, options?: Omit<ClientO
  */
 export const createCatalogClient = (baseUrl: string, options?: Omit<ClientOptions, "baseUrl">): CatalogClient =>
   createApiClient<CatalogPaths>(baseUrl, options);
+
+/**
+ * Tạo client cho service content (media công khai, CMS).
+ *
+ * @param baseUrl - Gốc URL nội bộ của content.
+ * @param options - Tuỳ chọn openapi-fetch.
+ * @returns Client content có kiểu.
+ */
+export const createContentClient = (baseUrl: string, options?: Omit<ClientOptions, "baseUrl">): ContentClient =>
+  createApiClient<ContentPaths>(baseUrl, options);

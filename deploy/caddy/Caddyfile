@@ -1,6 +1,6 @@
 # Caddy chung cho staging + production, route theo hostname (spec §8.2). Upstream gọi theo container_name vì Caddy nằm trên
 # cả hai mạng edge, tên dịch vụ (frontend-shop) trùng giữa hai môi trường. Chỉ frontend (BFF) ra ngoài; backend, /health/*,
-# /.well-known/* không có route ở đây.
+# /.well-known/* không có route ở đây. Ngoại lệ duy nhất: media công khai (bucket content-media, chỉ đọc) ở /media/* của shop.
 {
 	email {$ACME_EMAIL}
 }
@@ -13,7 +13,30 @@
 	header X-Robots-Tag "noindex, nofollow"
 }
 
+(media) {
+	# Media công khai (spec §7.1): /media/<key> → object <key> của bucket content-media trên SeaweedFS S3 ({args[0]}).
+	# Chỉ GET/HEAD, bỏ query (chặn sub-resource S3 như ?acl, ?list-type), không liệt kê bucket. Tên file theo hash nội dung
+	# nên chỉ phản hồi 200 mới được cache dài + immutable; 404 không cache để object tải lên sau vẫn hiện.
+	handle_path /media/* {
+		@deny not method GET HEAD
+		respond @deny 405
+		@empty path /
+		respond @empty 404
+		rewrite * /content-media{path}
+		reverse_proxy {args[0]}:8333 {
+			header_down -Set-Cookie
+			@ok status 200
+			handle_response @ok {
+				header Cache-Control "public, max-age=31536000, immutable"
+				header X-Content-Type-Options nosniff
+				copy_response
+			}
+		}
+	}
+}
+
 {$SHOP_HOST} {
+	import media minibox-production-infra-seaweedfs
 	reverse_proxy minibox-production-frontend-shop:3000
 }
 
@@ -23,6 +46,7 @@
 
 {$STAGING_SHOP_HOST} {
 	import staging
+	import media minibox-staging-infra-seaweedfs
 	reverse_proxy minibox-staging-frontend-shop:3000
 }
 
