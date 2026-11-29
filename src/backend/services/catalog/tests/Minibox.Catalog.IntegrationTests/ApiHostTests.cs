@@ -1038,6 +1038,66 @@ public sealed class ApiHostTests : IAsyncLifetime
         Assert.Equal(0L, await Rows());
     }
 
+    record SearchHitBody(Guid VariantId, Guid ProductId, string Sku, string Name, string Match, float Score);
+
+    async Task<SearchHitBody[]> Search(string q) =>
+        (await Client().GetFromJsonAsync<SearchHitBody[]>($"/search?q={Uri.EscapeDataString(q)}&limit=50", Ct))!;
+
+    async Task<Guid> PublishedProduct(string slug, string sku)
+    {
+        var product = await NewProduct(slug);
+        await Ready(product, sku);
+        Assert.Equal(HttpStatusCode.NoContent, await Submit(product));
+        Assert.Equal(HttpStatusCode.NoContent, await Review(product, "approve"));
+        return product;
+    }
+
+    [Fact(DisplayName = "ac244_1: tìm 'den ngu' (không dấu, hoa/thường) ra sản phẩm 'Đèn ngủ'; nháp không lọt vào kết quả")]
+    public async Task ac244_1_search_without_accents()
+    {
+        var published = await PublishedProduct("srch-a1", "SRCHA-1");
+        var draft = await NewProduct("srch-a1d");
+        await Ready(draft, "SRCHA-D");
+        foreach (var q in new[] { "den ngu", "ĐÈN NGỦ", "Đèn ngủ" })
+        {
+            var hits = await Search(q);
+            Assert.Contains(hits, h => h.ProductId == published && h.Name == "Đèn ngủ");
+            Assert.DoesNotContain(hits, h => h.ProductId == draft);
+        }
+    }
+
+    [Fact(DisplayName = "ac244_2: lỗi gõ một ký tự ('den nggu', 'dn ngu') vẫn ra sản phẩm, đánh dấu gợi ý")]
+    public async Task ac244_2_search_tolerates_typo()
+    {
+        var product = await PublishedProduct("srch-a2", "SRCHA-2");
+        var hit = Assert.Single(await Search("den nggu"), h => h.ProductId == product);
+        Assert.Equal("suggestion", hit.Match);
+        Assert.Contains(await Search("dèn ngu"), h => h.ProductId == product);
+        Assert.Empty(await Search("zzzzqqqq"));
+    }
+
+    [Fact(DisplayName = "ac244_3: nhập đúng SKU (không phân biệt hoa/thường) trả biến thể đó ở vị trí đầu; EXPLAIN tìm tên dùng GIN trigram")]
+    public async Task ac244_3_exact_sku_first_and_gin()
+    {
+        var product = await PublishedProduct("srch-a3", "SRCHA-3");
+        var variant = (await Product(product)).Variants.Single().Id;
+        foreach (var q in new[] { "SRCHA-3", "srcha-3" })
+        {
+            var first = (await Search(q))[0];
+            Assert.Equal((variant, "sku"), (first.VariantId, first.Match));
+        }
+
+        await using var c = new NpgsqlConnection(Connection);
+        await c.OpenAsync(Ct);
+        await using var tx = await c.BeginTransactionAsync(Ct);
+        await using (var off = new NpgsqlCommand("SET LOCAL enable_seqscan = off", c, tx)) await off.ExecuteNonQueryAsync(Ct);
+        var plan = new System.Text.StringBuilder();
+        await using (var explain = new NpgsqlCommand("EXPLAIN SELECT 1 FROM search_document WHERE name_norm % 'den ngu'", c, tx))
+        await using (var reader = await explain.ExecuteReaderAsync(Ct))
+            while (await reader.ReadAsync(Ct)) plan.AppendLine(reader.GetString(0));
+        Assert.Contains("search_document_name_trgm", plan.ToString());
+    }
+
     // Đưa thẳng sản phẩm sang published (luồng duyệt có test riêng ac239_1).
     Task Publish(Guid product) => Scalar($"WITH x AS (UPDATE product SET status = 'published' WHERE id = '{product}' RETURNING 1) SELECT count(*) FROM x");
 
