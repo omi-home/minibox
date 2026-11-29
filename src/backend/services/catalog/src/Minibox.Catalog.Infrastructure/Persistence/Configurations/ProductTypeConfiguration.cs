@@ -6,7 +6,7 @@ using Minibox.Catalog.Domain.Aggregates.ProductTypes;
 namespace Minibox.Catalog.Infrastructure.Persistence.Configurations;
 
 /// <summary>Mapping <see cref="ProductType"/> ↔ <c>product_type</c> (+ <c>_translation</c>), thuộc tính ↔ <c>attribute</c> (+ <c>_translation</c>),
-/// giá trị cho phép ↔ <c>attribute_value</c> (+ <c>_translation</c>).</summary>
+/// giá trị cho phép ↔ <c>attribute_value</c> (+ <c>_translation</c>), cảnh báo an toàn ↔ <c>product_type_warning</c>.</summary>
 public sealed class ProductTypeConfiguration : IEntityTypeConfiguration<ProductType>
 {
     /// <inheritdoc/>
@@ -52,5 +52,12 @@ public sealed class ProductTypeConfiguration : IEntityTypeConfiguration<ProductT
             a.Navigation(x => x.Values).HasField("_values");
         });
         builder.Navigation(x => x.Attributes).HasField("_attributes");
+        builder.OwnsMany(x => x.Warnings, w =>
+        {
+            w.ToTable("product_type_warning");
+            w.WithOwner().HasForeignKey("ProductTypeId");
+            w.HasKey("ProductTypeId", nameof(ProductTypeWarning.Locale));
+        });
+        builder.Navigation(x => x.Warnings).HasField("_warnings");
     }
 }

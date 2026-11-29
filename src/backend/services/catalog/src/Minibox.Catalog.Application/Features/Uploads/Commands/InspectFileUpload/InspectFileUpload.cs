@@ -25,7 +25,7 @@ public sealed class InspectFileUploadHandler(IFileUploadRepository uploads, Quar
         // Không có upload (message mồ côi) hoặc đã có kết quả (giao lại): không còn gì để kiểm, thử lại cũng vô ích.
         if (await uploads.GetForUpdateAsync(command.UploadId, cancellationToken) is not { Status: UploadStatuses.Scanning } upload)
             return Result.Success();
-        var outcome = await inspector.InspectAsync(new QuarantinedFile(CatalogBuckets.Files, upload.QuarantineKey, upload.ReadyKey, upload.Kind,
+        var outcome = await inspector.InspectAsync(new QuarantinedFile(CatalogBuckets.Of(upload.Purpose), upload.QuarantineKey, upload.ReadyKey, upload.Kind,
             upload.DeclaredSize), cancellationToken);
         upload.RecordInspection(outcome.RejectReason, outcome.Size, outcome.Sha256, time.GetUtcNow());
         return await uploads.UpdateAsync(upload, upload.Version, cancellationToken);

@@ -77,6 +77,7 @@ app.MapCategoryEndpoints();
 app.MapTaxonEndpoints();
 app.MapProductTypeEndpoints();
 app.MapProductEndpoints();
+app.MapProductSafetyEndpoints();
 app.MapUploadEndpoints();
 // `codegen write`: sinh code Wolverine lúc build image (TypeLoadMode.Static, src/backend/Dockerfile).
 if (args is ["codegen", ..])

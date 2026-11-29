@@ -13,9 +13,13 @@ public static class UploadErrors
     public static readonly Error FileNameInvalid = Error.Validation("Upload.FileNameInvalid",
         $"Tên file 1..{FileUpload.FileNameMaxLength} ký tự, không chứa ký tự điều khiển, '/' hay '\\'.");
 
-    /// <summary>Content-Type không thuộc loại file in nhận.</summary>
+    /// <summary>Mục đích upload lạ.</summary>
+    public static readonly Error PurposeInvalid = Error.Validation("Upload.PurposeInvalid",
+        $"Mục đích upload thuộc {string.Join("/", UploadPurposes.Kinds.Keys)}.");
+
+    /// <summary>Content-Type không thuộc loại nhận của mục đích.</summary>
     public static readonly Error TypeNotAllowed = Error.Validation("Upload.TypeNotAllowed",
-        $"Chỉ nhận file in loại {string.Join("/", FileUpload.PrintKinds)}.");
+        "Loại file không được nhận: file in STL/3MF/STEP, tệp căn cứ PNG/JPEG/PDF.");
 
     /// <summary>Dung lượng khai ngoài giới hạn.</summary>
     public static readonly Error SizeInvalid = Error.Validation("Upload.SizeInvalid",

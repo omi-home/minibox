@@ -135,7 +135,7 @@ public sealed record AttributeValueInput(string Code, IReadOnlyList<string> Valu
 /// <remarks>Thuộc tính tạo biến thể không đặt ở sản phẩm mà ở biến thể (<see cref="Variants"/>, bảng <c>product_variant</c>): chỉ tổ hợp người dùng chọn
 /// mới thành biến thể, mỗi tổ hợp một lần, SKU duy nhất (trong sản phẩm kiểm ở đây, toàn hệ thống do repository + unique index). Giá trị chuẩn hoá: number dạng invariant bỏ số 0 thừa,
 /// boolean <c>true</c>/<c>false</c>, select/multi_select là mã giá trị cho phép (mỗi mã một dòng).</remarks>
-public sealed class Product : AggregateRoot<Guid>
+public sealed partial class Product : AggregateRoot<Guid>
 {
     /// <summary>Độ dài tối đa của tên.</summary>
     public const int NameMaxLength = 200;

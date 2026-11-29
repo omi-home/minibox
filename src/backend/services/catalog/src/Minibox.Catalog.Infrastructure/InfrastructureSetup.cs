@@ -31,6 +31,7 @@ public static class InfrastructureSetup
         .AddScoped<IAvailableStock, AvailableStockReadModel>()
         .AddScoped<IFileUploadRepository, FileUploadRepository>()
         .AddScoped<IFileUploadReadService, FileUploadReadService>()
+        .AddScoped<IProductSafetyReadService, ProductSafetyReadService>()
         .AddSingleton<IIntegrationEventMapper, CatalogIntegrationEvents>()
         .AddSingleton<IBarcodeRenderer, SvgBarcodeRenderer>();
 }

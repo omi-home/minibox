@@ -19,8 +19,9 @@ public sealed record UploadTicket(Guid Id, Uri Url, string ContentType, DateTime
 /// <param name="FileName">Tên file gốc.</param>
 /// <param name="ContentType">Loại file (<c>model/stl</c>, <c>model/3mf</c>, <c>model/step</c>).</param>
 /// <param name="Size">Dung lượng (byte); khác dung lượng thật thì bị từ chối khi kiểm.</param>
+/// <param name="Purpose">Mục đích (<see cref="UploadPurposes"/>): file in hoặc tệp căn cứ (<c>image/png</c>, <c>image/jpeg</c>, <c>application/pdf</c>).</param>
 /// <param name="IdempotencyKey">Khoá do client sinh (header <c>Idempotency-Key</c>).</param>
-public sealed record RequestUpload(string FileName, string ContentType, long Size, string IdempotencyKey)
+public sealed record RequestUpload(string FileName, string ContentType, long Size, string Purpose, string IdempotencyKey)
     : ICommand<UploadTicket>, IIdempotentCommand, IRequirePermission
 {
     /// <inheritdoc/>
@@ -38,7 +39,7 @@ public sealed class RequestUploadValidator : AbstractValidator<RequestUpload>
     }
 }
 
-/// <summary>Tạo <see cref="FileUpload"/> chờ tải và ký presigned PUT vào <c>quarantine/</c> của bucket <see cref="CatalogBuckets.Files"/>.</summary>
+/// <summary>Tạo <see cref="FileUpload"/> chờ tải và ký presigned PUT vào <c>quarantine/</c> của bucket theo mục đích (<see cref="CatalogBuckets.Of"/>).</summary>
 /// <param name="uploads">Repository upload.</param>
 /// <param name="storage">Kho object.</param>
 /// <param name="currentUser">Người gọi.</param>
@@ -54,7 +55,7 @@ public sealed class RequestUploadHandler(IFileUploadRepository uploads, IObjectS
     public async ValueTask<Result<UploadTicket>> Handle(RequestUpload command, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
-        var created = FileUpload.Create(command.FileName, command.ContentType, FileSignatures.KindOf(command.ContentType), command.Size,
+        var created = FileUpload.Create(command.Purpose, command.FileName, command.ContentType, FileSignatures.KindOf(command.ContentType), command.Size,
             currentUser.UserId ?? "system", now);
         if (created.IsFailure)
             return created.Error;
@@ -62,7 +63,7 @@ public sealed class RequestUploadHandler(IFileUploadRepository uploads, IObjectS
         await uploads.AddAsync(upload, cancellationToken);
         var contentType = FileSignatures.ContentTypes[upload.Kind];
         var expiresAt = now + UrlLifetime;
-        var url = await storage.PresignPutAsync(CatalogBuckets.Files, upload.QuarantineKey, contentType, expiresAt, cancellationToken);
+        var url = await storage.PresignPutAsync(CatalogBuckets.Of(upload.Purpose), upload.QuarantineKey, contentType, expiresAt, cancellationToken);
         return new UploadTicket(upload.Id, url, contentType, expiresAt);
     }
 }

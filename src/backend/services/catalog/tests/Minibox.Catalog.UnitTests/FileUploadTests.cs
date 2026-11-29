@@ -7,18 +7,26 @@ public sealed class FileUploadTests
 {
     static readonly DateTimeOffset Now = new(2026, 11, 29, 8, 0, 0, TimeSpan.Zero);
 
-    static FileUpload New() => FileUpload.Create("den.stl", "model/stl", "stl", 1000, "staff-1", Now).Value;
+    static FileUpload New() => FileUpload.Create(UploadPurposes.PrintFile, "den.stl", "model/stl", "stl", 1000, "staff-1", Now).Value;
 
-    [Theory(DisplayName = "Tạo upload: tên file hợp lệ, chỉ loại file in, dung lượng 1..100 MiB")]
+    [Theory(DisplayName = "Tạo upload: tên file hợp lệ, loại theo mục đích (file in STL/3MF/STEP, căn cứ PNG/JPEG/PDF), dung lượng 1..100 MiB")]
     [InlineData("", "stl", 10L, "Upload.FileNameInvalid")]
     [InlineData("../x.stl", "stl", 10L, "Upload.FileNameInvalid")]
     [InlineData("a\nb.stl", "stl", 10L, "Upload.FileNameInvalid")]
     [InlineData("x.exe", null, 10L, "Upload.TypeNotAllowed")]
-    [InlineData("x.png", "png", 10L, "Upload.TypeNotAllowed")]
+    [InlineData("x.png", "png", 10L, "Upload.TypeNotAllowed")] // ảnh không phải file in
     [InlineData("x.stl", "stl", 0L, "Upload.SizeInvalid")]
     [InlineData("x.stl", "stl", FileUpload.MaxBytes + 1, "Upload.SizeInvalid")]
     public void create_validates(string name, string? kind, long size, string code) =>
-        Assert.Equal(code, FileUpload.Create(name, "x", kind, size, "staff-1", Now).Error.Code);
+        Assert.Equal(code, FileUpload.Create(UploadPurposes.PrintFile, name, "x", kind, size, "staff-1", Now).Error.Code);
+
+    [Fact(DisplayName = "Upload tệp căn cứ: nhận PNG/JPEG/PDF, không nhận file in; mục đích lạ bị từ chối")]
+    public void evidence_purpose_kinds()
+    {
+        Assert.True(FileUpload.Create(UploadPurposes.Evidence, "kq.pdf", "application/pdf", "pdf", 10, "staff-1", Now).IsSuccess);
+        Assert.Equal(UploadErrors.TypeNotAllowed, FileUpload.Create(UploadPurposes.Evidence, "x.stl", "model/stl", "stl", 10, "staff-1", Now).Error);
+        Assert.Equal(UploadErrors.PurposeInvalid, FileUpload.Create("avatar", "x.png", "image/png", "png", 10, "staff-1", Now).Error);
+    }
 
     [Fact(DisplayName = "Upload mới chờ tải, key quarantine/ và files/ suy từ Id")]
     public void new_upload_is_pending()
