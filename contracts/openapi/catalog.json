@@ -1295,6 +1295,38 @@
         }
       }
     },
+    "/admin/products/review-batch": {
+      "post": {
+        "tags": [
+          "Products"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewProductsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReviewItemResult"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/products/{id}/variants/{variantId}/price": {
       "put": {
         "tags": [
@@ -3191,6 +3223,67 @@
           }
         }
       },
+      "ReviewItem": {
+        "required": [
+          "productId",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "ReviewItemResult": {
+        "required": [
+          "productId",
+          "succeeded",
+          "code",
+          "message",
+          "details"
+        ],
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "succeeded": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "details": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ReviewProductRequest": {
         "required": [
           "action",
@@ -3215,6 +3308,31 @@
               "string"
             ],
             "format": "int64"
+          }
+        }
+      },
+      "ReviewProductsRequest": {
+        "required": [
+          "action",
+          "reason",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewItem"
+            }
           }
         }
       },

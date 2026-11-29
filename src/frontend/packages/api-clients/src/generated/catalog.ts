@@ -1317,6 +1317,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/products/review-batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReviewProductsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReviewItemResult"][];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/products/{id}/variants/{variantId}/price": {
         parameters: {
             query?: never;
@@ -2215,11 +2254,30 @@ export interface components {
             size: number | string;
             purpose?: null | string;
         };
+        ReviewItem: {
+            /** Format: uuid */
+            productId: string;
+            /** Format: int64 */
+            version: number | string;
+        };
+        ReviewItemResult: {
+            /** Format: uuid */
+            productId: string;
+            succeeded: boolean;
+            code: null | string;
+            message: null | string;
+            details: null | string[];
+        };
         ReviewProductRequest: {
             action: string;
             reason: null | string;
             /** Format: int64 */
             version: number | string;
+        };
+        ReviewProductsRequest: {
+            action: string;
+            reason: null | string;
+            items: components["schemas"]["ReviewItem"][];
         };
         SafetyClaimDto: {
             kind: string;
