@@ -39,7 +39,7 @@ public sealed class ApiHostTests : IAsyncLifetime
     static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     // Superuser của container tạm chỉ dùng trong test; môi trường thật dùng role catalog_app/catalog_migrator.
-    // search_path như role migrator thật để migration không ghi schema rơi vào catalog.
+    // search_path như role migrator thật để migration không ghi schema rơi vào catalog; unaccent/pg_trgm đặt cùng schema để tên không qualify tìm thấy như schema extensions của bootstrap.
     string Connection => _pg.GetConnectionString() + ";Search Path=catalog";
 
     public async ValueTask InitializeAsync()
@@ -48,7 +48,7 @@ public sealed class ApiHostTests : IAsyncLifetime
         await using (var c = new NpgsqlConnection(_pg.GetConnectionString()))
         {
             await c.OpenAsync(Ct);
-            await using var cmd = new NpgsqlCommand("CREATE SCHEMA catalog; CREATE ROLE catalog_app", c);
+            await using var cmd = new NpgsqlCommand("CREATE SCHEMA catalog; CREATE ROLE catalog_app; CREATE EXTENSION unaccent SCHEMA catalog; CREATE EXTENSION pg_trgm SCHEMA catalog", c);
             await cmd.ExecuteNonQueryAsync(Ct);
         }
         Assert.Equal(0, Migrate());
@@ -1008,6 +1008,34 @@ public sealed class ApiHostTests : IAsyncLifetime
             ("rejected", "in_review", "staff-1", null), ("in_review", "published", "staff-2", null)],
             history.Select(h => (h.FromStatus, h.ToStatus, h.Actor, h.Reason)));
         Assert.True(history.Zip(history.Skip(1)).All(x => x.First.ChangedAt <= x.Second.ChangedAt));
+    }
+
+    [Fact(DisplayName = "ac244_4: search_document chỉ có biến thể đang hoạt động của sản phẩm published, cập nhật cùng transaction; nháp/paused/archived/biến thể tắt không có; tên chuẩn hoá bỏ dấu + lower")]
+    public async Task ac244_4_search_document_follows_publication()
+    {
+        var product = await NewProduct("srch-1");
+        var variant = await Ready(product, "SRCH-1");
+        Task<long> Rows() => Scalar($"SELECT count(*) FROM search_document WHERE product_id = '{product}'");
+        Assert.Equal(0L, await Rows()); // nháp
+        Assert.Equal(HttpStatusCode.NoContent, await Submit(product));
+        Assert.Equal(0L, await Rows()); // chờ duyệt
+        Assert.Equal(HttpStatusCode.NoContent, await Review(product, "approve"));
+        Assert.True(await Rows() >= 1);
+        Assert.Equal("SRCH-1", await Text($"SELECT sku FROM search_document WHERE variant_id = '{variant}' AND locale = 'vi'"));
+        Assert.Equal("den ngu", await Text($"SELECT name_norm FROM search_document WHERE variant_id = '{variant}' AND locale = 'vi'"));
+
+        Assert.Equal(HttpStatusCode.NoContent, await Review(product, "pause", "kiểm tra"));
+        Assert.Equal(0L, await Rows());
+        Assert.Equal(HttpStatusCode.NoContent, await Review(product, "resume"));
+        Assert.True(await Rows() >= 1);
+        Assert.Equal(HttpStatusCode.NoContent, (await Client(Editor).PutAsJsonAsync($"/admin/products/{product}/variants/{variant}/active",
+            new { active = false, (await Product(product)).Version }, Ct)).StatusCode);
+        Assert.Equal(0L, await Rows());
+        Assert.Equal(HttpStatusCode.NoContent, (await Client(Editor).PutAsJsonAsync($"/admin/products/{product}/variants/{variant}/active",
+            new { active = true, (await Product(product)).Version }, Ct)).StatusCode);
+        Assert.True(await Rows() >= 1);
+        Assert.Equal(HttpStatusCode.NoContent, await Review(product, "archive"));
+        Assert.Equal(0L, await Rows());
     }
 
     // Đưa thẳng sản phẩm sang published (luồng duyệt có test riêng ac239_1).

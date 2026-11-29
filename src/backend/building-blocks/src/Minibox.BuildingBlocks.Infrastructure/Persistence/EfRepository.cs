@@ -47,7 +47,7 @@ public abstract class EfRepository<TAggregate, TId>(DbContext db) : IRepository<
     }
 
     /// <inheritdoc/>
-    public async Task<Result> UpdateAsync(TAggregate aggregate, long expectedVersion, CancellationToken cancellationToken = default)
+    public virtual async Task<Result> UpdateAsync(TAggregate aggregate, long expectedVersion, CancellationToken cancellationToken = default)
     {
         var entry = db.Entry(aggregate);
         if (entry.State == EntityState.Detached) entry.State = EntityState.Modified;
