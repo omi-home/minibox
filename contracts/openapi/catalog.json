@@ -1978,7 +1978,6 @@
       "VariantDataDto": {
         "required": [
           "trackingMode",
-          "supplyMethod",
           "weightGrams",
           "lengthMm",
           "widthMm",
@@ -1989,12 +1988,6 @@
         "properties": {
           "trackingMode": {
             "type": "string"
-          },
-          "supplyMethod": {
-            "type": [
-              "null",
-              "string"
-            ]
           },
           "weightGrams": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -2037,6 +2030,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "supplyMethod": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

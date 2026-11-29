@@ -58,7 +58,7 @@ public sealed record VariantOptionDto(string Code, string Value)
 /// <param name="WidthMm">Rộng (mm, &gt; 0).</param>
 /// <param name="HeightMm">Cao (mm, &gt; 0).</param>
 /// <param name="Images">Khoá object ảnh trong bucket <c>catalog-files</c> theo thứ tự hiển thị.</param>
-public sealed record VariantDataDto(string TrackingMode, string? SupplyMethod, int? WeightGrams, int? LengthMm, int? WidthMm, int? HeightMm, string[] Images)
+public sealed record VariantDataDto(string TrackingMode, int? WeightGrams, int? LengthMm, int? WidthMm, int? HeightMm, string[] Images, string? SupplyMethod = null)
 {
     /// <summary>Chuyển sang đầu vào của aggregate.</summary>
     /// <returns>Dữ liệu cho <see cref="Product.AddVariant"/>/<see cref="Product.UpdateVariant"/>.</returns>

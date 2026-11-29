@@ -24,7 +24,7 @@ public sealed class ProductReadService(CatalogDbContext db) : IProductReadServic
                 Variants = x.Variants.OrderBy(v => v.Id).Select(v => new
                 {
                     v.Id, v.Sku, v.Active,
-                    Data = new VariantDataDto(v.TrackingMode, v.SupplyMethod, v.WeightGrams, v.LengthMm, v.WidthMm, v.HeightMm, v.Images),
+                    Data = new VariantDataDto(v.TrackingMode, v.WeightGrams, v.LengthMm, v.WidthMm, v.HeightMm, v.Images, v.SupplyMethod),
                     Options = v.Options.Select(o => new { o.AttributeId, o.Value }).ToArray(),
                 }).ToArray(),
             })
