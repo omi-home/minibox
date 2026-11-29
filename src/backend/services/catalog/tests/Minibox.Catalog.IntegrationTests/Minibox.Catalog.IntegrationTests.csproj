@@ -9,6 +9,7 @@
     <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="Testcontainers.RabbitMq" />
     <PackageReference Include="JsonSchema.Net" />
+    <PackageReference Include="ZXing.Net" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Minibox.Catalog.Api/Minibox.Catalog.Api.csproj" />

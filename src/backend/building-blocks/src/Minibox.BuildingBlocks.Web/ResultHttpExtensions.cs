@@ -17,6 +17,13 @@ public static class ResultHttpExtensions
     /// <returns>Phản hồi HTTP.</returns>
     public static IResult ToHttpResult<T>(this Result<T> result) => result.IsSuccess ? Results.Ok(result.Value) : Problem(result.Error);
 
+    /// <summary>Thành công → phản hồi do <paramref name="onSuccess"/> dựng (file, nội dung không phải JSON…); thất bại → ProblemDetails.</summary>
+    /// <typeparam name="T">Kiểu giá trị.</typeparam>
+    /// <param name="result">Kết quả truy vấn.</param>
+    /// <param name="onSuccess">Dựng phản hồi từ giá trị.</param>
+    /// <returns>Phản hồi HTTP.</returns>
+    public static IResult ToHttpResult<T>(this Result<T> result, Func<T, IResult> onSuccess) => result.IsSuccess ? onSuccess(result.Value) : Problem(result.Error);
+
     /// <summary>Mã HTTP theo loại lỗi.</summary>
     /// <param name="type">Loại lỗi.</param>
     /// <returns>400, 401, 404, 409, 403 hoặc 422.</returns>

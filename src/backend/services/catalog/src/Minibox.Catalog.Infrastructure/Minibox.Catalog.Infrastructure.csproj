@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="../Minibox.Catalog.Application/Minibox.Catalog.Application.csproj" />
     <ProjectReference Include="../Minibox.Catalog.Contracts/Minibox.Catalog.Contracts.csproj" />
+    <PackageReference Include="QRCoder" />
     <ProjectReference Include="../../../../building-blocks/src/Minibox.BuildingBlocks.Infrastructure/Minibox.BuildingBlocks.Infrastructure.csproj" />
   </ItemGroup>
 </Project>
