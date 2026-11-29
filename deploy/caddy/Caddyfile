@@ -14,22 +14,27 @@
 }
 
 (media) {
-	# Media công khai (spec §7.1): /media/<key> → object <key> của bucket content-media trên SeaweedFS S3 ({args[0]}).
-	# Chỉ GET/HEAD, bỏ query (chặn sub-resource S3 như ?acl, ?list-type), không liệt kê bucket. Tên file theo hash nội dung
-	# nên chỉ phản hồi 200 mới được cache dài + immutable; 404 không cache để object tải lên sau vẫn hiện.
+	# Media công khai (spec §7.1): /media/<tên> → object public/<tên> của bucket content-media trên SeaweedFS S3 ({args[0]});
+	# quarantine/ và originals/ không có đường ra. Chỉ GET/HEAD, bỏ query (chặn sub-resource S3 như ?acl, ?list-type), không liệt kê.
+	# Tên file theo hash nội dung nên chỉ phản hồi 200 mới được cache dài + immutable; 404 không cache để object tải lên sau vẫn hiện.
+	# Cùng origin với shop: CSP sandbox + nosniff để file lạ (HTML/SVG) không chạy script trên origin shop.
 	handle_path /media/* {
-		@deny not method GET HEAD
-		respond @deny 405
-		@empty path /
-		respond @empty 404
-		rewrite * /content-media{path}
-		reverse_proxy {args[0]}:8333 {
-			header_down -Set-Cookie
-			@ok status 200
-			handle_response @ok {
-				header Cache-Control "public, max-age=31536000, immutable"
-				header X-Content-Type-Options nosniff
-				copy_response
+		# route giữ đúng thứ tự viết (mặc định Caddy chạy rewrite trước respond).
+		route {
+			@deny not method GET HEAD
+			respond @deny 405
+			@notmedia not path_regexp ^/[0-9a-f]+\.(avif|webp|jpg)$
+			respond @notmedia 404
+			rewrite * /content-media/public{path}
+			reverse_proxy {args[0]}:8333 {
+				header_down -Set-Cookie
+				@ok status 200
+				handle_response @ok {
+					header Cache-Control "public, max-age=31536000, immutable"
+					header X-Content-Type-Options nosniff
+					header Content-Security-Policy "default-src 'none'; sandbox"
+					copy_response
+				}
 			}
 		}
 	}

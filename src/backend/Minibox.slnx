@@ -39,6 +39,7 @@
   <Folder Name="/services/content/tests/">
     <Project Path="services/content/tests/Minibox.Content.ArchitectureTests/Minibox.Content.ArchitectureTests.csproj" />
     <Project Path="services/content/tests/Minibox.Content.IntegrationTests/Minibox.Content.IntegrationTests.csproj" />
+    <Project Path="services/content/tests/Minibox.Content.UnitTests/Minibox.Content.UnitTests.csproj" />
   </Folder>
   <Folder Name="/services/identity/" />
   <Folder Name="/services/identity/src/">

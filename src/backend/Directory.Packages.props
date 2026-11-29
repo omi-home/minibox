@@ -38,6 +38,9 @@
   <ItemGroup Label="Storage">
     <!-- AWSSDK.S3 (Apache-2.0): client S3 cho SeaweedFS (spec §7.1). ClamAV gọi thẳng giao thức clamd INSTREAM, không cần thư viện. -->
     <PackageVersion Include="AWSSDK.S3" Version="4.1.0" />
+    <!-- NetVips (MIT) + libvips dựng sẵn (LGPL, liên kết động): mã hoá lại ảnh công khai, xoá metadata, sinh kích thước (spec §7.1). -->
+    <PackageVersion Include="NetVips" Version="3.2.0" />
+    <PackageVersion Include="NetVips.Native" Version="8.18.8" />
   </ItemGroup>
   <ItemGroup Label="Barcode">
     <!-- QRCoder (MIT): ma trận QR; Code128 tự sinh trong catalog. ZXing.Net (Apache-2.0) chỉ dùng ở test để giải mã lại. -->

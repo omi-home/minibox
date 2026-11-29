@@ -34,6 +34,15 @@ public interface IObjectStorage
     /// <returns>Task hoàn tất khi đã chuyển.</returns>
     Task MoveAsync(string bucket, string fromKey, string toKey, CancellationToken cancellationToken = default);
 
+    /// <summary>Ghi object (ghi đè nếu đã có); dùng cho file do service tự sinh, không phải file client gửi.</summary>
+    /// <param name="bucket">Bucket.</param>
+    /// <param name="key">Key đích.</param>
+    /// <param name="content">Nội dung.</param>
+    /// <param name="contentType">Content-Type lưu kèm object (kho trả lại khi đọc).</param>
+    /// <param name="cancellationToken">Huỷ thao tác.</param>
+    /// <returns>Task hoàn tất khi đã ghi.</returns>
+    Task PutAsync(string bucket, string key, byte[] content, string contentType, CancellationToken cancellationToken = default);
+
     /// <summary>Xoá object (không có thì thôi).</summary>
     /// <param name="bucket">Bucket.</param>
     /// <param name="key">Key.</param>

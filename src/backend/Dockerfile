@@ -21,6 +21,8 @@ RUN ConnectionStrings__App="Host=codegen" ConnectionStrings__RabbitMq="amqp://co
 # Không đóng gói XML doc (mô tả API nội bộ) vào image (220.1).
 RUN dotnet publish -c Release -o /out -p:OpenApiGenerateDocuments=false -p:GenerateDocumentationFile=false \
     && find /out -name '*.xml' -delete && find /out -name '*.pdb' -delete \
+    # Runtime Alpine (musl) chỉ nạp thư viện native linux-musl-*; bỏ bản cho nền tảng khác (libvips mỗi bản ~20 MB).
+    && { [ ! -d /out/runtimes ] || find /out/runtimes -mindepth 1 -maxdepth 1 ! -name 'linux-musl-*' -exec rm -rf {} +; } \
     && ln -s "Minibox.${PROJECT}.Api.dll" /out/app.dll
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine@sha256:21c3f9798416cba4c0576a947c286231cb71ea2884896cb968253f5c9668f930

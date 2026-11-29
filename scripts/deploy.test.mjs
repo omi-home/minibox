@@ -44,8 +44,9 @@ for (const env of ENVS) {
     assert.ok(Object.keys(c.services["backend-identity"].secrets.reduce((o, x) => ({ ...o, [x.target]: 1 }), {})).includes("Mfa__EncryptionKey"));
     assert.deepEqual(c.services["backend-localization"].secrets.map((x) => x.target).sort(), ["ConnectionStrings__App", "ConnectionStrings__RabbitMq"]);
     // catalog thêm access key S3 của riêng nó (#494, spec §7.1).
-    assert.deepEqual(c.services["backend-catalog"].secrets.map((x) => x.target).sort(),
-      ["ConnectionStrings__App", "ConnectionStrings__RabbitMq", "Storage__AccessKey", "Storage__SecretKey"]);
+    for (const name of ["backend-catalog", "backend-content"])
+      assert.deepEqual(c.services[name].secrets.map((x) => x.target).sort(),
+        ["ConnectionStrings__App", "ConnectionStrings__RabbitMq", "Storage__AccessKey", "Storage__SecretKey"], name);
     assert.deepEqual(c.services["frontend-admin"].secrets.map((x) => x.target).sort(), ["ADMIN_SESSION_KEY", "RABBITMQ_URL"]);
   });
 
@@ -72,7 +73,7 @@ test("ac220_4 dev vẫn chạy được không cần secret ngoài repo (mật k
   assert.doesNotMatch(readFileSync(join(root, "deploy", "compose.yaml"), "utf8"), /PASS(WORD)?:/);
 });
 
-test("ac220_4 Caddy chung: nối mạng edge của cả hai môi trường, route theo hostname, staging chỉ qua Tailscale", () => {
+test("ac220_4 ac243_2 Caddy chung (media công khai: cache header dài chỉ cho 200): nối mạng edge của cả hai môi trường, route theo hostname, staging chỉ qua Tailscale", () => {
   const c = JSON.parse(run("docker", [...caddyArgs, "config", "--format", "json"]));
   const caddy = c.services["infra-caddy"];
   assert.deepEqual(Object.values(c.networks).map((n) => n.name).sort(), ["minibox-production-edge", "minibox-staging-edge"]);
@@ -83,12 +84,14 @@ test("ac220_4 Caddy chung: nối mạng edge của cả hai môi trường, rout
   assert.match(file, /not remote_ip 100\.64\.0\.0\/10/);
   const directives = file.replace(/^\s*#.*$/gm, "");
   assert.doesNotMatch(directives, /backend-|\/health|\.well-known/, "chỉ frontend được route ra ngoài");
-  // Ngoại lệ: media công khai — chỉ bucket content-media, chỉ GET/HEAD, bỏ query, cache dài chỉ cho 200.
+  // Ngoại lệ: media công khai — chỉ prefix public/ của bucket content-media, chỉ GET/HEAD, bỏ query, cache dài chỉ cho 200, CSP sandbox.
   const media = directives.match(/\(media\) \{[\s\S]*?\n\}/)?.[0] ?? "";
   assert.match(media, /handle_path \/media\/\*/);
   assert.match(media, /not method GET HEAD/);
-  assert.match(media, /rewrite \* \/content-media\{path\}/);
+  assert.ok(media.includes("not path_regexp ^/[0-9a-f]+\\.(avif|webp|jpg)$"), "chỉ tên dạng <sha256>.<đuôi>");
+  assert.match(media, /rewrite \* \/content-media\/public\{path\}/);
   assert.match(media, /@ok status 200[\s\S]*max-age=31536000, immutable/);
+  assert.match(media, /Content-Security-Policy "default-src 'none'; sandbox"/);
   for (const env of ENVS) {
     assert.match(file, new RegExp(`import media minibox-${env}-infra-seaweedfs`));
     assert.deepEqual(config(env).services["infra-seaweedfs"].networks && Object.keys(config(env).services["infra-seaweedfs"].networks).sort(), ["default", "edge"]);

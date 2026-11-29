@@ -2,7 +2,9 @@ using JasperFx;
 using Minibox.BuildingBlocks.Application.Behaviors;
 using Minibox.BuildingBlocks.Infrastructure.Messaging;
 using Minibox.BuildingBlocks.Infrastructure.Migrations;
+using Minibox.BuildingBlocks.Infrastructure.Storage;
 using Minibox.BuildingBlocks.Web;
+using Minibox.Content.Api.Endpoints.Media;
 using Minibox.Content.Application;
 using Minibox.Content.Infrastructure;
 using Minibox.Content.Infrastructure.Persistence;
@@ -25,18 +27,26 @@ builder.Configuration.AddMiniboxSecrets();
 var appConnection = builder.Configuration.RequiredConnectionString("App", "Host=openapi-build");
 var rabbitMq = builder.Configuration.RequiredConnectionString("RabbitMq", "amqp://openapi-build");
 
+// URL nội bộ của identity (trùng iss của access token) để lấy JWKS: Identity__Authority (deploy/apps.yaml).
+var identityAuthority = builder.Configuration["Identity:Authority"]
+    ?? (MiniboxConfiguration.IsGeneratingOpenApi ? "http://openapi-build" : throw new InvalidOperationException("Thiếu Identity:Authority"));
+
 builder.AddMiniboxObservability("content");
 // Wolverine kết nối PostgreSQL/RabbitMQ ngay khi dựng host; bước sinh OpenAPI lúc build chỉ cần metadata endpoint nên bỏ qua.
 if (!MiniboxConfiguration.IsGeneratingOpenApi)
     builder.Host.UseWolverine(o =>
     {
         o.UseMiniboxMessaging(appConnection, ContentDbContext.Schema, new Uri(rabbitMq));
+        o.InspectUploadsLocally();
         // Handler nghiệp vụ đi qua Mediator; tắt quét quy ước để Wolverine không nhận nhầm *Handler. Consumer khai báo tường minh khi có.
         o.Discovery.DisableConventionalDiscovery();
     });
 builder.Services
     .AddMiniboxWeb()
+    .AddMiniboxJwtAuthentication(identityAuthority)
     .AddSingleton(_ => NpgsqlDataSource.Create(appConnection))
+    // SeaweedFS: Storage__ServiceUrl/PublicUrl/AccessKey/SecretKey; ClamAV: ClamAv__Host (thiếu thì chỉ Development dùng bộ quét giả).
+    .AddMiniboxFileStorage(builder.Configuration, builder.Environment.IsDevelopment() || MiniboxConfiguration.IsGeneratingOpenApi)
     .AddContentApplication()
     .AddContentInfrastructure(appConnection)
     .AddMediator(options =>
@@ -56,6 +66,7 @@ builder.Services
 var app = builder.Build();
 app.UseMiniboxWeb();
 app.MapMiniboxHealthChecks();
+app.MapMediaEndpoints();
 // `codegen write`: sinh code Wolverine lúc build image (TypeLoadMode.Static, src/backend/Dockerfile).
 if (args is ["codegen", ..])
     return await app.RunJasperFxCommands(args);
