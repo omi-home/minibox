@@ -29,6 +29,7 @@ public static class InfrastructureSetup
         .AddScoped<IProductRepository, ProductRepository>()
         .AddScoped<IProductReadService, ProductReadService>()
         .AddScoped<IAvailableStock, AvailableStockReadModel>()
+        .AddScoped<ISearchReadService, SearchReadService>()
         .AddScoped<IFileUploadRepository, FileUploadRepository>()
         .AddScoped<IFileUploadReadService, FileUploadReadService>()
         .AddScoped<IProductSafetyReadService, ProductSafetyReadService>()
