@@ -206,6 +206,15 @@ export interface paths {
                     q?: string;
                     locale?: string;
                     limit?: number | string;
+                    categoryId?: string;
+                    minPrice?: number | string;
+                    maxPrice?: number | string;
+                    attributeId?: string;
+                    attributeValue?: string;
+                    inStock?: boolean;
+                    needsPrint?: boolean;
+                    hasFile?: boolean;
+                    sort?: string;
                 };
                 header?: never;
                 path?: never;
@@ -220,6 +229,54 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["SearchHit"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/search/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    locale?: string;
+                    limit?: number | string;
+                    categoryId?: string;
+                    minPrice?: number | string;
+                    maxPrice?: number | string;
+                    attributeId?: string;
+                    attributeValue?: string;
+                    inStock?: boolean;
+                    needsPrint?: boolean;
+                    hasFile?: boolean;
+                    sort?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SearchFacets"];
                     };
                 };
             };
@@ -2016,6 +2073,13 @@ export interface components {
             labels: components["schemas"]["LabelDto"][];
             values: components["schemas"]["AttributeValueDto"][];
         };
+        AttributeFacet: {
+            /** Format: uuid */
+            attributeId: string;
+            value: string;
+            /** Format: int32 */
+            count: number | string;
+        };
         AttributeValueDto: {
             code: string;
             labels: components["schemas"]["LabelDto"][];
@@ -2032,6 +2096,12 @@ export interface components {
             version: number | string;
             translations: components["schemas"]["CategoryTranslationDto"][];
             children: components["schemas"]["CategoryAdminNode"][];
+        };
+        CategoryFacet: {
+            /** Format: uuid */
+            categoryId: string;
+            /** Format: int32 */
+            count: number | string;
         };
         CategoryTranslationDto: {
             locale: string;
@@ -2139,6 +2209,14 @@ export interface components {
             createdBy: string;
             /** Format: date-time */
             createdAt: string;
+        };
+        FlagFacets: {
+            /** Format: int32 */
+            inStock: number | string;
+            /** Format: int32 */
+            needsPrint: number | string;
+            /** Format: int32 */
+            hasFile: number | string;
         };
         LabelDto: {
             locale: string;
@@ -2339,6 +2417,11 @@ export interface components {
             forbidRedistribution: boolean;
             includeAttribution: boolean;
         };
+        SearchFacets: {
+            categories: components["schemas"]["CategoryFacet"][];
+            attributes: components["schemas"]["AttributeFacet"][];
+            flags: components["schemas"]["FlagFacets"];
+        };
         SearchHit: {
             /** Format: uuid */
             variantId: string;
@@ -2349,6 +2432,8 @@ export interface components {
             match: string;
             /** Format: float */
             score: number | string;
+            /** Format: int64 */
+            price: null | number | string;
         };
         SetFileRightsRequest: {
             source: components["schemas"]["FileSourceDto"];

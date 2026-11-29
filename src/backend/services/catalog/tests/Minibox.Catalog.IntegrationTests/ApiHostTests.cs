@@ -1038,10 +1038,18 @@ public sealed class ApiHostTests : IAsyncLifetime
         Assert.Equal(0L, await Rows());
     }
 
-    record SearchHitBody(Guid VariantId, Guid ProductId, string Sku, string Name, string Match, float Score);
+    record SearchHitBody(Guid VariantId, Guid ProductId, string Sku, string Name, string Match, float Score, long? Price);
+    record CategoryFacetBody(Guid CategoryId, int Count);
+    record AttributeFacetBody(Guid AttributeId, string Value, int Count);
+    record FlagsBody(int InStock, int NeedsPrint, int HasFile);
+    record FacetsBody(CategoryFacetBody[] Categories, AttributeFacetBody[] Attributes, FlagsBody Flags);
+    record SearchResultBody(SearchHitBody[] Hits, FacetsBody Facets);
 
-    async Task<SearchHitBody[]> Search(string q) =>
-        (await Client().GetFromJsonAsync<SearchHitBody[]>($"/search?q={Uri.EscapeDataString(q)}&limit=50", Ct))!;
+    async Task<SearchResultBody> SearchFull(string query) => new(
+        (await Client().GetFromJsonAsync<SearchHitBody[]>($"/search?{query}", Ct))!,
+        (await Client().GetFromJsonAsync<FacetsBody>($"/search/facets?{query}", Ct))!);
+
+    async Task<SearchHitBody[]> Search(string q) => (await SearchFull($"q={Uri.EscapeDataString(q)}&limit=50")).Hits;
 
     async Task<Guid> PublishedProduct(string slug, string sku)
     {
@@ -1096,6 +1104,63 @@ public sealed class ApiHostTests : IAsyncLifetime
         await using (var reader = await explain.ExecuteReaderAsync(Ct))
             while (await reader.ReadAsync(Ct)) plan.AppendLine(reader.GetString(0));
         Assert.Contains("search_document_name_trgm", plan.ToString());
+    }
+
+    [Fact(DisplayName = "ac244_5: bộ lọc (danh mục, giá, thuộc tính, có sẵn, cần in, có file) và sắp xếp (giá, mới, bán chạy, đánh giá) kết hợp được; facet đếm đúng trên tập đã lọc")]
+    public async Task ac244_5_filters_sort_facets()
+    {
+        var a = await PublishedProduct("srch-f-a", "SRCHF-A"); // 100k, có sẵn 5
+        var b = await PublishedProduct("srch-f-b", "SRCHF-B"); // 100k → 300k, làm theo đơn
+        var c = await PublishedProduct("srch-f-c", "SRCHF-C"); // 200k, có sẵn rồi mới làm, hết hàng, có file
+        var category = Guid.Parse(await Text($"SELECT category_id::text FROM product WHERE id = '{a}'"));
+        async Task Exec(string sql) => await Scalar($"WITH x AS ({sql} RETURNING 1) SELECT count(*) FROM x");
+        async Task<Guid> VariantOf(Guid p) => (await Product(p)).Variants.Single().Id;
+        var (va, vb, vc) = (await VariantOf(a), await VariantOf(b), await VariantOf(c));
+        await Exec($"UPDATE product SET category_id = '{category}' WHERE id IN ('{b}', '{c}')");
+        await Exec($"UPDATE product_variant SET supply_method = 'stock_only' WHERE id = '{va}'");
+        await Exec($"UPDATE product_variant SET supply_method = 'made_to_order', price = 300000 WHERE id = '{vb}'");
+        await Exec($"UPDATE product_variant SET supply_method = 'stock_then_make', price = 200000 WHERE id = '{vc}'");
+        await Exec($"INSERT INTO available_stock (variant_id, available, updated_at) VALUES ('{va}', 5, now()), ('{vc}', 0, now())");
+        await Exec($"INSERT INTO digital_file (id, product_id, variant_id, name, created_at) VALUES ('{Guid.CreateVersion7()}', '{c}', NULL, 'f.stl', now())");
+        await Exec($"INSERT INTO product_stats (product_id, sold_count, rating) VALUES ('{b}', 10, 3), ('{c}', 5, 4.5)");
+        // search_document dựng lại theo ghi Product; các thay đổi trên không đổi tên/SKU nên không cần dựng lại.
+        async Task<Guid[]> Order(string filter)
+        {
+            var result = await SearchFull($"categoryId={category}&{filter}");
+            return [.. result.Hits.Select(h => h.ProductId)];
+        }
+
+        Assert.Equal([a, c, b], await Order("sort=price_asc"));
+        Assert.Equal([b, c, a], await Order("sort=price_desc"));
+        Assert.Equal([c, b, a], await Order("sort=newest"));
+        Assert.Equal([b, c, a], await Order("sort=bestseller"));
+        Assert.Equal([c, b, a], await Order("sort=rating"));
+        Assert.Equal([b, c], await Order("minPrice=150000&sort=price_desc"));
+        Assert.Equal([c], await Order("minPrice=150000&maxPrice=250000"));
+        Assert.Equal([a], await Order("inStock=true"));
+        Assert.Equal([c], await Order("hasFile=true"));
+        Assert.Equal([b, c], await Order("needsPrint=true&sort=bestseller"));
+        Assert.Equal([c], await Order("needsPrint=true&hasFile=true&minPrice=150000"));
+
+        var all = await SearchFull($"categoryId={category}");
+        Assert.Equal([new CategoryFacetBody(category, 3)], all.Facets.Categories);
+        Assert.Equal(new FlagsBody(InStock: 1, NeedsPrint: 2, HasFile: 1), all.Facets.Flags);
+        var filtered = await SearchFull($"categoryId={category}&minPrice=150000");
+        Assert.Equal([new CategoryFacetBody(category, 2)], filtered.Facets.Categories);
+        Assert.Equal(new FlagsBody(0, 2, 1), filtered.Facets.Flags);
+        Assert.Equal(2, filtered.Hits.Length);
+
+        // Mỗi sản phẩm của test có nhóm riêng nên thuộc tính riêng: mỗi giá trị đếm 1 và lọc ra đúng sản phẩm đó.
+        Assert.All(all.Facets.Attributes, f => Assert.Equal(1, f.Count));
+        var attr = all.Facets.Attributes.First();
+        var byAttribute = await SearchFull($"categoryId={category}&attributeId={attr.AttributeId}&attributeValue={Uri.EscapeDataString(attr.Value)}");
+        Assert.Single(byAttribute.Hits);
+        Assert.Empty((await SearchFull($"categoryId={category}&attributeId={attr.AttributeId}&attributeValue=khong-co")).Hits);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await Client().GetAsync("/search?sort=lung-tung&q=den", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Client().GetAsync("/search", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Client().GetAsync($"/search?categoryId={category}&minPrice=5&maxPrice=1", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Client().GetAsync($"/search?categoryId={category}&attributeId={attr.AttributeId}", Ct)).StatusCode);
     }
 
     // Đưa thẳng sản phẩm sang published (luồng duyệt có test riêng ac239_1).
