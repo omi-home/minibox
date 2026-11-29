@@ -31,13 +31,15 @@ public sealed class ReviewProductValidator : AbstractValidator<ReviewProduct>
 
 /// <summary>Chuyển trạng thái qua <see cref="Product.Transition"/>; người duyệt lấy từ access token, khác người gửi.</summary>
 /// <param name="products">Repository sản phẩm.</param>
+/// <param name="checks">Kiểm điều kiện xuất bản (chạy lại khi duyệt/mở bán lại).</param>
 /// <param name="user">Người gọi.</param>
 /// <param name="clock">Đồng hồ.</param>
-public sealed class ReviewProductHandler(IProductRepository products, ICurrentUser user, TimeProvider clock) : ICommandHandler<ReviewProduct>
+public sealed class ReviewProductHandler(IProductRepository products, PublishChecks checks, ICurrentUser user, TimeProvider clock) : ICommandHandler<ReviewProduct>
 {
     /// <inheritdoc/>
     /// <returns>Thành công; lỗi <see cref="ProductErrors.NotFound"/>, lỗi của <see cref="Product.Transition"/>, xung đột phiên bản
     /// hoặc <see cref="ErrorType.Unauthorized"/> khi không xác định được người gọi.</returns>
     public ValueTask<Result> Handle(ReviewProduct command, CancellationToken cancellationToken) =>
-        ProductTransitions.ApplyAsync(products, user, clock, command.ProductId, command.Action, command.Reason, command.Version, cancellationToken);
+        ProductTransitions.ApplyAsync(products, user, clock, command.ProductId, command.Action, command.Reason, command.Version, cancellationToken,
+            p => command.Action is ProductActions.Approve or ProductActions.Resume ? checks.CheckAsync(p, command.Action, cancellationToken) : ValueTask.FromResult(Result.Success()));
 }

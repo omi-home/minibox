@@ -37,12 +37,14 @@ public static class ResultHttpExtensions
         _ => StatusCodes.Status422UnprocessableEntity,
     };
 
-    /// <summary>Dựng ProblemDetails: <c>title</c> = mã lỗi ổn định, <c>detail</c> = mô tả, thêm trường <c>code</c>.</summary>
+    /// <summary>Dựng ProblemDetails: <c>title</c> = mã lỗi ổn định, <c>detail</c> = mô tả, thêm trường <c>code</c> (và <c>details</c> nếu có).</summary>
     /// <param name="error">Lỗi nghiệp vụ.</param>
     /// <returns>Phản hồi <c>application/problem+json</c>.</returns>
     public static IResult Problem(Error error) => Results.Problem(
         statusCode: StatusCode(error.Type),
         title: error.Code,
         detail: error.Message,
-        extensions: new Dictionary<string, object?> { ["code"] = error.Code });
+        extensions: error.Details is null
+            ? new Dictionary<string, object?> { ["code"] = error.Code }
+            : new Dictionary<string, object?> { ["code"] = error.Code, ["details"] = error.Details });
 }

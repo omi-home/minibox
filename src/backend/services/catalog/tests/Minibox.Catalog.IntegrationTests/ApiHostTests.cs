@@ -887,10 +887,35 @@ public sealed class ApiHostTests : IAsyncLifetime
     async Task<HttpStatusCode> Review(Guid product, string action, string? reason = null, string? token = null) =>
         (await Client(token ?? Reviewer).PostAsJsonAsync($"/admin/products/{product}/review", new { action, reason, (await Product(product)).Version }, Ct)).StatusCode;
 
+    // Bổ sung đủ biến thể + giá + media để sản phẩm qua kiểm gửi duyệt (#501).
+    async Task Ready(Guid product, string sku)
+    {
+        var variant = await (await Client(Editor).PostAsJsonAsync($"/admin/products/{product}/variants",
+            new { sku, options = Array.Empty<object>(), data = VariantData(), version = (await Product(product)).Version }, Ct)).Content.ReadFromJsonAsync<Guid>(Ct);
+        Assert.Equal(HttpStatusCode.NoContent, await SetPrice(product, variant, 100_000));
+        Assert.Equal(HttpStatusCode.NoContent, (await Client(Editor).PutAsJsonAsync($"/admin/products/{product}/media",
+            new { media = new[] { new { mediaId = Guid.CreateVersion7(), alt = new[] { new { locale = "vi", text = "Ảnh" } } } }, version = 0 }, Ct)).StatusCode);
+    }
+
+    [Fact(DisplayName = "ac239_2: gửi duyệt thiếu biến thể, giá, media bị 409 kèm danh sách mã thiếu; bổ sung đủ thì gửi được")]
+    public async Task ac239_2_submit_lists_gaps()
+    {
+        var product = await NewProduct("gaps-1");
+        var response = await Client(Submitter).PostAsJsonAsync($"/admin/products/{product}/submit", new { (await Product(product)).Version }, Ct);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var problem = (await response.Content.ReadFromJsonAsync<JsonElement>(Ct));
+        Assert.Equal("Product.SubmissionIncomplete", problem.GetProperty("code").GetString());
+        Assert.Equal(["variant_missing", "media_missing"], problem.GetProperty("details").EnumerateArray().Select(d => d.GetString()));
+        Assert.Equal("draft", (await Product(product)).Status);
+        await Ready(product, "GAPS-1");
+        Assert.Equal(HttpStatusCode.NoContent, await Submit(product));
+    }
+
     [Fact(DisplayName = "ac239_1: chuyển sai luồng 409; chuyển hợp lệ ghi lịch sử (ai, lúc nào, lý do); người gửi không tự duyệt; quyền submit/approve tách riêng")]
     public async Task ac239_1_publishing_state_machine()
     {
         var product = await NewProduct("pub-1");
+        await Ready(product, "PUB-1");
         Assert.Equal(HttpStatusCode.Conflict, await Review(product, "approve"));
         Assert.Equal(HttpStatusCode.Forbidden, await Submit(product, Editor));
         Assert.Equal(HttpStatusCode.NoContent, await Submit(product));
@@ -1052,6 +1077,7 @@ public sealed class ApiHostTests : IAsyncLifetime
             new { requiresSafetyInfo = true, warnings = Array.Empty<object>(), version = 0 }, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, await SetTypeSafety(type, true, [new { locale = "vi", text = "Chi tiết nhỏ, không cho trẻ dưới 3 tuổi" }]));
         var product = await NewProduct("safe-1", type);
+        await Ready(product, "SAFE-1");
 
         Assert.Equal(HttpStatusCode.Conflict, await Submit(product));
         Assert.Equal("draft", (await Product(product)).Status);
@@ -1266,6 +1292,7 @@ public sealed class ApiHostTests : IAsyncLifetime
     public async Task ac242_3_third_party_file_blocks_publish()
     {
         var product = await NewProduct("rights-1");
+        await Ready(product, "RIGHTS-1");
         var (file, client) = await FileOf(product);
         Assert.Equal(HttpStatusCode.Conflict, await Submit(product)); // chưa khai nguồn
 

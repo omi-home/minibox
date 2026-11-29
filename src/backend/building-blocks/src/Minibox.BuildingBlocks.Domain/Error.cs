@@ -27,6 +27,9 @@ public sealed record Error(string Code, string Message, ErrorType Type)
     /// bộ đếm đăng nhập sai, thu hồi phiên khi refresh token bị dùng lại. Mặc định <c>false</c> (lỗi = rollback).</summary>
     public bool CommitChanges { get; init; }
 
+    /// <summary>Danh sách mã chi tiết (vd các mục còn thiếu); Api trả ở trường <c>details</c> của ProblemDetails.</summary>
+    public IReadOnlyList<string>? Details { get; init; }
+
     /// <summary>Bản sao của lỗi có <see cref="CommitChanges"/> = <c>true</c>.</summary>
     /// <returns>Lỗi cùng mã, mô tả, loại; transaction của lệnh được commit.</returns>
     public Error WithCommit() => this with { CommitChanges = true };

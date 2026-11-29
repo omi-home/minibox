@@ -449,6 +449,31 @@ public sealed partial class Product : AggregateRoot<Guid>
         return type.Attributes.Where(a => a.Required && !a.Variant && _attributeValues.All(v => v.AttributeId != a.Id)).Select(a => a.Code).ToArray();
     }
 
+    /// <summary>Hành động có hợp lệ ở trạng thái hiện tại không (không xét lý do, người làm).</summary>
+    /// <param name="action">Hành động.</param>
+    /// <returns><c>true</c> nếu máy trạng thái cho phép.</returns>
+    public bool Allows(string action) => Transitions.ContainsKey((Status, action));
+
+    /// <summary>Các mục còn thiếu để gửi duyệt/xuất bản (BR-CAT-05), mã ổn định: <c>variant_missing</c>, <c>price_missing:{sku}</c>, <c>media_missing</c>,
+    /// <c>attribute_missing:{code}</c>, <c>safety_info_missing</c>. Biến thể ngừng bán không bị xét.</summary>
+    /// <param name="type">Nhóm hiện tại của sản phẩm.</param>
+    /// <param name="hasMedia">Sản phẩm có ít nhất một ảnh công khai.</param>
+    /// <returns>Danh sách mã; rỗng = đủ.</returns>
+    public IReadOnlyList<string> SubmissionGaps(ProductType type, bool hasMedia)
+    {
+        var gaps = new List<string>();
+        var active = _variants.Where(v => v.Active).ToList();
+        if (active.Count == 0)
+            gaps.Add("variant_missing");
+        gaps.AddRange(active.Where(v => v.Price is null).Select(v => "price_missing:" + v.Sku));
+        if (!hasMedia)
+            gaps.Add("media_missing");
+        gaps.AddRange(MissingRequiredAttributes(type).Select(c => "attribute_missing:" + c));
+        if (MissingSafetyInfo(type))
+            gaps.Add("safety_info_missing");
+        return gaps;
+    }
+
     Result<(ProductText[] Texts, AttributeValueInput[] Values)> Set(ProductType type, Guid categoryId, IReadOnlyCollection<ProductText> texts,
         IReadOnlyCollection<AttributeValueInput> values, DateTimeOffset now)
     {
