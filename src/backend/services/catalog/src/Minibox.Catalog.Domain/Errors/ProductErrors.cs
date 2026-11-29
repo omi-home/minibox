@@ -82,4 +82,10 @@ public static class ProductErrors
     /// <summary>Nhóm bắt buộc thông tin sử dụng/an toàn mà sản phẩm chưa có.</summary>
     public static readonly Error SafetyInfoMissing = Error.Conflict("Product.SafetyInfoMissing",
         "Nhóm sản phẩm bắt buộc thông tin sử dụng và an toàn; bổ sung trước khi gửi duyệt.");
+
+    /// <summary>Sản phẩm chưa đủ điều kiện gửi duyệt/xuất bản; <see cref="Error.Details"/> liệt kê mã mục thiếu (xem <see cref="Product.SubmissionGaps"/>).</summary>
+    /// <param name="gaps">Mã mục thiếu, không rỗng.</param>
+    /// <returns>Lỗi xung đột <c>Product.SubmissionIncomplete</c>.</returns>
+    public static Error SubmissionIncomplete(IReadOnlyList<string> gaps) =>
+        Error.Conflict("Product.SubmissionIncomplete", "Sản phẩm chưa đủ điều kiện: " + string.Join(", ", gaps) + ".") with { Details = gaps };
 }
