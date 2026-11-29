@@ -1096,4 +1096,101 @@ public sealed class ApiHostTests : IAsyncLifetime
         var raw = await anonymous.GetStringAsync($"/products/{product}/safety?locale=vi", Ct);
         Assert.DoesNotContain("evidence", raw, StringComparison.OrdinalIgnoreCase);
     }
+
+    // ---- File số (#495) ----
+
+    record FileVersionBody(int Number, Guid UploadId, string Sha256);
+
+    record DigitalFileBody(Guid Id, Guid? VariantId, string Name, long Version, FileVersionBody[] Versions);
+
+    async Task<Guid> ReadyPrintUpload(char sha)
+    {
+        var id = await Upload("print_file", "ready");
+        await Scalar($"WITH x AS (UPDATE file_upload SET sha256 = '{new string(sha, 64)}' WHERE id = '{id}' RETURNING 1) SELECT count(*) FROM x");
+        return id;
+    }
+
+    [Fact(DisplayName = "ac242_2: file số liên kết sản phẩm; mỗi phiên bản có SHA-256, phiên bản mới không ghi đè bản cũ; upload chưa đạt/đã dùng bị từ chối")]
+    public async Task ac242_2_digital_file_versions()
+    {
+        var product = await NewProduct("file-1");
+        var files = Client(Token(CatalogPermissions.FileManage));
+        var v1 = await ReadyPrintUpload('a');
+        Assert.Equal(HttpStatusCode.BadRequest, (await files.PostAsJsonAsync($"/admin/products/{product}/files",
+            new { name = "Đèn ngủ", uploadId = await Upload("print_file", "scanning") }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Client(Token(CatalogPermissions.FileManage)).PostAsJsonAsync($"/admin/products/{product}/files",
+            new { name = "Đèn ngủ", uploadId = v1, variantId = Guid.CreateVersion7() }, Ct)).StatusCode);
+        var created = await files.PostAsJsonAsync($"/admin/products/{product}/files", new { name = "Đèn ngủ", uploadId = v1 }, Ct);
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        var fileId = await created.Content.ReadFromJsonAsync<Guid>(Ct);
+
+        async Task<DigitalFileBody> File() => Assert.Single((await files.GetFromJsonAsync<DigitalFileBody[]>($"/admin/products/{product}/files", Ct))!);
+        var before = await File();
+        var v2 = await ReadyPrintUpload('b');
+        var added = await files.PostAsJsonAsync($"/admin/files/{fileId}/versions", new { uploadId = v2, before.Version }, Ct);
+        Assert.Equal(2, await added.Content.ReadFromJsonAsync<int>(Ct));
+        Assert.Equal(HttpStatusCode.Conflict, (await files.PostAsJsonAsync($"/admin/files/{fileId}/versions", new { uploadId = v1, (await File()).Version }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await files.PostAsJsonAsync($"/admin/files/{fileId}/versions", new { uploadId = await ReadyPrintUpload('c'), before.Version }, Ct)).StatusCode);
+
+        var after = await File();
+        Assert.Equal([new FileVersionBody(1, v1, new string('a', 64)), new FileVersionBody(2, v2, new string('b', 64))], after.Versions);
+        Assert.Equal(before.Versions[0], after.Versions[0]);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Client(Editor).GetAsync($"/admin/products/{product}/files", Ct)).StatusCode);
+    }
+
+    [Fact(DisplayName = "ac242_4: bucket catalog-files bật xác thực: không có presigned URL/credential thì không đọc, ghi, liệt kê được; presigned PUT của catalog vẫn dùng được")]
+    public async Task ac242_4_catalog_files_not_public()
+    {
+        // Cấu hình như môi trường thật (seaweedfs_s3.json): identity catalog chỉ có quyền trên bucket catalog-*, không có quyền ẩn danh.
+        const string config = """
+            {"identities":[{"name":"catalog","credentials":[{"accessKey":"catalog-key","secretKey":"catalog-secret"}],
+              "actions":["Admin:catalog-files","Read:catalog-files","Write:catalog-files","List:catalog-files"]}]}
+            """;
+        await using var seaweed = new DotNet.Testcontainers.Builders.ContainerBuilder("chrislusf/seaweedfs:4.55")
+            .WithResourceMapping(System.Text.Encoding.UTF8.GetBytes(config), DotNet.Testcontainers.Builders.FilePath.Of("/etc/minibox/s3.json"))
+            .WithCommand("server", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/etc/minibox/s3.json")
+            .WithPortBinding(8333, true)
+            .WithWaitStrategy(DotNet.Testcontainers.Builders.Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(r => r.ForPort(8333).ForPath("/healthz")))
+            .Build();
+        await seaweed.StartAsync(Ct);
+        var s3 = $"http://{seaweed.Hostname}:{seaweed.GetMappedPublicPort(8333)}";
+        using (var admin = new Amazon.S3.AmazonS3Client(new Amazon.Runtime.BasicAWSCredentials("catalog-key", "catalog-secret"),
+                   new Amazon.S3.AmazonS3Config { ServiceURL = s3, ForcePathStyle = true, AuthenticationRegion = "us-east-1" }))
+        {
+            var deadline = DateTime.UtcNow.AddSeconds(60);
+            while (true)
+            {
+                try { await admin.PutBucketAsync(CatalogBuckets.Files, Ct); break; }
+                catch (Amazon.S3.AmazonS3Exception) when (DateTime.UtcNow < deadline) { await Task.Delay(500, Ct); }
+            }
+        }
+        await using var host = _factory.WithWebHostBuilder(b => b
+            .UseSetting("Storage:ServiceUrl", s3).UseSetting("Storage:AccessKey", "catalog-key").UseSetting("Storage:SecretKey", "catalog-secret"));
+        var api = host.CreateClient();
+        api.DefaultRequestHeaders.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+        api.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(CatalogPermissions.FileManage));
+        var content = Stl("private print file");
+        var ticket = (await (await api.PostAsJsonAsync("/admin/uploads", new { fileName = "den.stl", contentType = "model/stl", size = content.Length }, Ct))
+            .Content.ReadFromJsonAsync<UploadTicketBody>(Ct))!;
+        using var raw = new HttpClient();
+        using (var body = new ByteArrayContent(content))
+        {
+            body.Headers.ContentType = new MediaTypeHeaderValue(ticket.ContentType);
+            Assert.Equal(HttpStatusCode.OK, (await raw.PutAsync(ticket.Url, body, Ct)).StatusCode); // presigned PUT hợp lệ với bucket bật xác thực
+        }
+        Assert.Equal(HttpStatusCode.NoContent, (await api.PostAsync($"/admin/uploads/{ticket.Id}/complete", null, Ct)).StatusCode);
+        var until = DateTime.UtcNow.AddSeconds(30);
+        UploadBody state;
+        while ((state = (await api.GetFromJsonAsync<UploadBody>($"/admin/uploads/{ticket.Id}", Ct))!).Status == "scanning" && DateTime.UtcNow < until)
+            await Task.Delay(200, Ct);
+        Assert.Equal("ready", state.Status); // service (credential riêng) đọc/chuyển được
+
+        var key = $"{s3}/{CatalogBuckets.Files}/files/{ticket.Id}";
+        Assert.Equal(HttpStatusCode.Forbidden, (await raw.GetAsync(key, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await raw.GetAsync($"{s3}/{CatalogBuckets.Files}?list-type=2", Ct)).StatusCode);
+        using (var overwrite = new ByteArrayContent("x"u8.ToArray()))
+            Assert.Equal(HttpStatusCode.Forbidden, (await raw.PutAsync(key, overwrite, Ct)).StatusCode);
+        // URL đã ký cho quarantine/ không mở được key khác (chữ ký gắn key).
+        Assert.Equal(HttpStatusCode.Forbidden, (await raw.GetAsync(ticket.Url.ToString().Replace("/quarantine/", "/files/"), Ct)).StatusCode);
+    }
 }

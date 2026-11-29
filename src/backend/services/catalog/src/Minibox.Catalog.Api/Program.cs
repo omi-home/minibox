@@ -6,6 +6,7 @@ using Minibox.BuildingBlocks.Infrastructure.Migrations;
 using Minibox.BuildingBlocks.Infrastructure.Storage;
 using Minibox.BuildingBlocks.Web;
 using Minibox.Catalog.Api.Endpoints.Categories;
+using Minibox.Catalog.Api.Endpoints.Files;
 using Minibox.Catalog.Api.Endpoints.ProductTypes;
 using Minibox.Catalog.Api.Endpoints.Products;
 using Minibox.Catalog.Api.Endpoints.Taxa;
@@ -79,6 +80,7 @@ app.MapProductTypeEndpoints();
 app.MapProductEndpoints();
 app.MapProductSafetyEndpoints();
 app.MapUploadEndpoints();
+app.MapDigitalFileEndpoints();
 // `codegen write`: sinh code Wolverine lúc build image (TypeLoadMode.Static, src/backend/Dockerfile).
 if (args is ["codegen", ..])
     return await app.RunJasperFxCommands(args);

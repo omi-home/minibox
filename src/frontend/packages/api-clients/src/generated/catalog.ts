@@ -1554,10 +1554,121 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/products/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DigitalFileView"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateDigitalFileRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/files/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AddFileVersionRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": number | string;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AddFileVersionRequest: {
+            /** Format: uuid */
+            uploadId: string;
+            /** Format: int64 */
+            version: number | string;
+        };
         AddVariantRequest: {
             sku: string;
             options: components["schemas"]["VariantOptionDto"][];
@@ -1613,6 +1724,13 @@ export interface components {
             sortOrder: number | string;
             translations: components["schemas"]["CategoryTranslationDto"][];
         };
+        CreateDigitalFileRequest: {
+            name: string;
+            /** Format: uuid */
+            uploadId: string;
+            /** Format: uuid */
+            variantId?: null | string;
+        };
         CreateProductRequest: {
             /** Format: uuid */
             productTypeId: string;
@@ -1633,6 +1751,18 @@ export interface components {
             sortOrder: number | string;
             translations: components["schemas"]["TaxonTranslationDto"][];
         };
+        DigitalFileView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            productId: string;
+            /** Format: uuid */
+            variantId: null | string;
+            name: string;
+            /** Format: int64 */
+            version: number | string;
+            versions: components["schemas"]["FileVersionView"][];
+        };
         FileUploadView: {
             /** Format: uuid */
             id: string;
@@ -1644,6 +1774,20 @@ export interface components {
             status: string;
             rejectReason: null | string;
             sha256: null | string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        FileVersionView: {
+            /** Format: int32 */
+            number: number | string;
+            /** Format: uuid */
+            uploadId: string;
+            sha256: string;
+            /** Format: int64 */
+            size: number | string;
+            kind: string;
+            fileName: string;
+            createdBy: string;
             /** Format: date-time */
             createdAt: string;
         };
