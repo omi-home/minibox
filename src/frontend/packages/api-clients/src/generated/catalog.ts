@@ -228,7 +228,55 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["SearchResult"];
+                        "application/json": components["schemas"]["SearchHit"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/search/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                    locale?: string;
+                    limit?: number | string;
+                    categoryId?: string;
+                    minPrice?: number | string;
+                    maxPrice?: number | string;
+                    attributeId?: string;
+                    attributeValue?: string;
+                    inStock?: boolean;
+                    needsPrint?: boolean;
+                    hasFile?: boolean;
+                    sort?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SearchFacets"];
                     };
                 };
             };
@@ -2386,10 +2434,6 @@ export interface components {
             score: number | string;
             /** Format: int64 */
             price: null | number | string;
-        };
-        SearchResult: {
-            hits: components["schemas"]["SearchHit"][];
-            facets: components["schemas"]["SearchFacets"];
         };
         SetFileRightsRequest: {
             source: components["schemas"]["FileSourceDto"];

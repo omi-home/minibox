@@ -1045,7 +1045,9 @@ public sealed class ApiHostTests : IAsyncLifetime
     record FacetsBody(CategoryFacetBody[] Categories, AttributeFacetBody[] Attributes, FlagsBody Flags);
     record SearchResultBody(SearchHitBody[] Hits, FacetsBody Facets);
 
-    async Task<SearchResultBody> SearchFull(string query) => (await Client().GetFromJsonAsync<SearchResultBody>($"/search?{query}", Ct))!;
+    async Task<SearchResultBody> SearchFull(string query) => new(
+        (await Client().GetFromJsonAsync<SearchHitBody[]>($"/search?{query}", Ct))!,
+        (await Client().GetFromJsonAsync<FacetsBody>($"/search/facets?{query}", Ct))!);
 
     async Task<SearchHitBody[]> Search(string q) => (await SearchFull($"q={Uri.EscapeDataString(q)}&limit=50")).Hits;
 
