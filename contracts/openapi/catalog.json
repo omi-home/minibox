@@ -1991,7 +1991,10 @@
             "type": "string"
           },
           "supplyMethod": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "weightGrams": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",

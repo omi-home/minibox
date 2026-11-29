@@ -1235,7 +1235,7 @@ export interface components {
         };
         VariantDataDto: {
             trackingMode: string;
-            supplyMethod: string;
+            supplyMethod: null | string;
             /** Format: int32 */
             weightGrams: null | number | string;
             /** Format: int32 */
