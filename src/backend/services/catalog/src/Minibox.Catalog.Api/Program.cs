@@ -54,8 +54,8 @@ builder.Services
     .AddSingleton(_ => NpgsqlDataSource.Create(appConnection))
     .AddCatalogApplication()
     .AddCatalogInfrastructure(appConnection)
-    // SeaweedFS: Storage__ServiceUrl/PublicUrl/AccessKey/SecretKey; ClamAV: ClamAv__Host (thiếu thì bộ quét giả, production từ chối khởi động).
-    .AddMiniboxFileStorage(builder.Configuration, builder.Environment.IsProduction() && !MiniboxConfiguration.IsGeneratingOpenApi)
+    // SeaweedFS: Storage__ServiceUrl/PublicUrl/AccessKey/SecretKey; ClamAV: ClamAv__Host (thiếu thì chỉ Development dùng bộ quét giả).
+    .AddMiniboxFileStorage(builder.Configuration, builder.Environment.IsDevelopment() || MiniboxConfiguration.IsGeneratingOpenApi)
     .AddMediator(options =>
     {
         options.ServiceLifetime = ServiceLifetime.Scoped;

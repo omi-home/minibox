@@ -111,6 +111,35 @@ public sealed class StorageTests(SeaweedFsFixture seaweed) : IClassFixture<Seawe
         Assert.Null(await storage.SizeAsync(Bucket, file.ReadyKey, Ct));
     }
 
+    // Client PUT đè quarantine/ (presigned URL còn hạn) đúng lúc đang quét.
+    sealed class OverwriteWhileScanning(Func<Task> overwrite) : IMalwareScanner
+    {
+        public async Task<ScanVerdict> ScanAsync(Stream content, CancellationToken cancellationToken = default)
+        {
+            await overwrite();
+            return await new FakeMalwareScanner().ScanAsync(content, cancellationToken);
+        }
+    }
+
+    [Fact(DisplayName = "PUT đè quarantine/ giữa lúc quét không lọt vào key dùng được: bản ở files/ đúng là bản đã quét, SHA-256 khớp")]
+    public async Task overwrite_during_scan_does_not_reach_ready_key()
+    {
+        var storage = Storage();
+        var id = Guid.CreateVersion7();
+        var clean = Stl();
+        var file = new QuarantinedFile(Bucket, $"quarantine/{id}", $"files/{id}", "stl", clean.Length);
+        var url = await storage.PresignPutAsync(Bucket, file.QuarantineKey, "model/stl", DateTimeOffset.UtcNow.AddMinutes(5), Ct);
+        await Put(url, clean, "model/stl");
+
+        var outcome = await new QuarantineInspector(storage, new OverwriteWhileScanning(() => Put(url, Stl(Eicar), "model/stl"))).InspectAsync(file, Ct);
+
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(clean)), outcome.Sha256);
+        await using var ready = await storage.OpenReadAsync(Bucket, file.ReadyKey, Ct);
+        var stored = new MemoryStream();
+        await ready.CopyToAsync(stored, Ct);
+        Assert.Equal(clean, stored.ToArray());
+    }
+
     [Fact(DisplayName = "Client chưa PUT: từ chối 'missing'")]
     public async Task inspect_missing_file()
     {

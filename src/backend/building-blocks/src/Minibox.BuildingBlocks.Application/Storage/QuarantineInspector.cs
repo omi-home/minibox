@@ -20,8 +20,8 @@ public sealed record InspectionOutcome(string? RejectReason, long Size, string? 
     public bool Accepted => RejectReason is null;
 }
 
-/// <summary>Kiểm file trong quarantine (spec §7.1): có file → đúng dung lượng khai → đúng định dạng thật → ClamAV sạch → chuyển sang key dùng được.
-/// Không đạt thì xoá file, trả lý do.</summary>
+/// <summary>Kiểm file trong quarantine (spec §7.1): chuyển sang key dùng được (client không ghi được) → đúng dung lượng khai → đúng định dạng thật
+/// → ClamAV sạch. Không đạt thì xoá file, trả lý do; trạng thái upload mới quyết định file có dùng được hay không.</summary>
 /// <remarks>Idempotent: lần giao lại sau khi đã chuyển (transaction ghi kết quả lỗi) thì kiểm lại bản ở key dùng được.
 /// Lỗi hạ tầng (kho, ClamAV) ném ra để người gọi thử lại.</remarks>
 /// <param name="storage">Kho object.</param>
@@ -46,13 +46,13 @@ public sealed class QuarantineInspector(IObjectStorage storage, IMalwareScanner 
     /// <returns>Đạt kèm dung lượng + SHA-256 (file đã ở <see cref="QuarantinedFile.ReadyKey"/>), hoặc lý do từ chối (file đã bị xoá).</returns>
     public async Task<InspectionOutcome> InspectAsync(QuarantinedFile file, CancellationToken cancellationToken = default)
     {
-        var key = file.QuarantineKey;
+        // Chuyển ra khỏi quarantine/ trước khi kiểm: presigned PUT còn hạn thì client vẫn ghi đè được quarantine/, kiểm ở đó rồi mới chuyển
+        // thì bản bị đè giữa chừng lọt vào key dùng được (TOCTOU). Key dùng được client không ghi được, nên dung lượng/định dạng/quét/SHA-256
+        // đều trên cùng một bản. Giao lại sau khi đã chuyển: kiểm lại bản ở key dùng được.
+        if (await storage.SizeAsync(file.Bucket, file.QuarantineKey, cancellationToken) is not null)
+            await storage.MoveAsync(file.Bucket, file.QuarantineKey, file.ReadyKey, cancellationToken);
+        var key = file.ReadyKey;
         var size = await storage.SizeAsync(file.Bucket, key, cancellationToken);
-        if (size is null)
-        {
-            key = file.ReadyKey;
-            size = await storage.SizeAsync(file.Bucket, key, cancellationToken);
-        }
         if (size is null)
             return new InspectionOutcome(RejectMissing, 0, null);
         if (size != file.ExpectedSize)
@@ -72,8 +72,6 @@ public sealed class QuarantineInspector(IObjectStorage storage, IMalwareScanner 
         if (!verdict.Clean)
             return await RejectAsync(file.Bucket, key, RejectInfected, cancellationToken);
 
-        if (key == file.QuarantineKey)
-            await storage.MoveAsync(file.Bucket, key, file.ReadyKey, cancellationToken);
         return new InspectionOutcome(null, size.Value, Convert.ToHexStringLower(sha.Hash!));
     }
 

@@ -43,23 +43,23 @@ public static class StorageSetup
     /// <summary>Đăng ký <see cref="IObjectStorage"/> (S3), <see cref="IMalwareScanner"/> và <see cref="QuarantineInspector"/>.</summary>
     /// <remarks>Cấu hình: <c>Storage:ServiceUrl</c>, <c>Storage:PublicUrl</c> (tuỳ chọn), <c>Storage:AccessKey</c>, <c>Storage:SecretKey</c>
     /// (đọc khi dùng lần đầu, bước sinh OpenAPI không cần); <c>ClamAv:Host</c>, <c>ClamAv:Port</c> (mặc định 3310).
-    /// Thiếu <c>ClamAv:Host</c> thì dùng <see cref="FakeMalwareScanner"/> — production từ chối khởi động (spec §7.3).</remarks>
+    /// Thiếu <c>ClamAv:Host</c> thì chỉ Development dùng <see cref="FakeMalwareScanner"/>; môi trường khác (staging, production) từ chối khởi động (spec §7.3).</remarks>
     /// <param name="services">DI container.</param>
     /// <param name="configuration">Cấu hình ứng dụng.</param>
-    /// <param name="isProduction">Đang chạy môi trường production.</param>
+    /// <param name="allowFakeScanner">Cho phép bộ quét giả (chỉ Development).</param>
     /// <returns><paramref name="services"/>.</returns>
-    /// <exception cref="InvalidOperationException">Production thiếu <c>ClamAv:Host</c>.</exception>
-    public static IServiceCollection AddMiniboxFileStorage(this IServiceCollection services, IConfiguration configuration, bool isProduction)
+    /// <exception cref="InvalidOperationException">Thiếu <c>ClamAv:Host</c> khi không cho phép bộ quét giả.</exception>
+    public static IServiceCollection AddMiniboxFileStorage(this IServiceCollection services, IConfiguration configuration, bool allowFakeScanner)
     {
         services.AddSingleton<IObjectStorage>(_ => new S3ObjectStorage(new ObjectStorageOptions(
             Required(configuration, "Storage:ServiceUrl"), configuration["Storage:PublicUrl"] is { Length: > 0 } publicUrl ? publicUrl : null,
             Required(configuration, "Storage:AccessKey"), Required(configuration, "Storage:SecretKey"))));
         if (configuration["ClamAv:Host"] is { Length: > 0 } host)
             services.AddSingleton<IMalwareScanner>(new ClamAvScanner(host, configuration.GetValue("ClamAv:Port", 3310)));
-        else if (isProduction)
-            throw new InvalidOperationException("Production cần ClamAv:Host; không được dùng bộ quét giả.");
-        else
+        else if (allowFakeScanner)
             services.AddSingleton<IMalwareScanner, FakeMalwareScanner>();
+        else
+            throw new InvalidOperationException("Thiếu ClamAv:Host; bộ quét giả chỉ dùng ở Development.");
         return services.AddScoped<QuarantineInspector>();
     }
 
