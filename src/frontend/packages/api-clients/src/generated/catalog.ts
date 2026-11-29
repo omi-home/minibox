@@ -1659,6 +1659,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/files/{id}/rights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetFileRightsRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1762,6 +1801,24 @@ export interface components {
             /** Format: int64 */
             version: number | string;
             versions: components["schemas"]["FileVersionView"][];
+            source: null | components["schemas"]["FileSourceDto"];
+            license: null | components["schemas"]["SaleLicenseDto"];
+        };
+        FileSourceDto: {
+            kind: string;
+            owner: null | string;
+            sourceUrl: null | string;
+            license: null | string;
+            /** Format: uuid */
+            evidenceUploadId: null | string;
+            /** Format: date */
+            validUntil: null | string;
+            scope: null | string;
+            attribution: null | string;
+            printForSale: boolean;
+            distributeFile: boolean;
+            grantBuyerPrintForSale: boolean;
+            shareAlike: boolean;
         };
         FileUploadView: {
             /** Format: uuid */
@@ -1914,6 +1971,17 @@ export interface components {
         SafetyClaimView: {
             kind: string;
             statement: string;
+        };
+        SaleLicenseDto: {
+            kind: string;
+            forbidRedistribution: boolean;
+            includeAttribution: boolean;
+        };
+        SetFileRightsRequest: {
+            source: components["schemas"]["FileSourceDto"];
+            /** Format: int64 */
+            version: number | string;
+            license?: null | components["schemas"]["SaleLicenseDto"];
         };
         SetProductSafetyRequest: {
             usage: components["schemas"]["LocalizedTextDto"][];

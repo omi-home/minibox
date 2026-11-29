@@ -1672,6 +1672,39 @@
           }
         }
       }
+    },
+    "/admin/files/{id}/rights": {
+      "put": {
+        "tags": [
+          "Files"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetFileRightsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2059,7 +2092,9 @@
           "variantId",
           "name",
           "version",
-          "versions"
+          "versions",
+          "source",
+          "license"
         ],
         "type": "object",
         "properties": {
@@ -2094,6 +2129,104 @@
             "items": {
               "$ref": "#/components/schemas/FileVersionView"
             }
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FileSourceDto"
+              }
+            ]
+          },
+          "license": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SaleLicenseDto"
+              }
+            ]
+          }
+        }
+      },
+      "FileSourceDto": {
+        "required": [
+          "kind",
+          "owner",
+          "sourceUrl",
+          "license",
+          "evidenceUploadId",
+          "validUntil",
+          "scope",
+          "attribution",
+          "printForSale",
+          "distributeFile",
+          "grantBuyerPrintForSale",
+          "shareAlike"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "owner": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "license": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "evidenceUploadId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "validUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "scope": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "attribution": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "printForSale": {
+            "type": "boolean"
+          },
+          "distributeFile": {
+            "type": "boolean"
+          },
+          "grantBuyerPrintForSale": {
+            "type": "boolean"
+          },
+          "shareAlike": {
+            "type": "boolean"
           }
         }
       },
@@ -2738,6 +2871,55 @@
           },
           "statement": {
             "type": "string"
+          }
+        }
+      },
+      "SaleLicenseDto": {
+        "required": [
+          "kind",
+          "forbidRedistribution",
+          "includeAttribution"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "forbidRedistribution": {
+            "type": "boolean"
+          },
+          "includeAttribution": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SetFileRightsRequest": {
+        "required": [
+          "source",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/FileSourceDto"
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "license": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SaleLicenseDto"
+              }
+            ]
           }
         }
       },

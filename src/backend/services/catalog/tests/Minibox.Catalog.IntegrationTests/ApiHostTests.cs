@@ -1193,4 +1193,70 @@ public sealed class ApiHostTests : IAsyncLifetime
         // URL đã ký cho quarantine/ không mở được key khác (chữ ký gắn key).
         Assert.Equal(HttpStatusCode.Forbidden, (await raw.GetAsync(ticket.Url.ToString().Replace("/quarantine/", "/files/"), Ct)).StatusCode);
     }
+
+    // ---- Hồ sơ nguồn, quyền, giấy phép bán (#496) ----
+
+    async Task<(Guid File, HttpClient Client)> FileOf(Guid product)
+    {
+        var client = Client(Token(CatalogPermissions.FileManage));
+        var created = await client.PostAsJsonAsync($"/admin/products/{product}/files", new { name = "Mẫu", uploadId = await ReadyPrintUpload('d') }, Ct);
+        return (await created.Content.ReadFromJsonAsync<Guid>(Ct), client);
+    }
+
+    static object Source(string kind = "licensed", Guid? evidence = null, bool print = true, bool distribute = true, bool grant = false,
+        string? attribution = null, bool shareAlike = false) =>
+        new { kind, owner = "Tác giả A", sourceUrl = "https://example.com/m/1", license = "CC BY", evidenceUploadId = evidence, scope = "Toàn cầu",
+            attribution, printForSale = print, distributeFile = distribute, grantBuyerPrintForSale = grant, shareAlike };
+
+    async Task<HttpStatusCode> SetRights(HttpClient client, Guid product, Guid file, object source, object? license = null)
+    {
+        var version = (await client.GetFromJsonAsync<DigitalFileBody[]>($"/admin/products/{product}/files", Ct))!.Single(f => f.Id == file).Version;
+        return (await client.PutAsJsonAsync($"/admin/files/{file}/rights", new { source, license, version }, Ct)).StatusCode;
+    }
+
+    [Fact(DisplayName = "ac242_3: sản phẩm dùng file nguồn bên thứ ba không gửi duyệt được khi thiếu hồ sơ, bằng chứng giấy phép hoặc quyền in để bán")]
+    public async Task ac242_3_third_party_file_blocks_publish()
+    {
+        var product = await NewProduct("rights-1");
+        var (file, client) = await FileOf(product);
+        Assert.Equal(HttpStatusCode.Conflict, await Submit(product)); // chưa khai nguồn
+
+        Assert.Equal(HttpStatusCode.NoContent, await SetRights(client, product, file, Source()));
+        Assert.Equal(HttpStatusCode.Conflict, await Submit(product)); // thiếu bằng chứng
+        var evidence = await Upload("evidence", "ready");
+        Assert.Equal(HttpStatusCode.BadRequest, await SetRights(client, product, file, Source(evidence: await Upload("evidence", "scanning"))));
+        Assert.Equal(HttpStatusCode.NoContent, await SetRights(client, product, file, Source(evidence: evidence, print: false)));
+        Assert.Equal(HttpStatusCode.Conflict, await Submit(product)); // thiếu quyền in để bán
+
+        Assert.Equal(HttpStatusCode.NoContent, await SetRights(client, product, file, Source(evidence: evidence)));
+        Assert.Equal(HttpStatusCode.NoContent, await Submit(product));
+    }
+
+    record FileRightsBody(Guid Id, long Version, JsonElement? Source, JsonElement? License);
+
+    [Fact(DisplayName = "ac242_5: giấy phép bán kèm file rộng hơn nguồn hoặc hẹp hơn trái phép bị từ chối; hợp lệ thì lưu theo file")]
+    public async Task ac242_5_sale_license_checked_against_source()
+    {
+        var product = await NewProduct("rights-2");
+        var (file, client) = await FileOf(product);
+        var personal = new { kind = "personal", forbidRedistribution = true, includeAttribution = false };
+        var commercial = new { kind = "commercial", forbidRedistribution = true, includeAttribution = true };
+
+        Assert.Equal(HttpStatusCode.BadRequest, await SetRights(client, product, file, Source(distribute: false), personal));
+        Assert.Equal(HttpStatusCode.BadRequest, await SetRights(client, product, file, Source(), commercial));
+        Assert.Equal(HttpStatusCode.BadRequest, await SetRights(client, product, file, Source(attribution: "Tác giả A"), personal));
+        Assert.Equal(HttpStatusCode.BadRequest, await SetRights(client, product, file, Source(shareAlike: true), personal));
+        Assert.Equal(HttpStatusCode.NoContent, await SetRights(client, product, file, Source(grant: true, attribution: "Tác giả A"), commercial));
+
+        var saved = Assert.Single((await client.GetFromJsonAsync<FileRightsBody[]>($"/admin/products/{product}/files", Ct))!);
+        Assert.Equal("commercial", saved.License!.Value.GetProperty("kind").GetString());
+        Assert.True(saved.Source!.Value.GetProperty("grantBuyerPrintForSale").GetBoolean());
+        Assert.Equal("Tác giả A", saved.Source!.Value.GetProperty("attribution").GetString());
+
+        // Đổi sang không bán file: giấy phép bán bị gỡ.
+        Assert.Equal(HttpStatusCode.NoContent, await SetRights(client, product, file, Source(kind: "own")));
+        var own = Assert.Single((await client.GetFromJsonAsync<FileRightsBody[]>($"/admin/products/{product}/files", Ct))!);
+        Assert.Null(own.License);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Client(Editor).PutAsJsonAsync($"/admin/files/{file}/rights", new { source = Source(), version = own.Version }, Ct)).StatusCode);
+    }
 }
