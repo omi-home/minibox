@@ -35,8 +35,9 @@ public sealed class SetProductSafetyValidator : AbstractValidator<SetProductSafe
 /// <summary>Kiểm tệp căn cứ (có, đúng mục đích, đã <c>ready</c>) rồi đặt qua <see cref="Product.SetSafety"/>.</summary>
 /// <param name="products">Repository sản phẩm.</param>
 /// <param name="uploads">Repository upload.</param>
+/// <param name="staging">Ghi vào bản sửa khi sản phẩm đang bán.</param>
 /// <param name="time">Đồng hồ.</param>
-public sealed class SetProductSafetyHandler(IProductRepository products, IFileUploadRepository uploads, TimeProvider time) : ICommandHandler<SetProductSafety>
+public sealed class SetProductSafetyHandler(IProductRepository products, IFileUploadRepository uploads, RevisionStaging staging, TimeProvider time) : ICommandHandler<SetProductSafety>
 {
     /// <inheritdoc/>
     /// <returns>Thành công; lỗi <see cref="ProductErrors.NotFound"/>, <see cref="ProductErrors.ClaimEvidenceMissing"/> (tệp căn cứ không có,
@@ -50,6 +51,11 @@ public sealed class SetProductSafetyHandler(IProductRepository products, IFileUp
         foreach (var evidence in claims.Where(c => c is not null && c.EvidenceUploadId != Guid.Empty).Select(c => c.EvidenceUploadId).Distinct())
             if (await uploads.GetAsync(evidence, cancellationToken) is not { Purpose: UploadPurposes.Evidence, Status: UploadStatuses.Ready })
                 return ProductErrors.ClaimEvidenceMissing;
+        if (RevisionStaging.Required(product)) // bản đang bán giữ nguyên tới khi bản sửa được duyệt
+        {
+            var usage = SetProductTypeSafetyHandler.ToDomain(command.Usage);
+            return await staging.StageAsync(product, r => r.StageSafety(usage, claims), cancellationToken);
+        }
         var set = product.SetSafety(SetProductTypeSafetyHandler.ToDomain(command.Usage), claims, time.GetUtcNow());
         return set.IsFailure ? set : await products.UpdateAsync(product, command.Version, cancellationToken);
     }

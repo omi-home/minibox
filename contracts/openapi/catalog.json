@@ -1133,6 +1133,36 @@
         }
       }
     },
+    "/admin/products/{id}/revision": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductRevisionDiff"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/products/{id}/submit": {
       "post": {
         "tags": [
@@ -1167,6 +1197,72 @@
       }
     },
     "/admin/products/{id}/review": {
+      "post": {
+        "tags": [
+          "Products"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewProductRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/admin/products/{id}/revision/submit": {
+      "post": {
+        "tags": [
+          "Products"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitProductRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/admin/products/{id}/revision/review": {
       "post": {
         "tags": [
           "Products"
@@ -2485,6 +2581,41 @@
           }
         }
       },
+      "PriceDiff": {
+        "required": [
+          "variantId",
+          "sku",
+          "current",
+          "proposed"
+        ],
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "current": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "proposed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
       "ProductAdminDetail": {
         "required": [
           "id",
@@ -2667,6 +2798,60 @@
               "string"
             ],
             "format": "uuid"
+          }
+        }
+      },
+      "ProductRevisionDiff": {
+        "required": [
+          "id",
+          "status",
+          "createdBy",
+          "rejectReason",
+          "version",
+          "prices",
+          "safety"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "rejectReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceDiff"
+            }
+          },
+          "safety": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SafetyDiff"
+              }
+            ]
           }
         }
       },
@@ -3068,6 +3253,41 @@
           },
           "statement": {
             "type": "string"
+          }
+        }
+      },
+      "SafetyDiff": {
+        "required": [
+          "currentUsage",
+          "proposedUsage",
+          "currentClaims",
+          "proposedClaims"
+        ],
+        "type": "object",
+        "properties": {
+          "currentUsage": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LocalizedTextDto"
+            }
+          },
+          "proposedUsage": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LocalizedTextDto"
+            }
+          },
+          "currentClaims": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SafetyClaimDto"
+            }
+          },
+          "proposedClaims": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SafetyClaimDto"
+            }
           }
         }
       },
