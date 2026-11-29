@@ -6,7 +6,7 @@ using Minibox.Catalog.Domain.Aggregates.Products;
 namespace Minibox.Catalog.Infrastructure.Persistence.Configurations;
 
 /// <summary>Mapping <see cref="Product"/> ↔ <c>product</c>, bản dịch ↔ <c>product_translation</c>, lịch sử slug ↔ <c>product_slug_history</c>,
-/// lịch sử trạng thái ↔ <c>product_status_history</c>, giá trị thuộc tính ↔ <c>product_attribute_value</c>, bộ sưu tập/thẻ ↔ <c>product_taxon</c>, biến thể ↔ <c>product_variant</c> (+ <c>_option</c>, lịch sử giá <c>_price</c>, chi phí ước tính <c>_cost</c>).</summary>
+/// lịch sử trạng thái ↔ <c>product_status_history</c>, giá trị thuộc tính ↔ <c>product_attribute_value</c>, bộ sưu tập/thẻ ↔ <c>product_taxon</c>, biến thể ↔ <c>product_variant</c> (+ <c>_option</c>, lịch sử giá <c>_price</c>, chi phí ước tính <c>_cost</c>), thông tin sử dụng ↔ <c>product_usage</c>, tuyên bố an toàn ↔ <c>product_safety_claim</c> (+ <c>_translation</c>).</summary>
 public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
 {
     /// <inheritdoc/>
@@ -82,5 +82,27 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
             h.Property(x => x.Id).ValueGeneratedNever();
         });
         builder.Navigation(x => x.StatusHistory).HasField("_statusHistory");
+        builder.OwnsMany(x => x.Usage, u =>
+        {
+            u.ToTable("product_usage");
+            u.WithOwner().HasForeignKey("ProductId");
+            u.HasKey("ProductId", nameof(ProductUsageText.Locale));
+        });
+        builder.Navigation(x => x.Usage).HasField("_usage");
+        builder.OwnsMany(x => x.SafetyClaims, c =>
+        {
+            c.ToTable("product_safety_claim");
+            c.WithOwner().HasForeignKey("ProductId");
+            c.HasKey(x => x.Id);
+            c.Property(x => x.Id).ValueGeneratedNever();
+            c.OwnsMany(x => x.Statements, s =>
+            {
+                s.ToTable("product_safety_claim_translation");
+                s.WithOwner().HasForeignKey("ClaimId");
+                s.HasKey("ClaimId", nameof(ProductSafetyClaimText.Locale));
+            });
+            c.Navigation(x => x.Statements).HasField("_statements");
+        });
+        builder.Navigation(x => x.SafetyClaims).HasField("_claims");
     }
 }

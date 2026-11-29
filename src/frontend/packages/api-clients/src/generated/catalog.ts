@@ -154,6 +154,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/products/{id}/safety": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    locale?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductSafetyView"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/categories": {
         parameters: {
             query?: never;
@@ -1303,6 +1342,105 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/product-types/{id}/safety": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetProductTypeSafetyRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/products/{id}/safety": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductSafetyAdminView"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetProductSafetyRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/uploads": {
         parameters: {
             query?: never;
@@ -1498,6 +1636,7 @@ export interface components {
         FileUploadView: {
             /** Format: uuid */
             id: string;
+            purpose: string;
             fileName: string;
             contentType: string;
             /** Format: int64 */
@@ -1511,6 +1650,10 @@ export interface components {
         LabelDto: {
             locale: string;
             label: string;
+        };
+        LocalizedTextDto: {
+            locale: string;
+            text: string;
         };
         MoveCategoryRequest: {
             /** Format: uuid */
@@ -1536,6 +1679,17 @@ export interface components {
         ProductAttributeDto: {
             code: string;
             values: string[];
+        };
+        ProductSafetyAdminView: {
+            requiresSafetyInfo: boolean;
+            warnings: components["schemas"]["LocalizedTextDto"][];
+            usage: components["schemas"]["LocalizedTextDto"][];
+            claims: components["schemas"]["SafetyClaimDto"][];
+        };
+        ProductSafetyView: {
+            warning: null | string;
+            usage: null | string;
+            claims: components["schemas"]["SafetyClaimView"][];
         };
         ProductStatusChangeRow: {
             fromStatus: string;
@@ -1564,6 +1718,8 @@ export interface components {
             version: number | string;
             names: components["schemas"]["LabelDto"][];
             attributes: components["schemas"]["ProductTypeAttributeRow"][];
+            requiresSafetyInfo: boolean;
+            warnings: components["schemas"]["LocalizedTextDto"][];
         };
         ProductTypeAttributeRow: {
             /** Format: uuid */
@@ -1597,6 +1753,7 @@ export interface components {
             contentType: string;
             /** Format: int64 */
             size: number | string;
+            purpose?: null | string;
         };
         ReviewProductRequest: {
             action: string;
@@ -1604,8 +1761,30 @@ export interface components {
             /** Format: int64 */
             version: number | string;
         };
+        SafetyClaimDto: {
+            kind: string;
+            /** Format: uuid */
+            evidenceUploadId: string;
+            statements: components["schemas"]["LocalizedTextDto"][];
+        };
+        SafetyClaimView: {
+            kind: string;
+            statement: string;
+        };
+        SetProductSafetyRequest: {
+            usage: components["schemas"]["LocalizedTextDto"][];
+            claims: components["schemas"]["SafetyClaimDto"][];
+            /** Format: int64 */
+            version: number | string;
+        };
         SetProductTaxaRequest: {
             ids: string[];
+        };
+        SetProductTypeSafetyRequest: {
+            requiresSafetyInfo: boolean;
+            warnings: components["schemas"]["LocalizedTextDto"][];
+            /** Format: int64 */
+            version: number | string;
         };
         SetVariantActiveRequest: {
             active: boolean;

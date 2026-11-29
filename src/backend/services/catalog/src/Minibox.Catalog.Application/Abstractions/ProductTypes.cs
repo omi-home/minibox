@@ -28,7 +28,10 @@ public interface IProductTypeRepository : IRepository<ProductType, Guid>
 /// <param name="Version">Phiên bản để gửi lại khi sửa/xóa.</param>
 /// <param name="Names">Tên theo locale.</param>
 /// <param name="Attributes">Bộ thuộc tính theo thứ tự (giá trị cho phép theo thứ tự).</param>
-public sealed record ProductTypeAdminRow(Guid Id, string Code, int SortOrder, bool Archived, long Version, LabelDto[] Names, ProductTypeAttributeRow[] Attributes);
+/// <param name="RequiresSafetyInfo">Sản phẩm thuộc nhóm bắt buộc thông tin sử dụng/an toàn trước khi gửi duyệt.</param>
+/// <param name="Warnings">Cảnh báo an toàn chung theo locale.</param>
+public sealed record ProductTypeAdminRow(Guid Id, string Code, int SortOrder, bool Archived, long Version, LabelDto[] Names, ProductTypeAttributeRow[] Attributes,
+    bool RequiresSafetyInfo, LocalizedTextDto[] Warnings);
 
 /// <summary>Thuộc tính của nhóm kèm Id (sản phẩm/biến thể tham chiếu Id).</summary>
 /// <param name="Id">Id thuộc tính.</param>

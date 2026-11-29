@@ -15,15 +15,19 @@ public sealed record SubmitProduct(Guid ProductId, long Version) : ICommand, IRe
     public string Permission => CatalogPermissions.ProductSubmit;
 }
 
-/// <summary>Gửi duyệt qua <see cref="Product.Transition"/>; người gửi lấy từ access token.</summary>
+/// <summary>Gửi duyệt qua <see cref="Product.Transition"/>; người gửi lấy từ access token. Nhóm bắt buộc thông tin an toàn mà sản phẩm chưa có thì chặn.</summary>
 /// <param name="products">Repository sản phẩm.</param>
+/// <param name="types">Repository nhóm sản phẩm.</param>
 /// <param name="user">Người gọi.</param>
 /// <param name="clock">Đồng hồ.</param>
-public sealed class SubmitProductHandler(IProductRepository products, ICurrentUser user, TimeProvider clock) : ICommandHandler<SubmitProduct>
+public sealed class SubmitProductHandler(IProductRepository products, IProductTypeRepository types, ICurrentUser user, TimeProvider clock) : ICommandHandler<SubmitProduct>
 {
     /// <inheritdoc/>
-    /// <returns>Thành công; lỗi <see cref="ProductErrors.NotFound"/>, lỗi của <see cref="Product.Transition"/>, xung đột phiên bản
+    /// <returns>Thành công; lỗi <see cref="ProductErrors.NotFound"/>, <see cref="ProductErrors.SafetyInfoMissing"/>, lỗi của <see cref="Product.Transition"/>, xung đột phiên bản
     /// hoặc <see cref="ErrorType.Unauthorized"/> khi không xác định được người gọi.</returns>
     public ValueTask<Result> Handle(SubmitProduct command, CancellationToken cancellationToken) =>
-        ProductTransitions.ApplyAsync(products, user, clock, command.ProductId, ProductActions.Submit, null, command.Version, cancellationToken);
+        ProductTransitions.ApplyAsync(products, user, clock, command.ProductId, ProductActions.Submit, null, command.Version, cancellationToken,
+            async product => await types.GetAsync(product.ProductTypeId, cancellationToken) is { } type && product.MissingSafetyInfo(type)
+                ? ProductErrors.SafetyInfoMissing
+                : Result.Success());
 }

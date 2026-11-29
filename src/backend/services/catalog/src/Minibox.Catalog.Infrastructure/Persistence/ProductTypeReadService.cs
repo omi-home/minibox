@@ -17,6 +17,7 @@ public sealed class ProductTypeReadService(CatalogDbContext db) : IProductTypeRe
                 x.Attributes.OrderBy(a => a.SortOrder).Select(a => new ProductTypeAttributeRow(a.Id, a.Code, a.DataType, a.Unit, a.Required, a.Variant,
                     a.Translations.OrderBy(t => t.Locale).Select(t => new LabelDto(t.Locale, t.Label)).ToArray(),
                     a.Values.OrderBy(v => v.SortOrder).Select(v => new ProductTypeValueRow(v.Id, v.Code,
-                        v.Translations.OrderBy(t => t.Locale).Select(t => new LabelDto(t.Locale, t.Label)).ToArray())).ToArray())).ToArray()))
+                        v.Translations.OrderBy(t => t.Locale).Select(t => new LabelDto(t.Locale, t.Label)).ToArray())).ToArray())).ToArray(),
+                x.RequiresSafetyInfo, x.Warnings.OrderBy(w => w.Locale).Select(w => new LocalizedTextDto(w.Locale, w.Text)).ToArray()))
             .ToArrayAsync(cancellationToken);
 }

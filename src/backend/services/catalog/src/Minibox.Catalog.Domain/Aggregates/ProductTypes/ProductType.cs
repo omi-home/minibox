@@ -60,7 +60,7 @@ public sealed record AttributeUsage(Guid AttributeId, string Value);
 /// giá trị cho phép ở <c>attribute_value</c>; nhãn theo locale ở các bảng <c>*_translation</c>.</summary>
 /// <remarks>Thứ tự thuộc tính/giá trị là thứ tự trong danh sách gửi lên. Thuộc tính và giá trị khớp theo mã khi sửa nên giữ nguyên Id
 /// (sản phẩm/biến thể tham chiếu Id). Kết thúc bằng xóa mềm.</remarks>
-public sealed class ProductType : AggregateRoot<Guid>
+public sealed partial class ProductType : AggregateRoot<Guid>
 {
     /// <summary>Độ dài tối đa của mã nhóm/thuộc tính/giá trị.</summary>
     public const int CodeMaxLength = 50;

@@ -1015,4 +1015,85 @@ public sealed class ApiHostTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, (await other.PostAsJsonAsync("/admin/uploads", new { fileName = "a.stl", contentType = "model/stl", size = 10 }, Ct)).StatusCode);
         Assert.Equal(3L, await Scalar("SELECT count(*) FROM audit_log WHERE action = 'FileUploadCompleted'"));
     }
+
+    // ---- Thông tin sử dụng và cảnh báo an toàn (#493) ----
+
+    record SafetyClaimBody(string Kind, string Statement);
+
+    record SafetyBody(string? Warning, string? Usage, SafetyClaimBody[] Claims);
+
+    async Task<HttpStatusCode> SetTypeSafety(Guid type, bool required, object[] warnings) =>
+        (await Client(AttributeManager).PutAsJsonAsync($"/admin/product-types/{type}/safety",
+            new { requiresSafetyInfo = required, warnings, version = await Scalar($"SELECT version FROM product_type WHERE id = '{type}'") }, Ct)).StatusCode;
+
+    async Task<HttpStatusCode> SetSafety(Guid product, object[] usage, object[] claims) =>
+        (await Client(Editor).PutAsJsonAsync($"/admin/products/{product}/safety", new { usage, claims, (await Product(product)).Version }, Ct)).StatusCode;
+
+    // Upload đã qua luồng #494 (test ac242_1); ở đây chèn thẳng trạng thái cần.
+    async Task<Guid> Upload(string purpose, string status)
+    {
+        var id = Guid.CreateVersion7();
+        var (kind, sha, reason) = (purpose == "evidence" ? "pdf" : "stl", status == "ready" ? $"'{new string('a', 64)}'" : "NULL", status == "rejected" ? "'infected'" : "NULL");
+        await Scalar($"""
+            WITH x AS (INSERT INTO file_upload (id, purpose, file_name, content_type, kind, declared_size, status, reject_reason, sha256, created_by, created_at, updated_at)
+            VALUES ('{id}', '{purpose}', 'f', 'x', '{kind}', 10, '{status}', {reason}, {sha}, 'staff-1', now(), now()) RETURNING 1) SELECT count(*) FROM x
+            """);
+        return id;
+    }
+
+    static object Claim(Guid evidence, string kind = "aquatic_safety") =>
+        new { kind, evidenceUploadId = evidence, statements = new[] { new { locale = "vi", text = "An toàn cho cá" }, new { locale = "en", text = "Fish safe" } } };
+
+    [Fact(DisplayName = "ac240_1: nhóm đánh dấu bắt buộc thông tin an toàn; sản phẩm thiếu thông tin thì gửi duyệt bị 409, bổ sung rồi gửi được")]
+    public async Task ac240_1_required_safety_info_blocks_submit()
+    {
+        var type = await NewProductType("safe-1-type");
+        Assert.Equal(HttpStatusCode.Forbidden, (await Client(Editor).PutAsJsonAsync($"/admin/product-types/{type}/safety",
+            new { requiresSafetyInfo = true, warnings = Array.Empty<object>(), version = 0 }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, await SetTypeSafety(type, true, [new { locale = "vi", text = "Chi tiết nhỏ, không cho trẻ dưới 3 tuổi" }]));
+        var product = await NewProduct("safe-1", type);
+
+        Assert.Equal(HttpStatusCode.Conflict, await Submit(product));
+        Assert.Equal("draft", (await Product(product)).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, await SetSafety(product, [new { locale = "en", text = "Use 5V only" }], [])); // thiếu bản vi
+        Assert.Equal(HttpStatusCode.NoContent, await SetSafety(product, [new { locale = "vi", text = "Chỉ dùng nguồn 5V, không quá 60°C" }], []));
+        Assert.Equal(HttpStatusCode.NoContent, await Submit(product));
+        Assert.Equal(1L, await Scalar($"SELECT count(*) FROM audit_log WHERE action = 'ProductTypeSafetyChanged' AND aggregate_id = '{type}'"));
+    }
+
+    [Fact(DisplayName = "ac240_2: tuyên bố an toàn thủy sinh/vật liệu không lưu được nếu thiếu tệp căn cứ (không có, chưa đạt kiểm, không phải tệp căn cứ)")]
+    public async Task ac240_2_claim_requires_evidence()
+    {
+        var product = await NewProduct("safe-2");
+        foreach (var evidence in new[] { Guid.Empty, Guid.CreateVersion7(), await Upload("evidence", "scanning"), await Upload("evidence", "rejected"), await Upload("print_file", "ready") })
+            Assert.Equal(HttpStatusCode.BadRequest, await SetSafety(product, [], [Claim(evidence)]));
+        Assert.Equal(0L, await Scalar($"SELECT count(*) FROM product_safety_claim WHERE product_id = '{product}'"));
+
+        var ok = await Upload("evidence", "ready");
+        Assert.Equal(HttpStatusCode.NoContent, await SetSafety(product, [], [Claim(ok), Claim(ok, "material")]));
+        var admin = (await Client(Editor).GetFromJsonAsync<ProductSafetyAdminView>($"/admin/products/{product}/safety", Ct))!;
+        Assert.Equal([("aquatic_safety", ok), ("material", ok)], admin.Claims.Select(c => (c.Kind, c.EvidenceUploadId)));
+    }
+
+    [Fact(DisplayName = "ac240_3: trang sản phẩm (shop) hiện cảnh báo theo nhóm + thông tin sử dụng + tuyên bố theo locale có fallback; chưa xuất bản thì 404, không lộ tệp căn cứ")]
+    public async Task ac240_3_shop_shows_group_warnings()
+    {
+        var type = await NewProductType("safe-3-type");
+        Assert.Equal(HttpStatusCode.NoContent, await SetTypeSafety(type, false,
+            [new { locale = "vi", text = "Cảnh báo điện: không dùng khi ẩm ướt" }, new { locale = "en", text = "Electrical warning: keep dry" }]));
+        var product = await NewProduct("safe-3", type);
+        Assert.Equal(HttpStatusCode.NoContent, await SetSafety(product, [new { locale = "vi", text = "Lau bằng khăn khô" }], [Claim(await Upload("evidence", "ready"))]));
+
+        var anonymous = _factory.CreateClient();
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync($"/products/{product}/safety", Ct)).StatusCode);
+        await Publish(product);
+
+        var en = (await anonymous.GetFromJsonAsync<SafetyBody>($"/products/{product}/safety?locale=en", Ct))!;
+        Assert.Equal(("Electrical warning: keep dry", "Lau bằng khăn khô"), (en.Warning, en.Usage)); // usage chưa có bản en → fallback vi
+        Assert.Equal(new SafetyClaimBody("aquatic_safety", "Fish safe"), Assert.Single(en.Claims));
+        var vi = (await anonymous.GetFromJsonAsync<SafetyBody>($"/products/{product}/safety", Ct))!;
+        Assert.Equal("Cảnh báo điện: không dùng khi ẩm ướt", vi.Warning);
+        var raw = await anonymous.GetStringAsync($"/products/{product}/safety?locale=vi", Ct);
+        Assert.DoesNotContain("evidence", raw, StringComparison.OrdinalIgnoreCase);
+    }
 }

@@ -40,4 +40,8 @@ public static class ProductTypeErrors
 
     /// <summary>Đã xóa mềm, không sửa được.</summary>
     public static readonly Error Archived = Error.Failure("ProductType.Archived", "Nhóm sản phẩm đã bị xóa.");
+
+    /// <summary>Cảnh báo an toàn sai: locale không đúng BCP 47/lặp, nội dung rỗng/quá dài, hoặc thiếu <c>vi</c>.</summary>
+    public static readonly Error WarningInvalid = Error.Validation("ProductType.WarningInvalid",
+        $"Cảnh báo: locale BCP 47 không lặp, có '{LocaleChain.Default}', mỗi bản 1..{ProductType.WarningMaxLength} ký tự.");
 }

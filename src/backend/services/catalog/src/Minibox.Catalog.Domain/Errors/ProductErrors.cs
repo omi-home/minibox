@@ -66,4 +66,20 @@ public static class ProductErrors
 
     /// <summary>Giá bán ngoài 1..<see cref="Product.MaxPrice"/> VND.</summary>
     public static readonly Error PriceInvalid = Error.Validation("Product.PriceInvalid", $"Giá bán phải là số nguyên VND từ 1 đến {Product.MaxPrice}.");
+
+    /// <summary>Thông tin sử dụng sai: locale không đúng BCP 47/lặp, nội dung rỗng/quá dài, hoặc thiếu <c>vi</c>.</summary>
+    public static readonly Error UsageInvalid = Error.Validation("Product.UsageInvalid",
+        $"Thông tin sử dụng: locale BCP 47 không lặp, có '{LocaleChain.Default}', mỗi bản 1..{Product.UsageMaxLength} ký tự.");
+
+    /// <summary>Tuyên bố an toàn sai: loại lạ, quá nhiều, nội dung sai hoặc thiếu <c>vi</c>.</summary>
+    public static readonly Error ClaimInvalid = Error.Validation("Product.ClaimInvalid",
+        $"Tuyên bố an toàn: loại thuộc {string.Join("/", SafetyClaimKinds.All)}, tối đa {Product.MaxClaims}, nội dung có '{LocaleChain.Default}', mỗi bản 1..{Product.ClaimMaxLength} ký tự.");
+
+    /// <summary>Tuyên bố an toàn thiếu tệp căn cứ, hoặc tệp chưa đạt kiểm/không phải tệp căn cứ.</summary>
+    public static readonly Error ClaimEvidenceMissing = Error.Validation("Product.ClaimEvidenceMissing",
+        "Tuyên bố an toàn thủy sinh/vật liệu phải gắn tệp căn cứ đã tải lên và đạt kiểm.");
+
+    /// <summary>Nhóm bắt buộc thông tin sử dụng/an toàn mà sản phẩm chưa có.</summary>
+    public static readonly Error SafetyInfoMissing = Error.Conflict("Product.SafetyInfoMissing",
+        "Nhóm sản phẩm bắt buộc thông tin sử dụng và an toàn; bổ sung trước khi gửi duyệt.");
 }

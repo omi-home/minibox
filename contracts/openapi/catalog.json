@@ -148,6 +148,43 @@
         }
       }
     },
+    "/products/{id}/safety": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductSafetyView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/categories": {
       "get": {
         "tags": [
@@ -1325,6 +1362,100 @@
         }
       }
     },
+    "/admin/product-types/{id}/safety": {
+      "put": {
+        "tags": [
+          "ProductTypes"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetProductTypeSafetyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/admin/products/{id}/safety": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductSafetyAdminView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Products"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetProductSafetyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/admin/uploads": {
       "post": {
         "tags": [
@@ -1755,6 +1886,7 @@
       "FileUploadView": {
         "required": [
           "id",
+          "purpose",
           "fileName",
           "contentType",
           "size",
@@ -1768,6 +1900,9 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "purpose": {
+            "type": "string"
           },
           "fileName": {
             "type": "string"
@@ -1815,6 +1950,21 @@
             "type": "string"
           },
           "label": {
+            "type": "string"
+          }
+        }
+      },
+      "LocalizedTextDto": {
+        "required": [
+          "locale",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string"
+          },
+          "text": {
             "type": "string"
           }
         }
@@ -1925,6 +2075,66 @@
           }
         }
       },
+      "ProductSafetyAdminView": {
+        "required": [
+          "requiresSafetyInfo",
+          "warnings",
+          "usage",
+          "claims"
+        ],
+        "type": "object",
+        "properties": {
+          "requiresSafetyInfo": {
+            "type": "boolean"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LocalizedTextDto"
+            }
+          },
+          "usage": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LocalizedTextDto"
+            }
+          },
+          "claims": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SafetyClaimDto"
+            }
+          }
+        }
+      },
+      "ProductSafetyView": {
+        "required": [
+          "warning",
+          "usage",
+          "claims"
+        ],
+        "type": "object",
+        "properties": {
+          "warning": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "usage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "claims": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SafetyClaimView"
+            }
+          }
+        }
+      },
       "ProductStatusChangeRow": {
         "required": [
           "fromStatus",
@@ -2004,7 +2214,9 @@
           "archived",
           "version",
           "names",
-          "attributes"
+          "attributes",
+          "requiresSafetyInfo",
+          "warnings"
         ],
         "type": "object",
         "properties": {
@@ -2044,6 +2256,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ProductTypeAttributeRow"
+            }
+          },
+          "requiresSafetyInfo": {
+            "type": "boolean"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LocalizedTextDto"
             }
           }
         }
@@ -2181,6 +2402,12 @@
               "string"
             ],
             "format": "int64"
+          },
+          "purpose": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -2211,6 +2438,74 @@
           }
         }
       },
+      "SafetyClaimDto": {
+        "required": [
+          "kind",
+          "evidenceUploadId",
+          "statements"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "evidenceUploadId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "statements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LocalizedTextDto"
+            }
+          }
+        }
+      },
+      "SafetyClaimView": {
+        "required": [
+          "kind",
+          "statement"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "statement": {
+            "type": "string"
+          }
+        }
+      },
+      "SetProductSafetyRequest": {
+        "required": [
+          "usage",
+          "claims",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "usage": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LocalizedTextDto"
+            }
+          },
+          "claims": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SafetyClaimDto"
+            }
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
       "SetProductTaxaRequest": {
         "required": [
           "ids"
@@ -2223,6 +2518,33 @@
               "type": "string",
               "format": "uuid"
             }
+          }
+        }
+      },
+      "SetProductTypeSafetyRequest": {
+        "required": [
+          "requiresSafetyInfo",
+          "warnings",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "requiresSafetyInfo": {
+            "type": "boolean"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LocalizedTextDto"
+            }
+          },
+          "version": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
           }
         }
       },

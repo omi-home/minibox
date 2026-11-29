@@ -16,6 +16,6 @@ public sealed class FileUploadReadService(CatalogDbContext db) : IFileUploadRead
     /// <inheritdoc/>
     public Task<FileUploadView?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
         db.Set<FileUpload>().AsNoTracking().Where(u => u.Id == id)
-            .Select(u => new FileUploadView(u.Id, u.FileName, u.ContentType, u.DeclaredSize, u.Status, u.RejectReason, u.Sha256, u.CreatedAt))
+            .Select(u => new FileUploadView(u.Id, u.Purpose, u.FileName, u.ContentType, u.DeclaredSize, u.Status, u.RejectReason, u.Sha256, u.CreatedAt))
             .SingleOrDefaultAsync(cancellationToken);
 }
