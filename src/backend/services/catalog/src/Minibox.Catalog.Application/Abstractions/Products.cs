@@ -57,7 +57,31 @@ public interface IProductReadService
     /// <returns>Phương thức; <c>null</c> nếu không có hoặc đã vô hiệu.</returns>
     /// <remarks>ponytail: chưa lọc theo trạng thái xuất bản của sản phẩm (chỉ có <c>draft</c>); lọc khi task duyệt sản phẩm thêm trạng thái.</remarks>
     Task<string?> GetActiveSupplyMethodAsync(Guid variantId, CancellationToken cancellationToken = default);
+
+    /// <summary>Đọc giá hiện hành của các biến thể đang hoạt động đã có giá.</summary>
+    /// <param name="variantIds">Biến thể cần đọc.</param>
+    /// <param name="cancellationToken">Huỷ thao tác.</param>
+    /// <returns>Giá theo biến thể; bỏ qua biến thể không có, đã vô hiệu hoặc chưa đặt giá.</returns>
+    Task<VariantPriceView[]> GetActivePricesAsync(IReadOnlyCollection<Guid> variantIds, CancellationToken cancellationToken = default);
+
+    /// <summary>Đọc lịch sử đặt giá của một biến thể thuộc sản phẩm, mới nhất trước.</summary>
+    /// <param name="productId">Sản phẩm.</param>
+    /// <param name="variantId">Biến thể.</param>
+    /// <param name="cancellationToken">Huỷ thao tác.</param>
+    /// <returns>Lịch sử (rỗng nếu chưa đặt giá); <c>null</c> nếu không có biến thể đó trong sản phẩm.</returns>
+    Task<VariantPriceHistoryRow[]?> GetPriceHistoryAsync(Guid productId, Guid variantId, CancellationToken cancellationToken = default);
 }
+
+/// <summary>Giá bán hiện hành của biến thể.</summary>
+/// <param name="VariantId">Biến thể.</param>
+/// <param name="Price">Giá (VND).</param>
+public sealed record VariantPriceView(Guid VariantId, long Price);
+
+/// <summary>Một lần đặt giá.</summary>
+/// <param name="Price">Giá (VND).</param>
+/// <param name="ChangedBy">Người đặt (<c>sub</c>).</param>
+/// <param name="ChangedAt">Thời điểm (UTC).</param>
+public sealed record VariantPriceHistoryRow(long Price, string ChangedBy, DateTimeOffset ChangedAt);
 
 /// <summary>Cổng tồn khả dụng theo biến thể; M1 đọc read model <c>available_stock</c> (thiếu dòng = 0), M2 nối sự kiện của <c>inventory</c>.</summary>
 public interface IAvailableStock

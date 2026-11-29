@@ -71,7 +71,8 @@ public sealed record VariantDataDto(string TrackingMode, int? WeightGrams, int? 
 /// <param name="Options">Tổ hợp theo thứ tự thuộc tính trong nhóm.</param>
 /// <param name="Active">Đang bán được; <c>false</c> = đã vô hiệu.</param>
 /// <param name="Data">Dữ liệu riêng.</param>
-public sealed record ProductVariantDto(Guid Id, string Sku, VariantOptionDto[] Options, bool Active, VariantDataDto Data);
+/// <param name="Price">Giá bán hiện hành (VND); <c>null</c> = chưa đặt giá.</param>
+public sealed record ProductVariantDto(Guid Id, string Sku, VariantOptionDto[] Options, bool Active, VariantDataDto Data, long? Price = null);
 
 /// <summary>Luật chung cho dữ liệu vào của lệnh sản phẩm (chặn payload phình; chi tiết do aggregate kiểm).</summary>
 public static class ProductRules

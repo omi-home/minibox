@@ -6,7 +6,7 @@ using Minibox.Catalog.Domain.Aggregates.Products;
 namespace Minibox.Catalog.Infrastructure.Persistence.Configurations;
 
 /// <summary>Mapping <see cref="Product"/> ↔ <c>product</c>, bản dịch ↔ <c>product_translation</c>, lịch sử slug ↔ <c>product_slug_history</c>,
-/// giá trị thuộc tính ↔ <c>product_attribute_value</c>, bộ sưu tập/thẻ ↔ <c>product_taxon</c>, biến thể ↔ <c>product_variant</c> (+ <c>_option</c>).</summary>
+/// giá trị thuộc tính ↔ <c>product_attribute_value</c>, bộ sưu tập/thẻ ↔ <c>product_taxon</c>, biến thể ↔ <c>product_variant</c> (+ <c>_option</c>, lịch sử giá <c>_price</c>).</summary>
 public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
 {
     /// <inheritdoc/>
@@ -58,6 +58,14 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
                 o.Property(x => x.AttributeId).ValueGeneratedNever();
             });
             v.Navigation(x => x.Options).HasField("_options");
+            v.OwnsMany(x => x.PriceHistory, h =>
+            {
+                h.ToTable("product_variant_price");
+                h.WithOwner().HasForeignKey("VariantId");
+                h.HasKey(x => x.Id);
+                h.Property(x => x.Id).ValueGeneratedNever();
+            });
+            v.Navigation(x => x.PriceHistory).HasField("_priceHistory");
         });
         builder.Navigation(x => x.Variants).HasField("_variants");
     }
