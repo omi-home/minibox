@@ -7,12 +7,15 @@ using Minibox.Catalog.Application.Abstractions;
 using Minibox.Catalog.Application.Features.Products;
 using Minibox.Catalog.Application.Features.Products.Commands.AddVariant;
 using Minibox.Catalog.Application.Features.Products.Commands.CreateProduct;
+using Minibox.Catalog.Application.Features.Products.Commands.ReviewProduct;
+using Minibox.Catalog.Application.Features.Products.Commands.SubmitProduct;
 using Minibox.Catalog.Application.Features.Products.Commands.SetVariantActive;
 using Minibox.Catalog.Application.Features.Products.Commands.SetVariantCost;
 using Minibox.Catalog.Application.Features.Products.Commands.SetVariantPrice;
 using Minibox.Catalog.Application.Features.Products.Commands.UpdateVariant;
 using Minibox.Catalog.Application.Features.Products.Commands.UpdateProduct;
 using Minibox.Catalog.Application.Features.Products.Queries.GetProduct;
+using Minibox.Catalog.Application.Features.Products.Queries.GetProductStatusHistory;
 using Minibox.Catalog.Application.Features.Products.Queries.GetVariantBarcode;
 using Minibox.Catalog.Application.Features.Products.Queries.GetVariantCost;
 using Minibox.Catalog.Application.Features.Products.Queries.GetVariantPriceHistory;
@@ -69,11 +72,23 @@ public sealed record SetVariantPriceRequest(long Price, long Version);
 /// <param name="Version">Phiên bản sản phẩm lúc tải.</param>
 public sealed record SetVariantCostRequest(long Material, long Machine, long Labor, long Parts, long PostProcessing, long Waste, long Packaging, long Version);
 
+/// <summary>Thân request gửi duyệt.</summary>
+/// <param name="Version">Phiên bản sản phẩm lúc tải.</param>
+public sealed record SubmitProductRequest(long Version);
+
+/// <summary>Thân request của người duyệt.</summary>
+/// <param name="Action"><c>approve</c>, <c>reject</c>, <c>pause</c>, <c>resume</c> hoặc <c>archive</c>.</param>
+/// <param name="Reason">Lý do (bắt buộc khi <c>reject</c>/<c>pause</c>).</param>
+/// <param name="Version">Phiên bản sản phẩm lúc tải.</param>
+public sealed record ReviewProductRequest(string Action, string? Reason, long Version);
+
 /// <summary>Endpoint sản phẩm (Minimal API mỏng): request → command/query qua <see cref="ISender"/> → <c>Result</c> → HTTP/ProblemDetails.</summary>
 public static class ProductEndpoints
 {
     /// <summary>Map <c>POST /admin/products</c>, <c>GET|PUT /admin/products/{id}</c>, <c>POST /admin/products/{id}/variants</c>,
     /// <c>PUT /admin/products/{id}/variants/{variantId}</c>, <c>…/active</c> và <c>GET …/barcode?kind=code128|qr</c> (SVG) (quyền <see cref="CatalogPermissions.ProductManage"/>);
+    /// <c>GET /admin/products/{id}/status-history</c>; <c>POST …/submit</c> (quyền <see cref="CatalogPermissions.ProductSubmit"/>), <c>POST …/review</c>
+    /// (duyệt/từ chối/tạm dừng/mở lại/lưu trữ, quyền <see cref="CatalogPermissions.ProductApprove"/>);
     /// <c>PUT|GET /admin/products/{id}/variants/{variantId}/price(s)</c> (đặt giá, lịch sử), <c>PUT|GET …/cost</c> (chi phí ước tính nội bộ; quyền <see cref="CatalogPermissions.PriceWrite"/>);
     /// công khai <c>GET /variants/{variantId}/supply?quantity=n</c> (nhãn có sẵn/cần in, tách số lượng) và <c>GET /variants/prices?ids=…</c> (giá hiện hành).</summary>
     /// <param name="endpoints">Bộ định tuyến.</param>
@@ -104,6 +119,17 @@ public static class ProductEndpoints
         admin.MapGet("{id:guid}/variants/{variantId:guid}/barcode", async (Guid id, Guid variantId, string kind, ISender sender, CancellationToken ct) =>
                 (await sender.Send(new GetVariantBarcode(id, variantId, kind), ct)).ToHttpResult(svg => Results.Content(svg, "image/svg+xml")))
             .Produces<string>(StatusCodes.Status200OK, "image/svg+xml");
+        admin.MapGet("{id:guid}/status-history", async (Guid id, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new GetProductStatusHistory(id), ct)).ToHttpResult())
+            .Produces<ProductStatusChangeRow[]>();
+        endpoints.MapGroup("/admin/products").WithTags("Products").WithMetadata(new RequirePermissionAttribute(CatalogPermissions.ProductSubmit))
+            .MapPost("{id:guid}/submit", async (Guid id, SubmitProductRequest body, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new SubmitProduct(id, body.Version), ct)).ToHttpResult())
+            .Produces(StatusCodes.Status204NoContent);
+        endpoints.MapGroup("/admin/products").WithTags("Products").WithMetadata(new RequirePermissionAttribute(CatalogPermissions.ProductApprove))
+            .MapPost("{id:guid}/review", async (Guid id, ReviewProductRequest body, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new ReviewProduct(id, body.Action, body.Reason, body.Version), ct)).ToHttpResult())
+            .Produces(StatusCodes.Status204NoContent);
         var pricing = endpoints.MapGroup("/admin/products").WithTags("Products")
             .WithMetadata(new RequirePermissionAttribute(CatalogPermissions.PriceWrite));
         pricing.MapPut("{id:guid}/variants/{variantId:guid}/price", async (Guid id, Guid variantId, SetVariantPriceRequest body, ISender sender, CancellationToken ct) =>

@@ -52,6 +52,12 @@ public static class ProductErrors
     /// <summary>Không có biến thể theo Id trong sản phẩm.</summary>
     public static readonly Error VariantNotFound = Error.NotFound("Product.VariantNotFound", "Không tìm thấy biến thể.");
 
+    /// <summary>Hành động không hợp lệ ở trạng thái hiện tại.</summary>
+    public static readonly Error TransitionInvalid = Error.Conflict("Product.TransitionInvalid", "Không thể chuyển trạng thái này từ trạng thái hiện tại.");
+
+    /// <summary>Từ chối/tạm dừng thiếu lý do, hoặc lý do quá dài.</summary>
+    public static readonly Error ReasonRequired = Error.Validation("Product.ReasonRequired", $"Từ chối và tạm dừng bắt buộc có lý do (tối đa {Product.ReasonMaxLength} ký tự).");
+
     /// <summary>Cấu phần chi phí âm hoặc vượt <see cref="Product.MaxPrice"/> VND.</summary>
     public static readonly Error CostInvalid = Error.Validation("Product.CostInvalid", $"Mỗi cấu phần chi phí phải là số nguyên VND từ 0 đến {Product.MaxPrice}.");
 

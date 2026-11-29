@@ -5,11 +5,51 @@ using Minibox.Catalog.Domain.Errors;
 
 namespace Minibox.Catalog.Domain.Aggregates.Products;
 
-/// <summary>Trạng thái của <see cref="Product"/> (giá trị cột <c>product.status</c>).</summary>
+/// <summary>Trạng thái của <see cref="Product"/> (giá trị cột <c>product.status</c>, BRD BR-CAT-05).</summary>
 public static class ProductStatuses
 {
     /// <summary>Nháp: đang soạn, chưa gửi duyệt.</summary>
     public const string Draft = "draft";
+
+    /// <summary>Đã gửi, chờ duyệt.</summary>
+    public const string InReview = "in_review";
+
+    /// <summary>Đang bán (hiện ở shop).</summary>
+    public const string Published = "published";
+
+    /// <summary>Bị từ chối, sửa rồi gửi lại.</summary>
+    public const string Rejected = "rejected";
+
+    /// <summary>Tạm dừng bán.</summary>
+    public const string Paused = "paused";
+
+    /// <summary>Lưu trữ, không dùng nữa (trạng thái cuối).</summary>
+    public const string Archived = "archived";
+}
+
+/// <summary>Hành động chuyển trạng thái của <see cref="Product.Transition"/>.</summary>
+public static class ProductActions
+{
+    /// <summary>Gửi duyệt (draft/rejected → in_review); quyền <c>catalog.product.submit</c>.</summary>
+    public const string Submit = "submit";
+
+    /// <summary>Duyệt (in_review → published); người duyệt khác người gửi.</summary>
+    public const string Approve = "approve";
+
+    /// <summary>Từ chối (in_review → rejected), bắt buộc lý do; người duyệt khác người gửi.</summary>
+    public const string Reject = "reject";
+
+    /// <summary>Tạm dừng (published → paused), bắt buộc lý do.</summary>
+    public const string Pause = "pause";
+
+    /// <summary>Mở bán lại (paused → published).</summary>
+    public const string Resume = "resume";
+
+    /// <summary>Lưu trữ (mọi trạng thái trừ in_review/archived → archived).</summary>
+    public const string Archive = "archive";
+
+    /// <summary>Hành động của người duyệt (quyền <c>catalog.product.approve</c>).</summary>
+    public static readonly IReadOnlyList<string> Review = [Approve, Reject, Pause, Resume, Archive];
 }
 
 /// <summary>Chế độ theo dõi tồn của biến thể (giá trị cột <c>product_variant.tracking_mode</c>, BRD BR-CAT-04).</summary>
@@ -121,6 +161,9 @@ public sealed class Product : AggregateRoot<Guid>
     /// <summary>Độ dài tối đa của khoá ảnh.</summary>
     public const int ImageKeyMaxLength = 500;
 
+    /// <summary>Độ dài tối đa của lý do chuyển trạng thái.</summary>
+    public const int ReasonMaxLength = 1000;
+
     /// <summary>Giá bán tối đa (VND).</summary>
     public const long MaxPrice = 1_000_000_000_000;
 
@@ -129,6 +172,22 @@ public sealed class Product : AggregateRoot<Guid>
     readonly List<ProductAttributeValue> _attributeValues = [];
     readonly List<ProductTaxonLink> _taxa = [];
     readonly List<ProductVariant> _variants = [];
+    readonly List<ProductStatusChange> _statusHistory = [];
+
+    // Bảng chuyển tường minh (spec §5.4): (trạng thái hiện tại, hành động) → trạng thái mới.
+    static readonly Dictionary<(string From, string Action), string> Transitions = new()
+    {
+        [(ProductStatuses.Draft, ProductActions.Submit)] = ProductStatuses.InReview,
+        [(ProductStatuses.Rejected, ProductActions.Submit)] = ProductStatuses.InReview,
+        [(ProductStatuses.InReview, ProductActions.Approve)] = ProductStatuses.Published,
+        [(ProductStatuses.InReview, ProductActions.Reject)] = ProductStatuses.Rejected,
+        [(ProductStatuses.Published, ProductActions.Pause)] = ProductStatuses.Paused,
+        [(ProductStatuses.Paused, ProductActions.Resume)] = ProductStatuses.Published,
+        [(ProductStatuses.Draft, ProductActions.Archive)] = ProductStatuses.Archived,
+        [(ProductStatuses.Rejected, ProductActions.Archive)] = ProductStatuses.Archived,
+        [(ProductStatuses.Published, ProductActions.Archive)] = ProductStatuses.Archived,
+        [(ProductStatuses.Paused, ProductActions.Archive)] = ProductStatuses.Archived,
+    };
 
     Product(Guid id) : base(id) { }
 
@@ -158,6 +217,9 @@ public sealed class Product : AggregateRoot<Guid>
 
     /// <summary>Biến thể theo thứ tự tạo.</summary>
     public IReadOnlyList<ProductVariant> Variants => _variants;
+
+    /// <summary>Lịch sử chuyển trạng thái theo thời gian (chỉ ghi thêm).</summary>
+    public IReadOnlyList<ProductStatusChange> StatusHistory => _statusHistory;
 
     /// <summary>Bộ sưu tập và thẻ đang gắn.</summary>
     public IReadOnlyList<Guid> TaxonIds => _taxa.Select(t => t.TaxonId).ToArray();
@@ -271,6 +333,34 @@ public sealed class Product : AggregateRoot<Guid>
             return Result.Success();
         variant.Active = active;
         RaiseVariantChanged(variant);
+        return Result.Success();
+    }
+
+    /// <summary>Chuyển trạng thái xuất bản theo bảng chuyển tường minh và ghi lịch sử. Phát <see cref="ProductStatusChanged"/>.</summary>
+    /// <param name="action">Hành động (<see cref="ProductActions"/>).</param>
+    /// <param name="actor">Người thực hiện (<c>sub</c>).</param>
+    /// <param name="reason">Lý do; bắt buộc với <see cref="ProductActions.Reject"/>/<see cref="ProductActions.Pause"/>, tối đa <see cref="ReasonMaxLength"/> ký tự.</param>
+    /// <param name="now">Thời điểm (sinh Id UUIDv7 cho dòng lịch sử).</param>
+    /// <returns>Thành công; lỗi <see cref="ProductErrors.TransitionInvalid"/> (sai luồng), <see cref="ProductErrors.ReasonRequired"/> hoặc
+    /// <see cref="SeparationOfDuties.SameActor"/> (người gửi tự duyệt/từ chối); lỗi thì không đổi gì.</returns>
+    public Result Transition(string action, string actor, string? reason, DateTimeOffset now)
+    {
+        if (action is null || !Transitions.TryGetValue((Status, action), out var to))
+            return ProductErrors.TransitionInvalid;
+        reason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        if (reason?.Length > ReasonMaxLength || (reason is null && action is ProductActions.Reject or ProductActions.Pause))
+            return ProductErrors.ReasonRequired;
+        if (action is ProductActions.Approve or ProductActions.Reject)
+        {
+            var submitter = _statusHistory.LastOrDefault(h => h.ToStatus == ProductStatuses.InReview)?.Actor;
+            var separated = SeparationOfDuties.Ensure(submitter, actor);
+            if (separated.IsFailure)
+                return separated;
+        }
+        var from = Status;
+        Status = to;
+        _statusHistory.Add(new ProductStatusChange(Guid.CreateVersion7(now), from, to, actor, reason, now));
+        Raise(new ProductStatusChanged(Id, from, to, actor, reason, now));
         return Result.Success();
     }
 
@@ -585,6 +675,31 @@ public sealed class ProductVariant
         (d.TrackingMode, d.SupplyMethod, d.WeightGrams, d.LengthMm, d.WidthMm, d.HeightMm, d.Images.ToArray());
 }
 
+/// <summary>Một lần chuyển trạng thái của sản phẩm (dòng <c>product_status_history</c>, chỉ ghi thêm).</summary>
+public sealed class ProductStatusChange
+{
+    internal ProductStatusChange(Guid id, string fromStatus, string toStatus, string actor, string? reason, DateTimeOffset changedAt) =>
+        (Id, FromStatus, ToStatus, Actor, Reason, ChangedAt) = (id, fromStatus, toStatus, actor, reason, changedAt);
+
+    /// <summary>Id (UUIDv7).</summary>
+    public Guid Id { get; private set; }
+
+    /// <summary>Trạng thái trước.</summary>
+    public string FromStatus { get; private set; }
+
+    /// <summary>Trạng thái sau.</summary>
+    public string ToStatus { get; private set; }
+
+    /// <summary>Người thực hiện (<c>sub</c>).</summary>
+    public string Actor { get; private set; }
+
+    /// <summary>Lý do (từ chối, tạm dừng…).</summary>
+    public string? Reason { get; private set; }
+
+    /// <summary>Thời điểm (UTC).</summary>
+    public DateTimeOffset ChangedAt { get; private set; }
+}
+
 /// <summary>Một lần đặt giá của biến thể (dòng <c>product_variant_price</c>, chỉ ghi thêm).</summary>
 public sealed class ProductVariantPrice
 {
@@ -649,6 +764,15 @@ public sealed record ProductVariantPriceChanged(Guid ProductId, Guid VariantId, 
 /// <param name="VariantId">Biến thể.</param>
 /// <param name="Cost">Cấu phần mới.</param>
 public sealed record ProductVariantCostChanged(Guid ProductId, Guid VariantId, CostEstimate Cost) : IDomainEvent;
+
+/// <summary>Trạng thái xuất bản của sản phẩm vừa đổi (ghi audit).</summary>
+/// <param name="ProductId">Sản phẩm.</param>
+/// <param name="FromStatus">Trạng thái trước.</param>
+/// <param name="ToStatus">Trạng thái sau.</param>
+/// <param name="Actor">Người thực hiện.</param>
+/// <param name="Reason">Lý do.</param>
+/// <param name="ChangedAt">Thời điểm.</param>
+public sealed record ProductStatusChanged(Guid ProductId, string FromStatus, string ToStatus, string Actor, string? Reason, DateTimeOffset ChangedAt) : IDomainEvent;
 
 /// <summary>Sản phẩm nháp vừa được tạo (ghi audit).</summary>
 /// <param name="ProductId">Id.</param>

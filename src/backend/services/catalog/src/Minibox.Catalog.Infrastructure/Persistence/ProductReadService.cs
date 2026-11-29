@@ -46,12 +46,13 @@ public sealed class ProductReadService(CatalogDbContext db) : IProductReadServic
 
     /// <inheritdoc/>
     public Task<string?> GetActiveSupplyMethodAsync(Guid variantId, CancellationToken cancellationToken = default) =>
-        db.Set<Product>().AsNoTracking().SelectMany(p => p.Variants).Where(v => v.Id == variantId && v.Active)
+        db.Set<Product>().AsNoTracking().Where(p => p.Status == ProductStatuses.Published).SelectMany(p => p.Variants).Where(v => v.Id == variantId && v.Active)
             .Select(v => v.SupplyMethod).SingleOrDefaultAsync(cancellationToken);
 
     /// <inheritdoc/>
     public Task<VariantPriceView[]> GetActivePricesAsync(IReadOnlyCollection<Guid> variantIds, CancellationToken cancellationToken = default) =>
-        db.Set<Product>().AsNoTracking().SelectMany(p => p.Variants).Where(v => variantIds.Contains(v.Id) && v.Active && v.Price != null)
+        db.Set<Product>().AsNoTracking().Where(p => p.Status == ProductStatuses.Published).SelectMany(p => p.Variants)
+            .Where(v => variantIds.Contains(v.Id) && v.Active && v.Price != null)
             .Select(v => new VariantPriceView(v.Id, v.Price!.Value)).ToArrayAsync(cancellationToken);
 
     /// <inheritdoc/>
@@ -70,6 +71,19 @@ public sealed class ProductReadService(CatalogDbContext db) : IProductReadServic
             .Select(v => new { v.Cost }).SingleOrDefaultAsync(cancellationToken);
         return variant is null ? (false, null)
             : (true, variant.Cost is { } c ? new VariantCostView(c.Material, c.Machine, c.Labor, c.Parts, c.PostProcessing, c.Waste, c.Packaging, c.Total) : null);
+    }
+
+    /// <inheritdoc/>
+    public async Task<ProductStatusChangeRow[]?> GetStatusHistoryAsync(Guid productId, CancellationToken cancellationToken = default)
+    {
+        var product = await db.Set<Product>().AsNoTracking().Where(p => p.Id == productId)
+            .Select(p => new
+            {
+                History = p.StatusHistory.OrderBy(h => h.Id)
+                    .Select(h => new ProductStatusChangeRow(h.FromStatus, h.ToStatus, h.Actor, h.Reason, h.ChangedAt)).ToArray(),
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+        return product?.History;
     }
 
     /// <inheritdoc/>
