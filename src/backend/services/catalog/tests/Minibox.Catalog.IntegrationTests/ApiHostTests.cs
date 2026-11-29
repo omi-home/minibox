@@ -135,7 +135,8 @@ public sealed class ApiHostTests : IAsyncLifetime
     {
         Issuer = Issuer,
         Audience = AccessTokenClaims.Audience,
-        Expires = DateTime.UtcNow.AddMinutes(5),
+        // Token tạo một lần (static) cho cả lớp test; hạn phải dài hơn thời gian chạy cả lớp trên CI (> 7 phút).
+        Expires = DateTime.UtcNow.AddHours(1),
         SigningCredentials = new SigningCredentials(SigningKey, SecurityAlgorithms.EcdsaSha256),
         Claims = new Dictionary<string, object>
         {
