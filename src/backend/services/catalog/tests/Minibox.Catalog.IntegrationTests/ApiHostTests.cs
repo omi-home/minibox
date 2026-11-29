@@ -1138,6 +1138,54 @@ public sealed class ApiHostTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, (await Client(Editor).GetAsync($"/admin/products/{product}/files", Ct)).StatusCode);
     }
 
+    record MediaBody(long Version, MediaItemBody[] Media, PreviewBody[] Previews);
+    record MediaItemBody(Guid MediaId, Guid? VariantId, TextBody[] Alt);
+    record TextBody(string Locale, string Text);
+    record PreviewBody(string Bucket, string Key, string Sha256);
+
+    [Fact(DisplayName = "Media sản phẩm: ảnh công khai theo thứ tự + alt theo locale lưu và đọc lại; sai version 409; alt thiếu vi 400; cần quyền ProductManage")]
+    public async Task product_media_roundtrip()
+    {
+        var product = await NewProduct("media-1");
+        var editor = Client(Editor);
+        var empty = (await editor.GetFromJsonAsync<MediaBody>($"/admin/products/{product}/media", Ct))!;
+        Assert.Equal((0L, 0, 0), (empty.Version, empty.Media.Length, empty.Previews.Length));
+        var (a, b) = (Guid.CreateVersion7(), Guid.CreateVersion7());
+        object Item(Guid id, string vi, string? en = null) => new { mediaId = id, alt = en is null ? new[] { new { locale = "vi", text = vi } } : [new { locale = "vi", text = vi }, new { locale = "en", text = en }] };
+
+        Assert.Equal(HttpStatusCode.NoContent, (await editor.PutAsJsonAsync($"/admin/products/{product}/media", new { media = new[] { Item(a, "Đèn", "Lamp"), Item(b, "Góc nghiêng") }, version = 0 }, Ct)).StatusCode);
+        var first = (await editor.GetFromJsonAsync<MediaBody>($"/admin/products/{product}/media", Ct))!;
+        Assert.Equal([a, b], first.Media.Select(m => m.MediaId));
+        Assert.Equal(["en", "vi"], first.Media[0].Alt.Select(t => t.Locale));
+
+        Assert.Equal(HttpStatusCode.Conflict, (await editor.PutAsJsonAsync($"/admin/products/{product}/media", new { media = new[] { Item(b, "x") }, version = first.Version + 5 }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await editor.PutAsJsonAsync($"/admin/products/{product}/media",
+            new { media = new[] { new { mediaId = a, alt = new[] { new { locale = "en", text = "Lamp" } } } }, version = first.Version }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await editor.PutAsJsonAsync($"/admin/products/{product}/media", new { media = new[] { Item(b, "Góc nghiêng"), Item(a, "Đèn") }, version = first.Version }, Ct)).StatusCode);
+        Assert.Equal([b, a], (await editor.GetFromJsonAsync<MediaBody>($"/admin/products/{product}/media", Ct))!.Media.Select(m => m.MediaId));
+        Assert.Equal(HttpStatusCode.NotFound, (await editor.GetAsync($"/admin/products/{Guid.CreateVersion7()}/media", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Client(Token(CatalogPermissions.FileManage)).GetAsync($"/admin/products/{product}/media", Ct)).StatusCode);
+    }
+
+    [Fact(DisplayName = "ac243_3: asset xem trước ở catalog-preview là preview/{sha256}.glb; key/đường dẫn file in bị 400; DB chặn dòng product_preview có sha256 sai dạng")]
+    public async Task ac243_3_preview_asset_separate_from_print_file()
+    {
+        var product = await NewProduct("media-2");
+        var editor = Client(Editor);
+        var print = await ReadyPrintUpload('c');
+        var hash = new string('d', 64);
+
+        foreach (var bad in new[] { $"files/{print}", print.ToString(), new string('c', 64).ToUpperInvariant() })
+            Assert.Equal(HttpStatusCode.BadRequest, (await editor.PutAsJsonAsync($"/admin/products/{product}/previews", new { previews = new[] { new { sha256 = bad } }, version = 0 }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await editor.PutAsJsonAsync($"/admin/products/{product}/previews", new { previews = new[] { new { sha256 = hash } }, version = 0 }, Ct)).StatusCode);
+
+        var media = (await editor.GetFromJsonAsync<MediaBody>($"/admin/products/{product}/media", Ct))!;
+        Assert.Equal([new PreviewBody("catalog-preview", $"preview/{hash}.glb", hash)], media.Previews);
+        Assert.DoesNotContain(media.Previews, p => p.Key.Contains(print.ToString()) || p.Bucket == "catalog-files");
+        Assert.Equal(0L, await Scalar($"SELECT count(*) FROM product_preview WHERE sha256 = '{new string('c', 64)}'"));
+        await Assert.ThrowsAnyAsync<Exception>(() => Scalar($"WITH x AS (INSERT INTO product_preview (id, product_id, sha256, position) VALUES ('{Guid.CreateVersion7()}', '{product}', 'files/{print}', 0) RETURNING 1) SELECT count(*) FROM x"));
+    }
+
     [Fact(DisplayName = "ac242_4: bucket catalog-files bật xác thực: không có presigned URL/credential thì không đọc, ghi, liệt kê được; presigned PUT của catalog vẫn dùng được")]
     public async Task ac242_4_catalog_files_not_public()
     {
