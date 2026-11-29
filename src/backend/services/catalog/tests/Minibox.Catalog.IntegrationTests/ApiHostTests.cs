@@ -801,6 +801,45 @@ public sealed class ApiHostTests : IAsyncLifetime
         Assert.Equal((2, 1), (supply.FromStock, supply.Unavailable));
     }
 
+    // ---- Giá bán (#491) ----
+
+    static readonly string Pricer = Token(CatalogPermissions.PriceWrite);
+
+    sealed record PriceView(Guid VariantId, long Price);
+
+    sealed record PriceHistoryRow(long Price, string ChangedBy, DateTimeOffset ChangedAt);
+
+    async Task<HttpStatusCode> SetPrice(Guid product, Guid variant, long price, string? token = null) =>
+        (await Client(token ?? Pricer).PutAsJsonAsync($"/admin/products/{product}/variants/{variant}/price",
+            new { price, (await Product(product)).Version }, Ct)).StatusCode;
+
+    [Fact(DisplayName = "ac241_1: giá bán bigint VND theo biến thể, cần quyền catalog.price.write; lịch sử ghi giá/ai/lúc nào; order/shop đọc giá hiện hành")]
+    public async Task ac241_1_variant_price_with_history()
+    {
+        var product = await VariantProduct("p1");
+        var usb = await (await AddVariant(product, "P1-USB", "usb")).Content.ReadFromJsonAsync<Guid>(Ct);
+        var battery = await (await AddVariant(product, "P1-BAT", "battery")).Content.ReadFromJsonAsync<Guid>(Ct);
+
+        Assert.Equal(HttpStatusCode.Forbidden, await SetPrice(product, usb, 150_000, Editor));
+        Assert.Equal(HttpStatusCode.BadRequest, await SetPrice(product, usb, 0));
+        Assert.Equal(HttpStatusCode.NoContent, await SetPrice(product, usb, 150_000));
+        Assert.Equal(HttpStatusCode.NoContent, await SetPrice(product, usb, 3_000_000_000));
+        Assert.Equal("bigint", await Text("SELECT data_type::text FROM information_schema.columns WHERE table_name = 'product_variant' AND column_name = 'price'"));
+
+        var history = (await Client(Pricer).GetFromJsonAsync<PriceHistoryRow[]>($"/admin/products/{product}/variants/{usb}/prices", Ct))!;
+        Assert.Equal([(3_000_000_000L, "staff-1"), (150_000L, "staff-1")], history.Select(h => (h.Price, h.ChangedBy)));
+        Assert.True(history[0].ChangedAt >= history[1].ChangedAt);
+        Assert.Equal(3_000_000_000L, Assert.Single((await Product(product)).Variants, v => v.Id == usb).Price);
+
+        // Công khai cho order/shop: chỉ biến thể đang hoạt động đã có giá.
+        var prices = (await Client().GetFromJsonAsync<PriceView[]>($"/variants/prices?ids={usb}&ids={battery}", Ct))!;
+        Assert.Equal([new PriceView(usb, 3_000_000_000)], prices);
+        Assert.Equal(HttpStatusCode.NoContent, (await Client(Editor).PutAsJsonAsync($"/admin/products/{product}/variants/{usb}/active",
+            new { active = false, (await Product(product)).Version }, Ct)).StatusCode);
+        Assert.Empty((await Client().GetFromJsonAsync<PriceView[]>($"/variants/prices?ids={usb}", Ct))!);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Client().GetAsync("/variants/prices", Ct)).StatusCode);
+    }
+
     async Task<string> Text(string sql)
     {
         await using var c = new NpgsqlConnection(Connection);

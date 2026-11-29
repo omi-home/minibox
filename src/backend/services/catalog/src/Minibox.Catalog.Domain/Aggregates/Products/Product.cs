@@ -105,6 +105,9 @@ public sealed class Product : AggregateRoot<Guid>
     /// <summary>Độ dài tối đa của khoá ảnh.</summary>
     public const int ImageKeyMaxLength = 500;
 
+    /// <summary>Giá bán tối đa (VND).</summary>
+    public const long MaxPrice = 1_000_000_000_000;
+
     readonly List<ProductTranslation> _translations = [];
     readonly List<ProductSlugRedirect> _slugHistory = [];
     readonly List<ProductAttributeValue> _attributeValues = [];
@@ -252,6 +255,28 @@ public sealed class Product : AggregateRoot<Guid>
             return Result.Success();
         variant.Active = active;
         RaiseVariantChanged(variant);
+        return Result.Success();
+    }
+
+    /// <summary>Đặt giá bán (VND) của biến thể và ghi một dòng lịch sử; cùng giá thì không đổi gì. Phát <see cref="ProductVariantPriceChanged"/>.</summary>
+    /// <param name="variantId">Biến thể của sản phẩm.</param>
+    /// <param name="price">Giá mới, 1..<see cref="MaxPrice"/>.</param>
+    /// <param name="changedBy">Người đổi (<c>sub</c>, hoặc <c>system</c>).</param>
+    /// <param name="now">Thời điểm đổi (sinh Id UUIDv7 cho dòng lịch sử).</param>
+    /// <returns>Thành công; lỗi <see cref="ProductErrors.PriceInvalid"/> hoặc <see cref="ProductErrors.VariantNotFound"/>; lỗi thì không đổi gì.</returns>
+    /// <remarks>Giá trong đơn là bản chụp lúc đặt; đổi giá chỉ tác động giỏ/báo giá tính lại sau đó.</remarks>
+    public Result SetVariantPrice(Guid variantId, long price, string changedBy, DateTimeOffset now)
+    {
+        if (price is < 1 or > MaxPrice)
+            return ProductErrors.PriceInvalid;
+        var variant = _variants.FirstOrDefault(v => v.Id == variantId);
+        if (variant is null)
+            return ProductErrors.VariantNotFound;
+        if (variant.Price == price)
+            return Result.Success();
+        var old = variant.Price;
+        variant.SetPrice(new ProductVariantPrice(Guid.CreateVersion7(now), price, changedBy, now));
+        Raise(new ProductVariantPriceChanged(Id, variant.Id, variant.Sku, old, price, changedBy, now));
         return Result.Success();
     }
 
@@ -461,6 +486,7 @@ public sealed class ProductTaxonLink
 public sealed class ProductVariant
 {
     readonly List<ProductVariantOption> _options = [];
+    readonly List<ProductVariantPrice> _priceHistory = [];
 
     ProductVariant() { }
 
@@ -504,9 +530,41 @@ public sealed class ProductVariant
     /// <summary>Tổ hợp giá trị thuộc tính tạo biến thể (không đổi sau khi tạo).</summary>
     public IReadOnlyList<ProductVariantOption> Options => _options;
 
+    /// <summary>Giá bán hiện hành (VND); <c>null</c> = chưa đặt giá, chưa bán được.</summary>
+    public long? Price { get; private set; }
+
+    /// <summary>Lịch sử đặt giá theo thứ tự thời gian (chỉ ghi thêm).</summary>
+    /// <remarks>ponytail: nạp cùng aggregate; tách đọc riêng nếu một biến thể có hàng nghìn lần đổi giá.</remarks>
+    public IReadOnlyList<ProductVariantPrice> PriceHistory => _priceHistory;
+
+    internal void SetPrice(ProductVariantPrice entry)
+    {
+        Price = entry.Price;
+        _priceHistory.Add(entry);
+    }
+
     internal void Set(VariantData d) =>
         (TrackingMode, SupplyMethod, WeightGrams, LengthMm, WidthMm, HeightMm, Images) =
         (d.TrackingMode, d.SupplyMethod, d.WeightGrams, d.LengthMm, d.WidthMm, d.HeightMm, d.Images.ToArray());
+}
+
+/// <summary>Một lần đặt giá của biến thể (dòng <c>product_variant_price</c>, chỉ ghi thêm).</summary>
+public sealed class ProductVariantPrice
+{
+    internal ProductVariantPrice(Guid id, long price, string changedBy, DateTimeOffset changedAt) =>
+        (Id, Price, ChangedBy, ChangedAt) = (id, price, changedBy, changedAt);
+
+    /// <summary>Id (UUIDv7).</summary>
+    public Guid Id { get; private set; }
+
+    /// <summary>Giá đặt (VND).</summary>
+    public long Price { get; private set; }
+
+    /// <summary>Người đặt (<c>sub</c>, hoặc <c>system</c>).</summary>
+    public string ChangedBy { get; private set; }
+
+    /// <summary>Thời điểm đặt (UTC).</summary>
+    public DateTimeOffset ChangedAt { get; private set; }
 }
 
 /// <summary>Một giá trị trong tổ hợp của biến thể (dòng <c>product_variant_option</c>, khoá <c>(variant_id, attribute_id)</c>).</summary>
@@ -537,6 +595,17 @@ public sealed class ProductVariantOption
 public sealed record ProductVariantChanged(Guid ProductId, Guid VariantId, string Sku, IReadOnlyList<AttributeUsage> Options, string TrackingMode,
     string SupplyMethod, bool Active,
     int? WeightGrams, int? LengthMm, int? WidthMm, int? HeightMm, IReadOnlyList<string> Images) : IDomainEvent;
+
+/// <summary>Giá bán của biến thể vừa đổi (ghi audit).</summary>
+/// <param name="ProductId">Sản phẩm.</param>
+/// <param name="VariantId">Biến thể.</param>
+/// <param name="Sku">SKU.</param>
+/// <param name="OldPrice">Giá trước (<c>null</c> nếu lần đầu).</param>
+/// <param name="Price">Giá mới (VND).</param>
+/// <param name="ChangedBy">Người đổi.</param>
+/// <param name="ChangedAt">Thời điểm đổi.</param>
+public sealed record ProductVariantPriceChanged(Guid ProductId, Guid VariantId, string Sku, long? OldPrice, long Price, string ChangedBy,
+    DateTimeOffset ChangedAt) : IDomainEvent;
 
 /// <summary>Sản phẩm nháp vừa được tạo (ghi audit).</summary>
 /// <param name="ProductId">Id.</param>

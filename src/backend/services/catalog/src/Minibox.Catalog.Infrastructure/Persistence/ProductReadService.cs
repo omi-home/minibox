@@ -23,7 +23,7 @@ public sealed class ProductReadService(CatalogDbContext db) : IProductReadServic
                 TaxonIds = x.Taxa.Select(t => t.TaxonId).ToArray(),
                 Variants = x.Variants.OrderBy(v => v.Id).Select(v => new
                 {
-                    v.Id, v.Sku, v.Active,
+                    v.Id, v.Sku, v.Active, v.Price,
                     Data = new VariantDataDto(v.TrackingMode, v.WeightGrams, v.LengthMm, v.WidthMm, v.HeightMm, v.Images, v.SupplyMethod),
                     Options = v.Options.Select(o => new { o.AttributeId, o.Value }).ToArray(),
                 }).ToArray(),
@@ -40,7 +40,7 @@ public sealed class ProductReadService(CatalogDbContext db) : IProductReadServic
         var ordered = attributes.OrderBy(a => a.SortOrder).ToArray();
         var variants = p.Variants.Select(v => new ProductVariantDto(v.Id, v.Sku,
             ordered.SelectMany(a => v.Options.Where(o => o.AttributeId == a.Id).Select(o => new VariantOptionDto(a.Code, o.Value))).ToArray(),
-            v.Active, v.Data)).ToArray();
+            v.Active, v.Data, v.Price)).ToArray();
         return new ProductAdminDetail(p.Id, p.ProductTypeId, p.CategoryId, p.Status, p.Version, p.Translations, values, p.TaxonIds, variants);
     }
 
@@ -48,6 +48,20 @@ public sealed class ProductReadService(CatalogDbContext db) : IProductReadServic
     public Task<string?> GetActiveSupplyMethodAsync(Guid variantId, CancellationToken cancellationToken = default) =>
         db.Set<Product>().AsNoTracking().SelectMany(p => p.Variants).Where(v => v.Id == variantId && v.Active)
             .Select(v => v.SupplyMethod).SingleOrDefaultAsync(cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<VariantPriceView[]> GetActivePricesAsync(IReadOnlyCollection<Guid> variantIds, CancellationToken cancellationToken = default) =>
+        db.Set<Product>().AsNoTracking().SelectMany(p => p.Variants).Where(v => variantIds.Contains(v.Id) && v.Active && v.Price != null)
+            .Select(v => new VariantPriceView(v.Id, v.Price!.Value)).ToArrayAsync(cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<VariantPriceHistoryRow[]?> GetPriceHistoryAsync(Guid productId, Guid variantId, CancellationToken cancellationToken = default)
+    {
+        var variant = await db.Set<Product>().AsNoTracking().Where(p => p.Id == productId).SelectMany(p => p.Variants).Where(v => v.Id == variantId)
+            .Select(v => new { History = v.PriceHistory.OrderByDescending(h => h.Id).Select(h => new VariantPriceHistoryRow(h.Price, h.ChangedBy, h.ChangedAt)).ToArray() })
+            .SingleOrDefaultAsync(cancellationToken);
+        return variant?.History;
+    }
 
     /// <inheritdoc/>
     public Task<string?> GetSkuAsync(Guid productId, Guid variantId, CancellationToken cancellationToken = default) =>

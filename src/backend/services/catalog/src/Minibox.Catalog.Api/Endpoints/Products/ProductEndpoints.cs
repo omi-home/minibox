@@ -8,10 +8,13 @@ using Minibox.Catalog.Application.Features.Products;
 using Minibox.Catalog.Application.Features.Products.Commands.AddVariant;
 using Minibox.Catalog.Application.Features.Products.Commands.CreateProduct;
 using Minibox.Catalog.Application.Features.Products.Commands.SetVariantActive;
+using Minibox.Catalog.Application.Features.Products.Commands.SetVariantPrice;
 using Minibox.Catalog.Application.Features.Products.Commands.UpdateVariant;
 using Minibox.Catalog.Application.Features.Products.Commands.UpdateProduct;
 using Minibox.Catalog.Application.Features.Products.Queries.GetProduct;
 using Minibox.Catalog.Application.Features.Products.Queries.GetVariantBarcode;
+using Minibox.Catalog.Application.Features.Products.Queries.GetVariantPriceHistory;
+using Minibox.Catalog.Application.Features.Products.Queries.GetVariantPrices;
 using Minibox.Catalog.Application.Features.Products.Queries.GetVariantSupply;
 
 namespace Minibox.Catalog.Api.Endpoints.Products;
@@ -48,12 +51,18 @@ public sealed record UpdateVariantRequest(VariantDataDto Data, long Version);
 /// <param name="Version">Phiên bản sản phẩm lúc tải.</param>
 public sealed record SetVariantActiveRequest(bool Active, long Version);
 
+/// <summary>Thân request đặt giá bán biến thể.</summary>
+/// <param name="Price">Giá mới (VND).</param>
+/// <param name="Version">Phiên bản sản phẩm lúc tải.</param>
+public sealed record SetVariantPriceRequest(long Price, long Version);
+
 /// <summary>Endpoint sản phẩm (Minimal API mỏng): request → command/query qua <see cref="ISender"/> → <c>Result</c> → HTTP/ProblemDetails.</summary>
 public static class ProductEndpoints
 {
     /// <summary>Map <c>POST /admin/products</c>, <c>GET|PUT /admin/products/{id}</c>, <c>POST /admin/products/{id}/variants</c>,
     /// <c>PUT /admin/products/{id}/variants/{variantId}</c>, <c>…/active</c> và <c>GET …/barcode?kind=code128|qr</c> (SVG) (quyền <see cref="CatalogPermissions.ProductManage"/>);
-    /// công khai <c>GET /variants/{variantId}/supply?quantity=n</c> (nhãn có sẵn/cần in, tách số lượng).</summary>
+    /// <c>PUT|GET /admin/products/{id}/variants/{variantId}/price(s)</c> (đặt giá, lịch sử; quyền <see cref="CatalogPermissions.PriceWrite"/>);
+    /// công khai <c>GET /variants/{variantId}/supply?quantity=n</c> (nhãn có sẵn/cần in, tách số lượng) và <c>GET /variants/prices?ids=…</c> (giá hiện hành).</summary>
     /// <param name="endpoints">Bộ định tuyến.</param>
     /// <returns><paramref name="endpoints"/> để gọi tiếp.</returns>
     public static IEndpointRouteBuilder MapProductEndpoints(this IEndpointRouteBuilder endpoints)
@@ -82,6 +91,17 @@ public static class ProductEndpoints
         admin.MapGet("{id:guid}/variants/{variantId:guid}/barcode", async (Guid id, Guid variantId, string kind, ISender sender, CancellationToken ct) =>
                 (await sender.Send(new GetVariantBarcode(id, variantId, kind), ct)).ToHttpResult(svg => Results.Content(svg, "image/svg+xml")))
             .Produces<string>(StatusCodes.Status200OK, "image/svg+xml");
+        var pricing = endpoints.MapGroup("/admin/products").WithTags("Products")
+            .WithMetadata(new RequirePermissionAttribute(CatalogPermissions.PriceWrite));
+        pricing.MapPut("{id:guid}/variants/{variantId:guid}/price", async (Guid id, Guid variantId, SetVariantPriceRequest body, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new SetVariantPrice(id, variantId, body.Price, body.Version), ct)).ToHttpResult())
+            .Produces(StatusCodes.Status204NoContent);
+        pricing.MapGet("{id:guid}/variants/{variantId:guid}/prices", async (Guid id, Guid variantId, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new GetVariantPriceHistory(id, variantId), ct)).ToHttpResult())
+            .Produces<VariantPriceHistoryRow[]>();
+        endpoints.MapGet("/variants/prices", async ([FromQuery] Guid[]? ids, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new GetVariantPrices(ids ?? []), ct)).ToHttpResult())
+            .WithTags("Products").Produces<VariantPriceView[]>();
         endpoints.MapGet("/variants/{variantId:guid}/supply", async (Guid variantId, int? quantity, ISender sender, CancellationToken ct) =>
                 (await sender.Send(new GetVariantSupply(variantId, quantity ?? 1), ct)).ToHttpResult())
             .WithTags("Products").Produces<VariantSupplyView>();
