@@ -16,7 +16,7 @@ WORKDIR /repo/src/backend/services/${SERVICE}/src/Minibox.${PROJECT}.Api
 RUN dotnet build -c Release -p:OpenApiGenerateDocuments=false
 # Wolverine production nạp code sinh sẵn (TypeLoadMode.Static): sinh vào Internal/Generated rồi publish kèm.
 # Cấu hình giữ chỗ chỉ để dựng host; codegen không kết nối PostgreSQL/RabbitMQ.
-RUN ConnectionStrings__App="Host=codegen" ConnectionStrings__RabbitMq="amqp://codegen" Identity__Authority="http://codegen" \
+RUN ConnectionStrings__App="Host=codegen" ConnectionStrings__RabbitMq="amqp://codegen" Identity__Authority="http://codegen" ClamAv__Host="codegen" \
     dotnet run -c Release --no-build --no-launch-profile -- codegen write
 # Không đóng gói XML doc (mô tả API nội bộ) vào image (220.1).
 RUN dotnet publish -c Release -o /out -p:OpenApiGenerateDocuments=false -p:GenerateDocumentationFile=false \
