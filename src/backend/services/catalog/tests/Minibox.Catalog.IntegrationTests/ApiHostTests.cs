@@ -888,13 +888,14 @@ public sealed class ApiHostTests : IAsyncLifetime
         (await Client(token ?? Reviewer).PostAsJsonAsync($"/admin/products/{product}/review", new { action, reason, (await Product(product)).Version }, Ct)).StatusCode;
 
     // Bổ sung đủ biến thể + giá + media để sản phẩm qua kiểm gửi duyệt (#501).
-    async Task Ready(Guid product, string sku)
+    async Task<Guid> Ready(Guid product, string sku)
     {
         var variant = await (await Client(Editor).PostAsJsonAsync($"/admin/products/{product}/variants",
             new { sku, options = Array.Empty<object>(), data = VariantData(), version = (await Product(product)).Version }, Ct)).Content.ReadFromJsonAsync<Guid>(Ct);
         Assert.Equal(HttpStatusCode.NoContent, await SetPrice(product, variant, 100_000));
         Assert.Equal(HttpStatusCode.NoContent, (await Client(Editor).PutAsJsonAsync($"/admin/products/{product}/media",
             new { media = new[] { new { mediaId = Guid.CreateVersion7(), alt = new[] { new { locale = "vi", text = "Ảnh" } } } }, version = 0 }, Ct)).StatusCode);
+        return variant;
     }
 
     [Fact(DisplayName = "ac239_2: gửi duyệt thiếu biến thể, giá, media bị 409 kèm danh sách mã thiếu; bổ sung đủ thì gửi được")]
@@ -909,6 +910,49 @@ public sealed class ApiHostTests : IAsyncLifetime
         Assert.Equal("draft", (await Product(product)).Status);
         await Ready(product, "GAPS-1");
         Assert.Equal(HttpStatusCode.NoContent, await Submit(product));
+    }
+
+    record RevisionBody(string Status, long Version, JsonElement[] Prices, JsonElement? Safety);
+
+    [Fact(DisplayName = "ac239_4: sửa giá/thông tin an toàn của bản published tạo bản sửa nháp; bản đang bán giữ nguyên tới khi duyệt; có query khác biệt; người gửi không tự duyệt")]
+    public async Task ac239_4_published_edit_creates_revision()
+    {
+        var product = await NewProduct("rev-1");
+        var variant = await Ready(product, "REV-1");
+        await Publish(product);
+        Assert.Equal(HttpStatusCode.NotFound, (await Client(Editor).GetAsync($"/admin/products/{product}/revision", Ct)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, await SetPrice(product, variant, 250_000));
+        Assert.Equal(HttpStatusCode.NoContent, await SetSafety(product, [new { locale = "vi", text = "Chỉ dùng nguồn 5V" }], []));
+        Assert.Equal(1L, await Scalar($"SELECT count(*) FROM product_variant_price WHERE variant_id = '{variant}'"));      // giá cũ còn nguyên, chưa thêm lịch sử
+        Assert.Equal(0L, await Scalar($"SELECT count(*) FROM product_usage WHERE product_id = '{product}'"));
+
+        var diff = (await Client(Editor).GetFromJsonAsync<RevisionBody>($"/admin/products/{product}/revision", Ct))!;
+        Assert.Equal("draft", diff.Status);
+        Assert.Equal((100_000L, 250_000L), (diff.Prices.Single().GetProperty("current").GetInt64(), diff.Prices.Single().GetProperty("proposed").GetInt64()));
+        Assert.Equal("Chỉ dùng nguồn 5V", diff.Safety!.Value.GetProperty("proposedUsage")[0].GetProperty("text").GetString());
+
+        var submit = async (string token, long version) => (await Client(token).PostAsJsonAsync($"/admin/products/{product}/revision/submit", new { version }, Ct)).StatusCode;
+        var review = async (string token, string action, string? reason, long version) =>
+            (await Client(token).PostAsJsonAsync($"/admin/products/{product}/revision/review", new { action, reason, version }, Ct)).StatusCode;
+        Assert.Equal(HttpStatusCode.Conflict, await review(Reviewer, "approve", null, diff.Version));      // chưa gửi duyệt
+        Assert.Equal(HttpStatusCode.NoContent, await submit(Submitter, diff.Version));
+        Assert.Equal(HttpStatusCode.Conflict, await SetPrice(product, variant, 300_000));                    // đang chờ duyệt: không sửa thêm
+        var inReview = (await Client(Editor).GetFromJsonAsync<RevisionBody>($"/admin/products/{product}/revision", Ct))!;
+        Assert.Equal(HttpStatusCode.Forbidden, await review(Submitter, "approve", null, inReview.Version)); // tự duyệt
+        Assert.Equal(HttpStatusCode.BadRequest, await review(Reviewer, "reject", null, inReview.Version));   // thiếu lý do
+        Assert.Equal(HttpStatusCode.NoContent, await review(Reviewer, "reject", "Giá thấp quá", inReview.Version));
+
+        var rejected = (await Client(Editor).GetFromJsonAsync<RevisionBody>($"/admin/products/{product}/revision", Ct))!;
+        Assert.Equal("rejected", rejected.Status);
+        Assert.Equal(HttpStatusCode.NoContent, await submit(Submitter, rejected.Version));
+        var again = (await Client(Editor).GetFromJsonAsync<RevisionBody>($"/admin/products/{product}/revision", Ct))!;
+        Assert.Equal(HttpStatusCode.NoContent, await review(Reviewer, "approve", null, again.Version));
+
+        Assert.Equal(HttpStatusCode.NotFound, (await Client(Editor).GetAsync($"/admin/products/{product}/revision", Ct)).StatusCode);
+        Assert.Equal(2L, await Scalar($"SELECT count(*) FROM product_variant_price WHERE variant_id = '{variant}'"));
+        Assert.Equal(1L, await Scalar($"SELECT count(*) FROM product_usage WHERE product_id = '{product}'"));
+        Assert.Equal("published", (await Product(product)).Status);
     }
 
     [Fact(DisplayName = "ac239_1: chuyển sai luồng 409; chuyển hợp lệ ghi lịch sử (ai, lúc nào, lý do); người gửi không tự duyệt; quyền submit/approve tách riêng")]

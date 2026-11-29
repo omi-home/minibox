@@ -111,6 +111,30 @@ public sealed partial class Product
     /// <remarks>Chỉ kiểm có Id tệp căn cứ; việc upload tồn tại, đúng bucket và đã đạt kiểm do lệnh ứng dụng kiểm trước.</remarks>
     public Result SetSafety(IReadOnlyCollection<LocalizedText> usage, IReadOnlyCollection<SafetyClaimInput> claims, DateTimeOffset now)
     {
+        var valid = ValidateSafety(usage, claims);
+        if (valid.IsFailure)
+            return valid.Error;
+        var (cleanUsage, cleanClaims) = valid.Value;
+        _usage.RemoveAll(u => cleanUsage.All(c => c.Locale != u.Locale));
+        foreach (var c in cleanUsage)
+        {
+            if (_usage.FirstOrDefault(u => u.Locale == c.Locale) is { } existing)
+                existing.Text = c.Text;
+            else
+                _usage.Add(new ProductUsageText(c.Locale, c.Text));
+        }
+        _claims.Clear();
+        _claims.AddRange(cleanClaims.Select((c, i) => new ProductSafetyClaim(Guid.CreateVersion7(now), i, c)));
+        Raise(new ProductSafetyChanged(Id, cleanUsage, [.. cleanClaims]));
+        return Result.Success();
+    }
+
+    /// <summary>Kiểm và chuẩn hoá thông tin sử dụng/tuyên bố (không đổi trạng thái); dùng chung cho <see cref="SetSafety"/> và bản sửa chờ duyệt.</summary>
+    /// <param name="usage">Thông tin sử dụng theo locale.</param>
+    /// <param name="claims">Tuyên bố.</param>
+    /// <returns>Cặp đã chuẩn hoá; lỗi <see cref="ProductErrors.UsageInvalid"/>, <see cref="ProductErrors.ClaimInvalid"/> hoặc <see cref="ProductErrors.ClaimEvidenceMissing"/>.</returns>
+    public static Result<(LocalizedText[] Usage, SafetyClaimInput[] Claims)> ValidateSafety(IReadOnlyCollection<LocalizedText> usage, IReadOnlyCollection<SafetyClaimInput> claims)
+    {
         var cleanUsage = LocalizedText.Clean(usage, UsageMaxLength);
         if (cleanUsage is null)
             return ProductErrors.UsageInvalid;
@@ -126,19 +150,7 @@ public sealed partial class Product
                 return ProductErrors.ClaimInvalid;
             cleanClaims.Add(c with { Statements = statements });
         }
-
-        _usage.RemoveAll(u => cleanUsage.All(c => c.Locale != u.Locale));
-        foreach (var c in cleanUsage)
-        {
-            if (_usage.FirstOrDefault(u => u.Locale == c.Locale) is { } existing)
-                existing.Text = c.Text;
-            else
-                _usage.Add(new ProductUsageText(c.Locale, c.Text));
-        }
-        _claims.Clear();
-        _claims.AddRange(cleanClaims.Select((c, i) => new ProductSafetyClaim(Guid.CreateVersion7(now), i, c)));
-        Raise(new ProductSafetyChanged(Id, cleanUsage, [.. cleanClaims]));
-        return Result.Success();
+        return (cleanUsage, cleanClaims.ToArray());
     }
 
     /// <summary>Kiểm sản phẩm thiếu thông tin an toàn mà nhóm bắt buộc.</summary>

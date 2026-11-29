@@ -19,9 +19,10 @@ public sealed record SetVariantPrice(Guid ProductId, Guid VariantId, long Price,
 
 /// <summary>Đặt giá qua aggregate <see cref="Product"/>; người đặt lấy từ access token (bắt buộc có).</summary>
 /// <param name="products">Repository sản phẩm.</param>
+/// <param name="staging">Ghi vào bản sửa khi sản phẩm đang bán.</param>
 /// <param name="user">Người gọi.</param>
 /// <param name="clock">Đồng hồ.</param>
-public sealed class SetVariantPriceHandler(IProductRepository products, ICurrentUser user, TimeProvider clock) : ICommandHandler<SetVariantPrice>
+public sealed class SetVariantPriceHandler(IProductRepository products, RevisionStaging staging, ICurrentUser user, TimeProvider clock) : ICommandHandler<SetVariantPrice>
 {
     /// <inheritdoc/>
     /// <returns>Thành công (cùng giá thì không ghi gì); lỗi <see cref="ProductErrors.NotFound"/>, lỗi của <see cref="Product.SetVariantPrice"/>,
@@ -33,6 +34,8 @@ public sealed class SetVariantPriceHandler(IProductRepository products, ICurrent
         var product = await products.GetAsync(command.ProductId, cancellationToken);
         if (product is null)
             return ProductErrors.NotFound;
+        if (RevisionStaging.Required(product)) // bản đang bán giữ nguyên tới khi bản sửa được duyệt
+            return await staging.StageAsync(product, r => r.StagePrice(product, command.VariantId, command.Price), cancellationToken);
         var events = product.DomainEvents.Count;
         var set = product.SetVariantPrice(command.VariantId, command.Price, user.UserId, clock.GetUtcNow());
         if (set.IsFailure || product.DomainEvents.Count == events) // cùng giá: không ghi, không kiểm phiên bản

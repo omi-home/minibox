@@ -1124,6 +1124,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/products/{id}/revision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductRevisionDiff"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/products/{id}/submit": {
         parameters: {
             query?: never;
@@ -1164,6 +1201,84 @@ export interface paths {
         trace?: never;
     };
     "/admin/products/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReviewProductRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/products/{id}/revision/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SubmitProductRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/products/{id}/revision/review": {
         parameters: {
             query?: never;
             header?: never;
@@ -1961,6 +2076,15 @@ export interface components {
             /** Format: int64 */
             version: number | string;
         };
+        PriceDiff: {
+            /** Format: uuid */
+            variantId: string;
+            sku: string;
+            /** Format: int64 */
+            current: null | number | string;
+            /** Format: int64 */
+            proposed: number | string;
+        };
         ProductAdminDetail: {
             /** Format: uuid */
             id: string;
@@ -2004,6 +2128,17 @@ export interface components {
             sha256: string;
             /** Format: uuid */
             variantId: null | string;
+        };
+        ProductRevisionDiff: {
+            /** Format: uuid */
+            id: string;
+            status: string;
+            createdBy: string;
+            rejectReason: null | string;
+            /** Format: int64 */
+            version: number | string;
+            prices: components["schemas"]["PriceDiff"][];
+            safety: null | components["schemas"]["SafetyDiff"];
         };
         ProductSafetyAdminView: {
             requiresSafetyInfo: boolean;
@@ -2095,6 +2230,12 @@ export interface components {
         SafetyClaimView: {
             kind: string;
             statement: string;
+        };
+        SafetyDiff: {
+            currentUsage: components["schemas"]["LocalizedTextDto"][];
+            proposedUsage: components["schemas"]["LocalizedTextDto"][];
+            currentClaims: components["schemas"]["SafetyClaimDto"][];
+            proposedClaims: components["schemas"]["SafetyClaimDto"][];
         };
         SaleLicenseDto: {
             kind: string;

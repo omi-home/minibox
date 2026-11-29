@@ -7,6 +7,7 @@ using Minibox.Catalog.Application.Abstractions;
 using Minibox.Catalog.Application.Features.Products;
 using Minibox.Catalog.Application.Features.Products.Commands.AddVariant;
 using Minibox.Catalog.Application.Features.Products.Commands.CreateProduct;
+using Minibox.Catalog.Application.Features.Products.Commands.ProductRevisions;
 using Minibox.Catalog.Application.Features.Products.Commands.ReviewProduct;
 using Minibox.Catalog.Application.Features.Products.Commands.SubmitProduct;
 using Minibox.Catalog.Application.Features.Products.Commands.SetVariantActive;
@@ -15,6 +16,7 @@ using Minibox.Catalog.Application.Features.Products.Commands.SetVariantPrice;
 using Minibox.Catalog.Application.Features.Products.Commands.UpdateVariant;
 using Minibox.Catalog.Application.Features.Products.Commands.UpdateProduct;
 using Minibox.Catalog.Application.Features.Products.Queries.GetProduct;
+using Minibox.Catalog.Application.Features.Products.Queries.GetProductRevision;
 using Minibox.Catalog.Application.Features.Products.Queries.GetProductStatusHistory;
 using Minibox.Catalog.Application.Features.Products.Queries.GetVariantBarcode;
 using Minibox.Catalog.Application.Features.Products.Queries.GetVariantCost;
@@ -87,7 +89,7 @@ public static class ProductEndpoints
 {
     /// <summary>Map <c>POST /admin/products</c>, <c>GET|PUT /admin/products/{id}</c>, <c>POST /admin/products/{id}/variants</c>,
     /// <c>PUT /admin/products/{id}/variants/{variantId}</c>, <c>…/active</c> và <c>GET …/barcode?kind=code128|qr</c> (SVG) (quyền <see cref="CatalogPermissions.ProductManage"/>);
-    /// <c>GET /admin/products/{id}/status-history</c>; <c>POST …/submit</c> (quyền <see cref="CatalogPermissions.ProductSubmit"/>), <c>POST …/review</c>
+    /// <c>GET /admin/products/{id}/status-history</c>; bản sửa của sản phẩm đang bán: <c>GET …/revision</c> (khác biệt với bản đang bán), <c>POST …/revision/submit</c>, <c>POST …/revision/review</c>; <c>POST …/submit</c> (quyền <see cref="CatalogPermissions.ProductSubmit"/>), <c>POST …/review</c>
     /// (duyệt/từ chối/tạm dừng/mở lại/lưu trữ, quyền <see cref="CatalogPermissions.ProductApprove"/>);
     /// <c>PUT|GET /admin/products/{id}/variants/{variantId}/price(s)</c> (đặt giá, lịch sử), <c>PUT|GET …/cost</c> (chi phí ước tính nội bộ; quyền <see cref="CatalogPermissions.PriceWrite"/>);
     /// công khai <c>GET /variants/{variantId}/supply?quantity=n</c> (nhãn có sẵn/cần in, tách số lượng) và <c>GET /variants/prices?ids=…</c> (giá hiện hành).</summary>
@@ -129,6 +131,17 @@ public static class ProductEndpoints
         endpoints.MapGroup("/admin/products").WithTags("Products").WithMetadata(new RequirePermissionAttribute(CatalogPermissions.ProductApprove))
             .MapPost("{id:guid}/review", async (Guid id, ReviewProductRequest body, ISender sender, CancellationToken ct) =>
                 (await sender.Send(new ReviewProduct(id, body.Action, body.Reason, body.Version), ct)).ToHttpResult())
+            .Produces(StatusCodes.Status204NoContent);
+        admin.MapGet("{id:guid}/revision", async (Guid id, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new GetProductRevision(id), ct)).ToHttpResult())
+            .Produces<ProductRevisionDiff>();
+        endpoints.MapGroup("/admin/products").WithTags("Products").WithMetadata(new RequirePermissionAttribute(CatalogPermissions.ProductSubmit))
+            .MapPost("{id:guid}/revision/submit", async (Guid id, SubmitProductRequest body, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new SubmitProductRevision(id, body.Version), ct)).ToHttpResult())
+            .Produces(StatusCodes.Status204NoContent);
+        endpoints.MapGroup("/admin/products").WithTags("Products").WithMetadata(new RequirePermissionAttribute(CatalogPermissions.ProductApprove))
+            .MapPost("{id:guid}/revision/review", async (Guid id, ReviewProductRequest body, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new ReviewProductRevision(id, body.Action, body.Reason, body.Version), ct)).ToHttpResult())
             .Produces(StatusCodes.Status204NoContent);
         var pricing = endpoints.MapGroup("/admin/products").WithTags("Products")
             .WithMetadata(new RequirePermissionAttribute(CatalogPermissions.PriceWrite));

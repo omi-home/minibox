@@ -19,7 +19,7 @@ public static class ApplicationSetup
             .SelectMany(t => t.GetInterfaces().Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IValidator<>)), (t, i) => (t, i));
         foreach (var (type, contract) in validators)
             services.AddSingleton(contract, type);
-        services.AddScoped<Features.Products.PublishChecks>();
+        services.AddScoped<Features.Products.PublishChecks>().AddScoped<Features.Products.RevisionStaging>();
         return services.AddSingleton(new UploadInspectionCommand(id => new InspectFileUpload(id)));
     }
 }

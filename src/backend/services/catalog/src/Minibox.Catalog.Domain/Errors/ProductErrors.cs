@@ -88,4 +88,13 @@ public static class ProductErrors
     /// <returns>Lỗi xung đột <c>Product.SubmissionIncomplete</c>.</returns>
     public static Error SubmissionIncomplete(IReadOnlyList<string> gaps) =>
         Error.Conflict("Product.SubmissionIncomplete", "Sản phẩm chưa đủ điều kiện: " + string.Join(", ", gaps) + ".") with { Details = gaps };
+
+    /// <summary>Bản sửa đang chờ duyệt (hoặc đã áp dụng) nên không sửa thêm được.</summary>
+    public static readonly Error RevisionLocked = Error.Conflict("Product.RevisionLocked", "Bản sửa đang chờ duyệt, chưa sửa thêm được.");
+
+    /// <summary>Hành động bản sửa không hợp lệ ở trạng thái hiện tại, hoặc bản sửa không có thay đổi để gửi.</summary>
+    public static readonly Error RevisionTransitionInvalid = Error.Conflict("Product.RevisionTransitionInvalid", "Không thể chuyển trạng thái bản sửa này.");
+
+    /// <summary>Sản phẩm chưa có bản sửa chưa áp dụng.</summary>
+    public static readonly Error RevisionNotFound = Error.NotFound("Product.RevisionNotFound", "Sản phẩm không có bản sửa đang mở.");
 }
