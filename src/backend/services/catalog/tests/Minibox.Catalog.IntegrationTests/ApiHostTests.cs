@@ -929,4 +929,90 @@ public sealed class ApiHostTests : IAsyncLifetime
         await using var cmd = new NpgsqlCommand(sql, c);
         return (long)(await cmd.ExecuteScalarAsync(Ct))!;
     }
+
+    // ---- Upload file in (#494) ----
+
+    record UploadTicketBody(Guid Id, Uri Url, string ContentType, DateTimeOffset ExpiresAt);
+
+    record UploadBody(Guid Id, string FileName, string Status, string? RejectReason, string? Sha256);
+
+    static byte[] Stl(string header)
+    {
+        var bytes = new byte[84 + 50 * 2];
+        System.Text.Encoding.ASCII.GetBytes(header).CopyTo(bytes, 0);
+        BitConverter.GetBytes(2u).CopyTo(bytes, 80);
+        return bytes;
+    }
+
+    [Fact(DisplayName = "ac242_1: upload file in qua presigned PUT vào quarantine/, kiểm định dạng + quét (ClamAV giả); chưa đạt thì không có ở key dùng được")]
+    public async Task ac242_1_upload_goes_through_quarantine_and_scan()
+    {
+        await using var seaweed = new DotNet.Testcontainers.Builders.ContainerBuilder("chrislusf/seaweedfs:4.55")
+            .WithCommand("server", "-dir=/data", "-s3", "-s3.port=8333")
+            .WithPortBinding(8333, true)
+            .WithWaitStrategy(DotNet.Testcontainers.Builders.Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(r => r.ForPort(8333).ForPath("/healthz")))
+            .Build();
+        await seaweed.StartAsync(Ct);
+        var s3 = $"http://{seaweed.Hostname}:{seaweed.GetMappedPublicPort(8333)}";
+        using var raw = new HttpClient(); // SeaweedFS tạm chưa cấu hình identity: thao tác S3 trần không cần chữ ký
+        var deadline = DateTime.UtcNow.AddSeconds(60);
+        while ((await raw.PutAsync($"{s3}/{CatalogBuckets.Files}", null, Ct)).StatusCode is not (HttpStatusCode.OK or HttpStatusCode.Conflict) && DateTime.UtcNow < deadline)
+            await Task.Delay(500, Ct);
+        await using var host = _factory.WithWebHostBuilder(b => b
+            .UseSetting("Storage:ServiceUrl", s3).UseSetting("Storage:AccessKey", "test").UseSetting("Storage:SecretKey", "test"));
+        var staff = Token(CatalogPermissions.FileManage);
+        HttpClient Api()
+        {
+            var client = host.CreateClient();
+            client.DefaultRequestHeaders.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staff);
+            return client;
+        }
+
+        async Task<UploadBody> Upload(byte[] content, string fileName)
+        {
+            var response = await Api().PostAsJsonAsync("/admin/uploads", new { fileName, contentType = "model/stl", size = content.Length }, Ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var ticket = (await response.Content.ReadFromJsonAsync<UploadTicketBody>(Ct))!;
+            Assert.Contains($"/{CatalogBuckets.Files}/quarantine/{ticket.Id}?", ticket.Url.ToString());
+            using var body = new ByteArrayContent(content);
+            body.Headers.ContentType = new MediaTypeHeaderValue(ticket.ContentType);
+            Assert.Equal(HttpStatusCode.OK, (await raw.PutAsync(ticket.Url, body, Ct)).StatusCode);
+            Assert.Equal("pending", (await Api().GetFromJsonAsync<UploadBody>($"/admin/uploads/{ticket.Id}", Ct))!.Status);
+
+            Assert.Equal(HttpStatusCode.NoContent, (await Api().PostAsync($"/admin/uploads/{ticket.Id}/complete", null, Ct)).StatusCode);
+            var until = DateTime.UtcNow.AddSeconds(30);
+            UploadBody state;
+            while ((state = (await Api().GetFromJsonAsync<UploadBody>($"/admin/uploads/{ticket.Id}", Ct))!).Status == "scanning" && DateTime.UtcNow < until)
+                await Task.Delay(200, Ct);
+            return state;
+        }
+
+        async Task<HttpStatusCode> Head(string key) => (await raw.SendAsync(new HttpRequestMessage(HttpMethod.Head, $"{s3}/{CatalogBuckets.Files}/{key}"), Ct)).StatusCode;
+
+        var clean = Stl("minibox lamp");
+        var ok = await Upload(clean, "den.stl");
+        Assert.Equal(("ready", Convert.ToHexStringLower(SHA256.HashData(clean))), (ok.Status, ok.Sha256));
+        Assert.Equal(HttpStatusCode.OK, await Head($"files/{ok.Id}"));
+        Assert.Equal(HttpStatusCode.NotFound, await Head($"quarantine/{ok.Id}"));
+
+        var infected = await Upload(Stl(@"X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"), "virus.stl");
+        var fake = await Upload("MZ this is an exe"u8.ToArray(), "fake.stl");
+        foreach (var (upload, reason) in new[] { (infected, "infected"), (fake, "format_mismatch") })
+        {
+            Assert.Equal(("rejected", reason, (string?)null), (upload.Status, upload.RejectReason, upload.Sha256));
+            Assert.Equal(HttpStatusCode.NotFound, await Head($"files/{upload.Id}"));
+            Assert.Equal(HttpStatusCode.NotFound, await Head($"quarantine/{upload.Id}"));
+        }
+        Assert.Equal(HttpStatusCode.Conflict, (await Api().PostAsync($"/admin/uploads/{fake.Id}/complete", null, Ct)).StatusCode);
+
+        // Loại không phải file in hoặc quá 100 MiB bị từ chối ngay khi xin URL; thiếu quyền 403.
+        Assert.Equal(HttpStatusCode.BadRequest, (await Api().PostAsJsonAsync("/admin/uploads", new { fileName = "a.exe", contentType = "application/x-msdownload", size = 10 }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Api().PostAsJsonAsync("/admin/uploads", new { fileName = "a.stl", contentType = "model/stl", size = 104857601L }, Ct)).StatusCode);
+        var other = host.CreateClient();
+        other.DefaultRequestHeaders.Add("Idempotency-Key", "k");
+        other.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(CatalogPermissions.ProductManage));
+        Assert.Equal(HttpStatusCode.Forbidden, (await other.PostAsJsonAsync("/admin/uploads", new { fileName = "a.stl", contentType = "model/stl", size = 10 }, Ct)).StatusCode);
+        Assert.Equal(3L, await Scalar("SELECT count(*) FROM audit_log WHERE action = 'FileUploadCompleted'"));
+    }
 }

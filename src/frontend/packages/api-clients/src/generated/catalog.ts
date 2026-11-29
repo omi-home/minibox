@@ -1303,6 +1303,119 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RequestUploadRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UploadTicket"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/uploads/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/uploads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FileUploadView"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1381,6 +1494,19 @@ export interface components {
             /** Format: int32 */
             sortOrder: number | string;
             translations: components["schemas"]["TaxonTranslationDto"][];
+        };
+        FileUploadView: {
+            /** Format: uuid */
+            id: string;
+            fileName: string;
+            contentType: string;
+            /** Format: int64 */
+            size: number | string;
+            status: string;
+            rejectReason: null | string;
+            sha256: null | string;
+            /** Format: date-time */
+            createdAt: string;
         };
         LabelDto: {
             locale: string;
@@ -1465,6 +1591,12 @@ export interface components {
             data: components["schemas"]["VariantDataDto"];
             /** Format: int64 */
             price?: null | number | string;
+        };
+        RequestUploadRequest: {
+            fileName: string;
+            contentType: string;
+            /** Format: int64 */
+            size: number | string;
         };
         ReviewProductRequest: {
             action: string;
@@ -1568,6 +1700,15 @@ export interface components {
             data: components["schemas"]["VariantDataDto"];
             /** Format: int64 */
             version: number | string;
+        };
+        UploadTicket: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uri */
+            url: string;
+            contentType: string;
+            /** Format: date-time */
+            expiresAt: string;
         };
         VariantCostView: {
             /** Format: int64 */

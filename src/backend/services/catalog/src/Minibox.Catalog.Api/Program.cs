@@ -3,11 +3,13 @@ using Minibox.BuildingBlocks.Application.Behaviors;
 using Minibox.BuildingBlocks.Infrastructure.Localization;
 using Minibox.BuildingBlocks.Infrastructure.Messaging;
 using Minibox.BuildingBlocks.Infrastructure.Migrations;
+using Minibox.BuildingBlocks.Infrastructure.Storage;
 using Minibox.BuildingBlocks.Web;
 using Minibox.Catalog.Api.Endpoints.Categories;
 using Minibox.Catalog.Api.Endpoints.ProductTypes;
 using Minibox.Catalog.Api.Endpoints.Products;
 using Minibox.Catalog.Api.Endpoints.Taxa;
+using Minibox.Catalog.Api.Endpoints.Uploads;
 using Minibox.Catalog.Application;
 using Minibox.Catalog.Infrastructure;
 using Minibox.Catalog.Infrastructure.Messaging;
@@ -44,6 +46,7 @@ if (!MiniboxConfiguration.IsGeneratingOpenApi)
         o.UseMiniboxMessaging(appConnection, CatalogDbContext.Schema, new Uri(rabbitMq))
             .ReceiveLocaleChanges(o, CatalogDbContext.Schema);
         o.PublishCatalogEvents();
+        o.InspectUploadsLocally();
     });
 builder.Services
     .AddMiniboxWeb()
@@ -51,6 +54,8 @@ builder.Services
     .AddSingleton(_ => NpgsqlDataSource.Create(appConnection))
     .AddCatalogApplication()
     .AddCatalogInfrastructure(appConnection)
+    // SeaweedFS: Storage__ServiceUrl/PublicUrl/AccessKey/SecretKey; ClamAV: ClamAv__Host (thiếu thì bộ quét giả, production từ chối khởi động).
+    .AddMiniboxFileStorage(builder.Configuration, builder.Environment.IsProduction() && !MiniboxConfiguration.IsGeneratingOpenApi)
     .AddMediator(options =>
     {
         options.ServiceLifetime = ServiceLifetime.Scoped;
@@ -72,6 +77,7 @@ app.MapCategoryEndpoints();
 app.MapTaxonEndpoints();
 app.MapProductTypeEndpoints();
 app.MapProductEndpoints();
+app.MapUploadEndpoints();
 // `codegen write`: sinh code Wolverine lúc build image (TypeLoadMode.Static, src/backend/Dockerfile).
 if (args is ["codegen", ..])
     return await app.RunJasperFxCommands(args);

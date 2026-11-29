@@ -35,6 +35,10 @@
     <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="6.65.1" />
     <PackageVersion Include="WolverineFx.EntityFrameworkCore" Version="6.65.1" />
   </ItemGroup>
+  <ItemGroup Label="Storage">
+    <!-- AWSSDK.S3 (Apache-2.0): client S3 cho SeaweedFS (spec §7.1). ClamAV gọi thẳng giao thức clamd INSTREAM, không cần thư viện. -->
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.0" />
+  </ItemGroup>
   <ItemGroup Label="Barcode">
     <!-- QRCoder (MIT): ma trận QR; Code128 tự sinh trong catalog. ZXing.Net (Apache-2.0) chỉ dùng ở test để giải mã lại. -->
     <PackageVersion Include="QRCoder" Version="1.6.0" />

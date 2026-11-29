@@ -55,6 +55,10 @@ services:
     image: ghcr.io/omi-home/minibox/backend-catalog:${MINIBOX_TAG:-latest}
     environment:
       Identity__Authority: http://backend-identity:8080
+      # File in (spec §7.1): S3 nội bộ để kiểm/chuyển; PublicUrl = địa chỉ trình duyệt PUT presigned (Caddy route tới SeaweedFS S3).
+      Storage__ServiceUrl: http://infra-seaweedfs:8333
+      Storage__PublicUrl: ${CATALOG_STORAGE_PUBLIC_URL:-}
+      ClamAv__Host: infra-clamav
       OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4317
 
   frontend-admin:
