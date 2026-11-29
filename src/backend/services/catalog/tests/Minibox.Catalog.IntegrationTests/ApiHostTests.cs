@@ -1163,6 +1163,41 @@ public sealed class ApiHostTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest, (await Client().GetAsync($"/search?categoryId={category}&attributeId={attr.AttributeId}", Ct)).StatusCode);
     }
 
+    [Fact(DisplayName = "ac245_2: với seed demo 5.000 SKU, truy vấn tìm tên và SKU dùng chỉ mục GIN trigram/B-tree, không quét tuần tự search_document")]
+    public async Task ac245_2_search_uses_gin_with_5000_sku()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "database", "seed", "demo", "10_catalog-search-5000.sql")))
+            dir = dir.Parent;
+        var seed = await File.ReadAllTextAsync(Path.Combine(dir!.FullName, "database", "seed", "demo", "10_catalog-search-5000.sql"), Ct);
+
+        await using var c = new NpgsqlConnection(Connection);
+        await c.OpenAsync(Ct);
+        await using var tx = await c.BeginTransactionAsync(Ct); // seed dùng SET LOCAL; hoàn tác để không ảnh hưởng test khác
+        await using (var load = new NpgsqlCommand(seed, c, tx)) await load.ExecuteNonQueryAsync(Ct);
+        Assert.Equal(5000L, (long)(await new NpgsqlCommand("SELECT count(*) FROM search_document WHERE sku LIKE 'DEMO-%'", c, tx).ExecuteScalarAsync(Ct))!);
+        // Ở 5.000 dòng planner tự chọn quét tuần tự (rẻ hơn dưới 1 ms); tắt để kiểm truy vấn dùng được chỉ mục khi bảng lớn lên.
+        await using (var off = new NpgsqlCommand("SET LOCAL enable_seqscan = off", c, tx)) await off.ExecuteNonQueryAsync(Ct);
+
+        async Task<string> Explain(string where)
+        {
+            var plan = new System.Text.StringBuilder();
+            await using var cmd = new NpgsqlCommand($"EXPLAIN SELECT 1 FROM search_document d WHERE {where}", c, tx);
+            await using var reader = await cmd.ExecuteReaderAsync(Ct);
+            while (await reader.ReadAsync(Ct)) plan.AppendLine(reader.GetString(0));
+            return plan.ToString();
+        }
+
+        // Cùng dạng điều kiện với SearchReadService: SKU chính xác OR tên chứa cụm OR tên gần đúng (toán tử %).
+        // locale = 'vi' chỉ là điều kiện lọc phụ (ít chọn lọc) nên không đưa vào để planner chọn theo điều kiện tìm.
+        var like = "'%robot gom den mau 0042%'"; var sim = "'robot gom den mau 0042'";
+        var byName = await Explain($"d.sku = 'DEMO-00042' OR d.name_norm LIKE {like} OR d.name_norm % {sim}");
+        Assert.True(byName.Contains("BitmapOr") && byName.Contains("search_document_name_trgm") && byName.Contains("search_document_sku_idx")
+            && !byName.Contains("Seq Scan on search_document"), byName);
+        var sku = await Explain("d.sku = 'DEMO-00042'");
+        Assert.True(sku.Contains("search_document_sku_idx"), sku);
+    }
+
     // Đưa thẳng sản phẩm sang published (luồng duyệt có test riêng ac239_1).
     Task Publish(Guid product) => Scalar($"WITH x AS (UPDATE product SET status = 'published' WHERE id = '{product}' RETURNING 1) SELECT count(*) FROM x");
 
