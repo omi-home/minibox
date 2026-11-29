@@ -29,7 +29,7 @@ for (const env of ENVS) {
 
   test(`ac220_1 ${env}: service app từ image theo MINIBOX_TAG; frontend trên mạng edge, backend thì không; health check`, () => {
     const c = config(env);
-    const apps = ["backend-identity", "backend-localization", "backend-catalog", "frontend-admin", "frontend-shop"];
+    const apps = ["backend-identity", "backend-localization", "backend-catalog", "backend-content", "frontend-admin", "frontend-shop"];
     for (const name of apps) {
       const s = c.services[name];
       assert.ok(s, `thiếu ${name}`);
@@ -83,6 +83,16 @@ test("ac220_4 Caddy chung: nối mạng edge của cả hai môi trường, rout
   assert.match(file, /not remote_ip 100\.64\.0\.0\/10/);
   const directives = file.replace(/^\s*#.*$/gm, "");
   assert.doesNotMatch(directives, /backend-|\/health|\.well-known/, "chỉ frontend được route ra ngoài");
+  // Ngoại lệ: media công khai — chỉ bucket content-media, chỉ GET/HEAD, bỏ query, cache dài chỉ cho 200.
+  const media = directives.match(/\(media\) \{[\s\S]*?\n\}/)?.[0] ?? "";
+  assert.match(media, /handle_path \/media\/\*/);
+  assert.match(media, /not method GET HEAD/);
+  assert.match(media, /rewrite \* \/content-media\{path\}/);
+  assert.match(media, /@ok status 200[\s\S]*max-age=31536000, immutable/);
+  for (const env of ENVS) {
+    assert.match(file, new RegExp(`import media minibox-${env}-infra-seaweedfs`));
+    assert.deepEqual(config(env).services["infra-seaweedfs"].networks && Object.keys(config(env).services["infra-seaweedfs"].networks).sort(), ["default", "edge"]);
+  }
   for (const env of ENVS)
     assert.match(readFileSync(join(root, "deploy", env, "compose.yaml"), "utf8"), new RegExp(`name: minibox-${env}-edge\\s+external: true`));
 });

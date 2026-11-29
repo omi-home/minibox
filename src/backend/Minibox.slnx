@@ -28,6 +28,18 @@
     <Project Path="services/catalog/tests/Minibox.Catalog.IntegrationTests/Minibox.Catalog.IntegrationTests.csproj" />
     <Project Path="services/catalog/tests/Minibox.Catalog.UnitTests/Minibox.Catalog.UnitTests.csproj" />
   </Folder>
+  <Folder Name="/services/content/" />
+  <Folder Name="/services/content/src/">
+    <Project Path="services/content/src/Minibox.Content.Api/Minibox.Content.Api.csproj" />
+    <Project Path="services/content/src/Minibox.Content.Application/Minibox.Content.Application.csproj" />
+    <Project Path="services/content/src/Minibox.Content.Contracts/Minibox.Content.Contracts.csproj" />
+    <Project Path="services/content/src/Minibox.Content.Domain/Minibox.Content.Domain.csproj" />
+    <Project Path="services/content/src/Minibox.Content.Infrastructure/Minibox.Content.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/services/content/tests/">
+    <Project Path="services/content/tests/Minibox.Content.ArchitectureTests/Minibox.Content.ArchitectureTests.csproj" />
+    <Project Path="services/content/tests/Minibox.Content.IntegrationTests/Minibox.Content.IntegrationTests.csproj" />
+  </Folder>
   <Folder Name="/services/identity/" />
   <Folder Name="/services/identity/src/">
     <Project Path="services/identity/src/Minibox.Identity.Api/Minibox.Identity.Api.csproj" />

@@ -26,6 +26,8 @@ services:
     container_name: minibox-staging-infra-seaweedfs
     command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/run/secrets/seaweedfs_s3"]
     secrets: [seaweedfs_s3]
+    # Mạng edge: Caddy đọc media công khai (bucket content-media) qua /media/* của shop; quyền ẩn danh chỉ Read:content-media.
+    networks: [default, edge]
 
   infra-clamav:
     container_name: minibox-staging-infra-clamav
@@ -49,6 +51,14 @@ services:
     networks: [default, otel]
     secrets:
       - { source: localization_app_connection, target: ConnectionStrings__App }
+      - { source: backend_rabbitmq_uri, target: ConnectionStrings__RabbitMq }
+
+  backend-content:
+    extends: { file: apps.yaml, service: backend-content }
+    container_name: minibox-staging-backend-content
+    networks: [default, otel]
+    secrets:
+      - { source: content_app_connection, target: ConnectionStrings__App }
       - { source: backend_rabbitmq_uri, target: ConnectionStrings__RabbitMq }
 
   backend-catalog:
@@ -101,6 +111,8 @@ secrets:
     file: /srv/minibox/staging/secrets/identity_app.connection
   localization_app_connection:
     file: /srv/minibox/staging/secrets/localization_app.connection
+  content_app_connection:
+    file: /srv/minibox/staging/secrets/content_app.connection
   catalog_app_connection:
     file: /srv/minibox/staging/secrets/catalog_app.connection
   # Access key của identity catalog trong seaweedfs_s3.json (chỉ quyền trên bucket catalog-*), tạo tay cùng seaweedfs_s3.json.
