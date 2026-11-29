@@ -131,7 +131,9 @@ public sealed class ApiHostTests : IAsyncLifetime
 
     // ---- Danh mục (#484) ----
 
-    static string Token(params string[] perms) => new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+    static string Token(params string[] perms) => TokenFor("staff-1", perms);
+
+    static string TokenFor(string subject, params string[] perms) => new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
     {
         Issuer = Issuer,
         Audience = AccessTokenClaims.Audience,
@@ -140,7 +142,7 @@ public sealed class ApiHostTests : IAsyncLifetime
         SigningCredentials = new SigningCredentials(SigningKey, SecurityAlgorithms.EcdsaSha256),
         Claims = new Dictionary<string, object>
         {
-            [AccessTokenClaims.Subject] = "staff-1",
+            [AccessTokenClaims.Subject] = subject,
             [AccessTokenClaims.Kind] = "staff",
             [AccessTokenClaims.Permissions] = JsonSerializer.SerializeToElement(new Dictionary<string, string[]> { ["*"] = perms }),
             [AccessTokenClaims.AuthTime] = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
@@ -773,6 +775,8 @@ public sealed class ApiHostTests : IAsyncLifetime
     {
         var product = await VariantProduct("m2");
         var id = await (await AddVariant(product, "M2-USB", "usb", supplyMethod: "stock_then_make")).Content.ReadFromJsonAsync<Guid>(Ct);
+        Assert.Equal(HttpStatusCode.NotFound, (await Client().GetAsync($"/variants/{id}/supply", Ct)).StatusCode); // sản phẩm nháp không công khai
+        await Publish(product);
         var none = await GetSupply(id, 5);
         Assert.Equal(("stock_then_make", 0, 0, 5, 0), (none.SupplyMethod, none.Available, none.FromStock, none.ToMake, none.Unavailable));
         Assert.Equal(["made_to_order"], none.Labels);
@@ -793,6 +797,7 @@ public sealed class ApiHostTests : IAsyncLifetime
         var product = await VariantProduct("m3");
         var stockOnly = await (await AddVariant(product, "M3-USB", "usb", supplyMethod: "stock_only")).Content.ReadFromJsonAsync<Guid>(Ct);
         var madeToOrder = await (await AddVariant(product, "M3-BAT", "battery", supplyMethod: "made_to_order")).Content.ReadFromJsonAsync<Guid>(Ct);
+        await Publish(product);
         Assert.Equal(["out_of_stock"], (await GetSupply(stockOnly, 1)).Labels);
         Assert.Equal(["made_to_order"], (await GetSupply(madeToOrder, 1)).Labels);
         await Scalar($"WITH x AS (INSERT INTO available_stock (variant_id, available, updated_at) VALUES ('{stockOnly}', 2, now()) RETURNING 1) SELECT count(*) FROM x");
@@ -832,6 +837,8 @@ public sealed class ApiHostTests : IAsyncLifetime
         Assert.Equal(3_000_000_000L, Assert.Single((await Product(product)).Variants, v => v.Id == usb).Price);
 
         // Công khai cho order/shop: chỉ biến thể đang hoạt động đã có giá.
+        Assert.Empty((await Client().GetFromJsonAsync<PriceView[]>($"/variants/prices?ids={usb}", Ct))!); // sản phẩm nháp không công khai
+        await Publish(product);
         var prices = (await Client().GetFromJsonAsync<PriceView[]>($"/variants/prices?ids={usb}&ids={battery}", Ct))!;
         Assert.Equal([new PriceView(usb, 3_000_000_000)], prices);
         Assert.Equal(HttpStatusCode.NoContent, (await Client(Editor).PutAsJsonAsync($"/admin/products/{product}/variants/{usb}/active",
@@ -861,10 +868,51 @@ public sealed class ApiHostTests : IAsyncLifetime
 
         var cost = (await Client(Pricer).GetFromJsonAsync<CostView>(url, Ct))!;
         Assert.Equal((90_000L, 139_000L), (cost.Material, cost.Total));
+        await Publish(product);
         Assert.Equal([new PriceView(usb, 200_000)], (await Client().GetFromJsonAsync<PriceView[]>($"/variants/prices?ids={usb}", Ct))!);
         Assert.Equal(1L, await Scalar($"SELECT count(*) FROM product_variant_price WHERE variant_id = '{usb}'"));
         Assert.Equal(HttpStatusCode.Unauthorized, (await Client().GetAsync(url, Ct)).StatusCode);
     }
+
+    // ---- Xuất bản (#500) ----
+
+    static readonly string Submitter = Token(CatalogPermissions.ProductManage, CatalogPermissions.ProductSubmit, CatalogPermissions.ProductApprove);
+    static readonly string Reviewer = TokenFor("staff-2", CatalogPermissions.ProductManage, CatalogPermissions.ProductApprove);
+
+    sealed record StatusChangeRow(string FromStatus, string ToStatus, string Actor, string? Reason, DateTimeOffset ChangedAt);
+
+    async Task<HttpStatusCode> Submit(Guid product, string? token = null) =>
+        (await Client(token ?? Submitter).PostAsJsonAsync($"/admin/products/{product}/submit", new { (await Product(product)).Version }, Ct)).StatusCode;
+
+    async Task<HttpStatusCode> Review(Guid product, string action, string? reason = null, string? token = null) =>
+        (await Client(token ?? Reviewer).PostAsJsonAsync($"/admin/products/{product}/review", new { action, reason, (await Product(product)).Version }, Ct)).StatusCode;
+
+    [Fact(DisplayName = "ac239_1: chuyển sai luồng 409; chuyển hợp lệ ghi lịch sử (ai, lúc nào, lý do); người gửi không tự duyệt; quyền submit/approve tách riêng")]
+    public async Task ac239_1_publishing_state_machine()
+    {
+        var product = await NewProduct("pub-1");
+        Assert.Equal(HttpStatusCode.Conflict, await Review(product, "approve"));
+        Assert.Equal(HttpStatusCode.Forbidden, await Submit(product, Editor));
+        Assert.Equal(HttpStatusCode.NoContent, await Submit(product));
+        Assert.Equal(HttpStatusCode.Conflict, await Submit(product));
+        Assert.Equal(HttpStatusCode.Forbidden, await Review(product, "approve", token: Submitter)); // tự duyệt
+        Assert.Equal(HttpStatusCode.Forbidden, await Review(product, "approve", token: Editor));    // thiếu quyền approve
+        Assert.Equal(HttpStatusCode.BadRequest, await Review(product, "reject"));                   // thiếu lý do
+        Assert.Equal(HttpStatusCode.BadRequest, await Review(product, "publish"));
+        Assert.Equal(HttpStatusCode.NoContent, await Review(product, "reject", "Thiếu ảnh"));
+        Assert.Equal(HttpStatusCode.NoContent, await Submit(product));
+        Assert.Equal(HttpStatusCode.NoContent, await Review(product, "approve"));
+        Assert.Equal("published", (await Product(product)).Status);
+
+        var history = (await Client(Editor).GetFromJsonAsync<StatusChangeRow[]>($"/admin/products/{product}/status-history", Ct))!;
+        Assert.Equal([("draft", "in_review", "staff-1", (string?)null), ("in_review", "rejected", "staff-2", "Thiếu ảnh"),
+            ("rejected", "in_review", "staff-1", null), ("in_review", "published", "staff-2", null)],
+            history.Select(h => (h.FromStatus, h.ToStatus, h.Actor, h.Reason)));
+        Assert.True(history.Zip(history.Skip(1)).All(x => x.First.ChangedAt <= x.Second.ChangedAt));
+    }
+
+    // Đưa thẳng sản phẩm sang published (luồng duyệt có test riêng ac239_1).
+    Task Publish(Guid product) => Scalar($"WITH x AS (UPDATE product SET status = 'published' WHERE id = '{product}' RETURNING 1) SELECT count(*) FROM x");
 
     async Task<string> Text(string sql)
     {

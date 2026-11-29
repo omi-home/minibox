@@ -1048,6 +1048,121 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/products/{id}/status-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductStatusChangeRow"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/products/{id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SubmitProductRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/products/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReviewProductRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/products/{id}/variants/{variantId}/price": {
         parameters: {
             query?: never;
@@ -1296,6 +1411,14 @@ export interface components {
             code: string;
             values: string[];
         };
+        ProductStatusChangeRow: {
+            fromStatus: string;
+            toStatus: string;
+            actor: string;
+            reason: null | string;
+            /** Format: date-time */
+            changedAt: string;
+        };
         ProductTranslationDto: {
             locale: string;
             name: string;
@@ -1343,6 +1466,12 @@ export interface components {
             /** Format: int64 */
             price?: null | number | string;
         };
+        ReviewProductRequest: {
+            action: string;
+            reason: null | string;
+            /** Format: int64 */
+            version: number | string;
+        };
         SetProductTaxaRequest: {
             ids: string[];
         };
@@ -1372,6 +1501,10 @@ export interface components {
         SetVariantPriceRequest: {
             /** Format: int64 */
             price: number | string;
+            /** Format: int64 */
+            version: number | string;
+        };
+        SubmitProductRequest: {
             /** Format: int64 */
             version: number | string;
         };

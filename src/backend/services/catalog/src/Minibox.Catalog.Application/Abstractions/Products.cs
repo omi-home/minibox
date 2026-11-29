@@ -51,17 +51,16 @@ public interface IProductReadService
     /// <returns>SKU; <c>null</c> nếu không có biến thể đó trong sản phẩm.</returns>
     Task<string?> GetSkuAsync(Guid productId, Guid variantId, CancellationToken cancellationToken = default);
 
-    /// <summary>Đọc phương thức cung cấp của biến thể đang hoạt động.</summary>
+    /// <summary>Đọc phương thức cung cấp của biến thể đang hoạt động thuộc sản phẩm đang bán.</summary>
     /// <param name="variantId">Biến thể.</param>
     /// <param name="cancellationToken">Huỷ thao tác.</param>
-    /// <returns>Phương thức; <c>null</c> nếu không có hoặc đã vô hiệu.</returns>
-    /// <remarks>ponytail: chưa lọc theo trạng thái xuất bản của sản phẩm (chỉ có <c>draft</c>); lọc khi task duyệt sản phẩm thêm trạng thái.</remarks>
+    /// <returns>Phương thức; <c>null</c> nếu không có, đã vô hiệu hoặc sản phẩm chưa <c>published</c>.</returns>
     Task<string?> GetActiveSupplyMethodAsync(Guid variantId, CancellationToken cancellationToken = default);
 
-    /// <summary>Đọc giá hiện hành của các biến thể đang hoạt động đã có giá.</summary>
+    /// <summary>Đọc giá hiện hành của các biến thể đang hoạt động đã có giá, thuộc sản phẩm đang bán.</summary>
     /// <param name="variantIds">Biến thể cần đọc.</param>
     /// <param name="cancellationToken">Huỷ thao tác.</param>
-    /// <returns>Giá theo biến thể; bỏ qua biến thể không có, đã vô hiệu hoặc chưa đặt giá.</returns>
+    /// <returns>Giá theo biến thể; bỏ qua biến thể không có, đã vô hiệu, chưa đặt giá hoặc thuộc sản phẩm chưa <c>published</c>.</returns>
     Task<VariantPriceView[]> GetActivePricesAsync(IReadOnlyCollection<Guid> variantIds, CancellationToken cancellationToken = default);
 
     /// <summary>Đọc lịch sử đặt giá của một biến thể thuộc sản phẩm, mới nhất trước.</summary>
@@ -77,7 +76,21 @@ public interface IProductReadService
     /// <param name="cancellationToken">Huỷ thao tác.</param>
     /// <returns><c>Found</c> = có biến thể trong sản phẩm; <c>Cost</c> = <c>null</c> nếu chưa ước tính.</returns>
     Task<(bool Found, VariantCostView? Cost)> GetCostAsync(Guid productId, Guid variantId, CancellationToken cancellationToken = default);
+
+    /// <summary>Đọc lịch sử chuyển trạng thái của sản phẩm, cũ trước.</summary>
+    /// <param name="productId">Sản phẩm.</param>
+    /// <param name="cancellationToken">Huỷ thao tác.</param>
+    /// <returns>Lịch sử (rỗng nếu chưa chuyển lần nào); <c>null</c> nếu không có sản phẩm.</returns>
+    Task<ProductStatusChangeRow[]?> GetStatusHistoryAsync(Guid productId, CancellationToken cancellationToken = default);
 }
+
+/// <summary>Một lần chuyển trạng thái của sản phẩm.</summary>
+/// <param name="FromStatus">Trạng thái trước.</param>
+/// <param name="ToStatus">Trạng thái sau.</param>
+/// <param name="Actor">Người thực hiện (<c>sub</c>).</param>
+/// <param name="Reason">Lý do.</param>
+/// <param name="ChangedAt">Thời điểm (UTC).</param>
+public sealed record ProductStatusChangeRow(string FromStatus, string ToStatus, string Actor, string? Reason, DateTimeOffset ChangedAt);
 
 /// <summary>Cấu phần chi phí ước tính (VND) kèm tổng.</summary>
 /// <param name="Material">Vật liệu.</param>
