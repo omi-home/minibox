@@ -78,6 +78,13 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
     }
 
     /// <inheritdoc/>
+    public async Task PutAsync(string bucket, string key, byte[] content, string contentType, CancellationToken cancellationToken = default)
+    {
+        using var body = new MemoryStream(content, writable: false);
+        await _s3.PutObjectAsync(new PutObjectRequest { BucketName = bucket, Key = key, InputStream = body, ContentType = contentType }, cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public Task DeleteAsync(string bucket, string key, CancellationToken cancellationToken = default) =>
         _s3.DeleteObjectAsync(bucket, key, cancellationToken);
 

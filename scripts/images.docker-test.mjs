@@ -24,6 +24,9 @@ for (const [svc, project] of [["identity", "Identity"], ["localization", "Locali
     let out = "";
     try { docker(["run", "--rm", image]); } catch (e) { out = `${e.stdout}${e.stderr}`; }
     assert.match(out, /Thiếu (ConnectionStrings:App|Identity:Authority)/);
+    // Chỉ giữ thư viện native cho musl; libvips (content) nạp được trên Alpine, không thiếu thư viện phụ thuộc.
+    assert.equal(inImage(image, "ls /app/runtimes 2>/dev/null | grep -v '^linux-musl-' || true"), "");
+    if (svc === "content") assert.doesNotMatch(inImage(image, "ldd /app/runtimes/linux-musl-x64/native/libvips.so.42 2>&1"), /not found|Error/i);
   });
 }
 
