@@ -456,8 +456,8 @@ AC thứ i của issue #p ↔ test có tên chứa chuỗi chữ thường `ac<p
 
 | Lệnh | Việc |
 |---|---|
-| `node scripts/test.mjs [nhóm...]` | Build backend + frontend; unit, architecture, integration, database, contract, frontend. Exit ≠ 0 khi lỗi. Không tham số = nhóm `scripts` + `backend` + `frontend`; có tham số chỉ chạy nhóm đó (`scripts`, `backend` = `go vet` + lint + `go test ./...` + hợp đồng, `frontend`, `e2e`) — mỗi job CI chạy một nhóm |
-| `node scripts/check.mjs [base]` | Check nhanh cho vòng sửa (omi `check`): lint + typecheck + test của phần đổi so với `origin/develop` (service backend → `go test` gói của service; `pkg/` → cả module; frontend → lint/typecheck/test; script/database/deploy/workflow → `node --test` tương ứng; hợp đồng → test hợp đồng). Chỉ docs/`*.md` → không chạy gì; file không phân loại được → chạy toàn bộ. `--ci` in output cho job `changes` |
+| `node scripts/test.mjs [nhóm...]` | Build backend + frontend; unit, architecture, integration, database, contract, frontend. Exit ≠ 0 khi lỗi. Không tham số = nhóm `scripts` + `backend` + `go` + `frontend`; có tham số chỉ chạy nhóm đó (`scripts`, `backend` = .NET + hợp đồng (đến #610), `go` = `go vet ./...` + `go test ./...`, `frontend`, `e2e`) — mỗi job CI chạy một nhóm; job `go` chạy ma trận ubuntu/windows |
+| `node scripts/check.mjs [base]` | Check nhanh cho vòng sửa (omi `check`): lint + typecheck + test của phần đổi so với `origin/develop` (file Go, `go.mod`, `go.Dockerfile` → nhóm `go` cả module; còn lại của .NET → project test của service hoặc cả solution; frontend → lint/typecheck/test; script/database/deploy/workflow → `node --test` tương ứng; hợp đồng → test hợp đồng). Chỉ docs/`*.md` → không chạy gì; file không phân loại được → chạy toàn bộ. `--ci` in output cho job `changes` |
 | `node scripts/accept.mjs <n>` | `go test -run 'ac<n>_' -v ./...` (in tên test) + `node --test` lọc `ac<n>_` (gồm `database/tests`) + `playwright test -g "ac<n>_" --reporter=list` trong `src/frontend`, in tên test. Không có test khớp không tính là lỗi (omi phán quyết) |
 | `node scripts/e2e.mjs` | Toàn bộ Playwright (`src/frontend/e2e`) |
 | `node scripts/dev.mjs` | Compose môi trường dev |
