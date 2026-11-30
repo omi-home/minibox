@@ -154,6 +154,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/products/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    locale?: string;
+                };
+                header?: never;
+                path: {
+                    slug: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicProductView"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/products/{id}/safety": {
         parameters: {
             query?: never;
@@ -277,6 +316,46 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["SearchFacets"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/slug-redirects/{kind}/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    locale?: string;
+                };
+                header?: never;
+                path: {
+                    kind: string;
+                    slug: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LocaleSlug"];
                     };
                 };
             };
@@ -2222,6 +2301,14 @@ export interface components {
             locale: string;
             label: string;
         };
+        LocaleSlug: {
+            locale: string;
+            slug: string;
+        };
+        LocaleSlugView: {
+            locale: string;
+            slug: string;
+        };
         LocalizedTextDto: {
             locale: string;
             text: string;
@@ -2363,6 +2450,38 @@ export interface components {
             data: components["schemas"]["VariantDataDto"];
             /** Format: int64 */
             price?: null | number | string;
+        };
+        PublicMediaView: {
+            /** Format: uuid */
+            mediaId: string;
+            /** Format: uuid */
+            variantId: null | string;
+            alt: null | string;
+        };
+        PublicProductView: {
+            /** Format: uuid */
+            id: string;
+            locale: string;
+            name: string;
+            description: null | string;
+            slug: string;
+            seoTitle: null | string;
+            seoDescription: null | string;
+            /** Format: uuid */
+            categoryId: string;
+            taxonIds: string[];
+            attributes: components["schemas"]["ProductAttributeDto"][];
+            variants: components["schemas"]["PublicVariantView"][];
+            media: components["schemas"]["PublicMediaView"][];
+            alternates: components["schemas"]["LocaleSlugView"][];
+        };
+        PublicVariantView: {
+            /** Format: uuid */
+            id: string;
+            sku: string;
+            options: components["schemas"]["VariantOptionDto"][];
+            /** Format: int64 */
+            price: null | number | string;
         };
         RequestUploadRequest: {
             fileName: string;

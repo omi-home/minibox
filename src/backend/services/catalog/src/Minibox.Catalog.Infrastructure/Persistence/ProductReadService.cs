@@ -45,6 +45,15 @@ public sealed class ProductReadService(CatalogDbContext db) : IProductReadServic
     }
 
     /// <inheritdoc/>
+    public async Task<Guid?> FindPublishedBySlugAsync(string slug, IReadOnlyList<string> locales, CancellationToken cancellationToken = default)
+    {
+        var hits = await db.Set<Product>().AsNoTracking().Where(p => p.Status == ProductStatuses.Published)
+            .SelectMany(p => p.Translations.Where(t => t.Slug == slug && locales.Contains(t.Locale)), (p, t) => new { p.Id, t.Locale })
+            .ToArrayAsync(cancellationToken);
+        return hits.Length == 0 ? null : hits.MinBy(h => locales.ToList().IndexOf(h.Locale))!.Id;
+    }
+
+    /// <inheritdoc/>
     public Task<string?> GetActiveSupplyMethodAsync(Guid variantId, CancellationToken cancellationToken = default) =>
         db.Set<Product>().AsNoTracking().Where(p => p.Status == ProductStatuses.Published).SelectMany(p => p.Variants).Where(v => v.Id == variantId && v.Active)
             .Select(v => v.SupplyMethod).SingleOrDefaultAsync(cancellationToken);

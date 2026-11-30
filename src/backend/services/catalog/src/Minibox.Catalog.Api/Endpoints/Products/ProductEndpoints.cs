@@ -24,6 +24,7 @@ using Minibox.Catalog.Application.Features.Products.Queries.GetVariantCost;
 using Minibox.Catalog.Application.Features.Products.Queries.GetVariantPriceHistory;
 using Minibox.Catalog.Application.Features.Products.Queries.GetVariantPrices;
 using Minibox.Catalog.Application.Features.Products.Queries.GetVariantSupply;
+using Minibox.Catalog.Application.Features.Products.Queries.GetPublicProduct;
 
 namespace Minibox.Catalog.Api.Endpoints.Products;
 
@@ -99,7 +100,7 @@ public static class ProductEndpoints
     /// <c>GET /admin/products/{id}/status-history</c>; <c>POST …/review-batch</c> (duyệt hàng loạt, trả kết quả từng sản phẩm); bản sửa của sản phẩm đang bán: <c>GET …/revision</c> (khác biệt với bản đang bán), <c>POST …/revision/submit</c>, <c>POST …/revision/review</c>; <c>POST …/submit</c> (quyền <see cref="CatalogPermissions.ProductSubmit"/>), <c>POST …/review</c>
     /// (duyệt/từ chối/tạm dừng/mở lại/lưu trữ, quyền <see cref="CatalogPermissions.ProductApprove"/>);
     /// <c>PUT|GET /admin/products/{id}/variants/{variantId}/price(s)</c> (đặt giá, lịch sử), <c>PUT|GET …/cost</c> (chi phí ước tính nội bộ; quyền <see cref="CatalogPermissions.PriceWrite"/>);
-    /// công khai <c>GET /variants/{variantId}/supply?quantity=n</c> (nhãn có sẵn/cần in, tách số lượng) và <c>GET /variants/prices?ids=…</c> (giá hiện hành).</summary>
+    /// công khai <c>GET /products/{slug}?locale=</c> (chi tiết sản phẩm <c>published</c>, DTO không dữ liệu nội bộ), <c>GET /variants/{variantId}/supply?quantity=n</c> (nhãn có sẵn/cần in, tách số lượng) và <c>GET /variants/prices?ids=…</c> (giá hiện hành).</summary>
     /// <param name="endpoints">Bộ định tuyến.</param>
     /// <returns><paramref name="endpoints"/> để gọi tiếp.</returns>
     public static IEndpointRouteBuilder MapProductEndpoints(this IEndpointRouteBuilder endpoints)
@@ -175,6 +176,9 @@ public static class ProductEndpoints
         endpoints.MapGet("/variants/{variantId:guid}/supply", async (Guid variantId, int? quantity, ISender sender, CancellationToken ct) =>
                 (await sender.Send(new GetVariantSupply(variantId, quantity ?? 1), ct)).ToHttpResult())
             .WithTags("Products").Produces<VariantSupplyView>();
+        endpoints.MapGet("/products/{slug}", async (string slug, string? locale, ISender sender, CancellationToken ct) =>
+                (await sender.Send(new GetPublicProduct(slug, locale ?? "vi"), ct)).ToHttpResult())
+            .WithTags("Products").Produces<PublicProductView>();
         return endpoints;
     }
 }

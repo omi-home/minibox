@@ -148,6 +148,42 @@
         }
       }
     },
+    "/products/{slug}": {
+      "get": {
+        "tags": [
+          "Products"
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicProductView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/products/{id}/safety": {
       "get": {
         "tags": [
@@ -425,6 +461,50 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SearchFacets"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/slug-redirects/{kind}/{slug}": {
+      "get": {
+        "tags": [
+          "Slugs"
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocaleSlug"
                 }
               }
             }
@@ -2901,6 +2981,36 @@
           }
         }
       },
+      "LocaleSlug": {
+        "required": [
+          "locale",
+          "slug"
+        ],
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          }
+        }
+      },
+      "LocaleSlugView": {
+        "required": [
+          "locale",
+          "slug"
+        ],
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          }
+        }
+      },
       "LocalizedTextDto": {
         "required": [
           "locale",
@@ -3508,6 +3618,152 @@
           },
           "data": {
             "$ref": "#/components/schemas/VariantDataDto"
+          },
+          "price": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "PublicMediaView": {
+        "required": [
+          "mediaId",
+          "variantId",
+          "alt"
+        ],
+        "type": "object",
+        "properties": {
+          "mediaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "variantId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "alt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PublicProductView": {
+        "required": [
+          "id",
+          "locale",
+          "name",
+          "description",
+          "slug",
+          "seoTitle",
+          "seoDescription",
+          "categoryId",
+          "taxonIds",
+          "attributes",
+          "variants",
+          "media",
+          "alternates"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locale": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "slug": {
+            "type": "string"
+          },
+          "seoTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "seoDescription": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "categoryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "taxonIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductAttributeDto"
+            }
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicVariantView"
+            }
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicMediaView"
+            }
+          },
+          "alternates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LocaleSlugView"
+            }
+          }
+        }
+      },
+      "PublicVariantView": {
+        "required": [
+          "id",
+          "sku",
+          "options",
+          "price"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VariantOptionDto"
+            }
           },
           "price": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
@@ -4675,6 +4931,9 @@
     },
     {
       "name": "Search"
+    },
+    {
+      "name": "Slugs"
     },
     {
       "name": "Categories"
