@@ -1,6 +1,6 @@
 /**
  * Chuỗi màn xác thực của khách (namespace `shop`, key `auth.*`): bản tiếng Việt làm mặc định khi localization chưa có key hoặc
- * tạm lỗi. Bản xuất bản (vi, en) seed ở database/schemas/localization/scripts/migrations/0007_shop-auth-messages.sql (+ 0008 đăng nhập xã hội), sửa được ở
+ * tạm lỗi. Bản xuất bản (vi, en) seed ở database/schemas/localization/scripts/migrations/0007_shop-auth-messages.sql (+ 0008 đăng nhập xã hội, 0009 rút gọn gợi ý), sửa được ở
  * trang Bản dịch của admin. Module thường (không "use client") để Server Component cũng đọc được; `auth-copy.test.ts` giữ bản vi của seed khớp bảng này.
  */
 export const AUTH_TEXT = {
@@ -30,9 +30,9 @@ export const AUTH_TEXT = {
   "auth.register.description": "Chỉ cần email và mật khẩu. Minibox gửi mã xác minh tới email của bạn.",
   "auth.register.email": "Email",
   "auth.register.username": "Tên đăng nhập (không bắt buộc)",
-  "auth.register.usernameHint": "3 đến 50 ký tự gồm chữ, số, dấu chấm, gạch dưới hoặc gạch ngang.",
+  "auth.register.usernameHint": "3 đến 50 ký tự: chữ, số, dấu chấm, gạch dưới, gạch ngang.",
   "auth.register.password": "Mật khẩu",
-  "auth.register.passwordHint": "Ít nhất 10 ký tự. Một cụm từ dễ nhớ vừa an toàn vừa dễ gõ.",
+  "auth.register.passwordHint": "Ít nhất 10 ký tự.",
   "auth.register.submit": "Tạo tài khoản",
   "auth.register.haveAccount": "Đã có tài khoản?",
   "auth.register.login": "Đăng nhập",
