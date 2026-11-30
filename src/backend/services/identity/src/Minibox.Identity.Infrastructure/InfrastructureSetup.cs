@@ -49,9 +49,9 @@ public static class InfrastructureSetup
     public static IServiceCollection AddIdentityEmail(this IServiceCollection services, IConfiguration configuration, bool production)
     {
         services.AddSingleton(new EmailVerificationPage(
-            (configuration["Auth:EmailVerificationUrl"] ?? "http://localhost:3000/xac-minh-email").TrimEnd('?')));
+            (configuration["Auth:EmailVerificationUrl"] ?? "http://localhost:3000/verify-email").TrimEnd('?')));
         services.AddSingleton(new PasswordResetPage(
-            (configuration["Auth:PasswordResetUrl"] ?? "http://localhost:3000/dat-lai-mat-khau").TrimEnd('?')));
+            (configuration["Auth:PasswordResetUrl"] ?? "http://localhost:3000/reset-password").TrimEnd('?')));
         return (configuration["Email:Provider"] ?? "smtp") switch
         {
             "smtp" => services.AddSingleton<IEmailSender>(new SmtpEmailSender(configuration["Email:Smtp:Host"] ?? "localhost",

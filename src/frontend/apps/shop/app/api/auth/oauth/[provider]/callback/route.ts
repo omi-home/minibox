@@ -10,7 +10,7 @@ import { shopOrigin, unseal, writeSession } from "../../../../../../lib/session"
  *
  * @param request - Query `code`, `state` (hoặc `error` khi khách từ chối) do provider gắn.
  * @param context - `params.provider` là provider của luồng.
- * @returns 303 tới trang chủ/MFA; email đã có tài khoản thì 303 tới `/dang-nhap/lien-ket` kèm cookie yêu cầu liên kết; lỗi khác thì 303 về `/dang-nhap?loi=<mã>` (`oauth_state` khi cookie/state không khớp hoặc hết hạn,
+ * @returns 303 tới trang chủ/MFA; email đã có tài khoản thì 303 tới `/login/link` kèm cookie yêu cầu liên kết; lỗi khác thì 303 về `/login?error=<mã>` (`oauth_state` khi cookie/state không khớp hoặc hết hạn,
  * `oauth_denied` khi khách từ chối, còn lại mã lỗi của identity như `Identity.SocialEmailTaken`).
  */
 export async function GET(request: NextRequest, context: { params: Promise<{ provider: string }> }) {
@@ -23,7 +23,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pro
     response.cookies.set(OAUTH_COOKIE, "", { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 0 });
     return response;
   };
-  const fail = (code: string) => go(`/dang-nhap?loi=${encodeURIComponent(code)}`);
+  const fail = (code: string) => go(`/login?error=${encodeURIComponent(code)}`);
 
   const query = request.nextUrl.searchParams;
   if (!flow || flow.provider !== provider || !sameState(flow.state, query.get("state"))) return fail("oauth_state");
@@ -36,9 +36,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pro
     const { code: error, details } = (result.error ?? {}) as { code?: unknown; details?: unknown };
     // Email đã có tài khoản: không tự gộp (spec §3.3); giữ link token trong cookie mã hóa rồi sang trang xác minh để liên kết.
     const linkToken = Array.isArray(details) ? details[0] : undefined;
-    if (error === "Identity.SocialEmailTaken" && typeof linkToken === "string") return writeLink(go("/dang-nhap/lien-ket"), { token: linkToken, provider: flow.provider });
+    if (error === "Identity.SocialEmailTaken" && typeof linkToken === "string") return writeLink(go("/login/link"), { token: linkToken, provider: flow.provider });
     return fail(typeof error === "string" ? error : "unknown");
   }
   const mfaRequired = result.data.mfaRequired === true;
-  return writeSession(go(mfaRequired ? "/dang-nhap/xac-thuc" : "/"), { ...result.data, mfaRequired });
+  return writeSession(go(mfaRequired ? "/login/mfa" : "/"), { ...result.data, mfaRequired });
 }

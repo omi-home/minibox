@@ -123,16 +123,16 @@ const SocialButtons = ({ social = [] }: { social?: SocialProvider[] }) => {
   );
 };
 
-const readRedirectError = () => new URLSearchParams(window.location.search).get("loi");
+const readRedirectError = () => new URLSearchParams(window.location.search).get("error");
 
-/** Lỗi BFF gắn vào `?loi=` khi chuyển về từ provider, đã dịch; `clear` xoá tham số khỏi URL (khi khách thử lại) để lỗi cũ biến mất. */
+/** Lỗi BFF gắn vào `?error=` khi chuyển về từ provider, đã dịch; `clear` xoá tham số khỏi URL (khi khách thử lại) để lỗi cũ biến mất. */
 const useRedirectError = () => {
   const t = useAuthText();
   const code = useSyncExternalStore(noop, readRedirectError, () => null);
   const clear = () => {
     const url = new URL(window.location.href);
-    if (!url.searchParams.has("loi")) return;
-    url.searchParams.delete("loi");
+    if (!url.searchParams.has("error")) return;
+    url.searchParams.delete("error");
     window.history.replaceState(null, "", url.pathname + url.search);
   };
   return { error: code ? t.error(code) : undefined, clear };
@@ -264,7 +264,7 @@ export const RegisterForm = ({ social }: { social?: SocialProvider[] }) => {
     print.set({ unlocked: PERK_COUNT });
     // Cho khách thấy ưu đãi cuối mở khoá (giảm chuyển động thì đi ngay).
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) await new Promise((r) => setTimeout(r, 700));
-    router.push(t.path("/xac-minh-email"));
+    router.push(t.path("/verify-email"));
   });
   return (
     <div className="space-y-6" data-fly-group>
@@ -287,7 +287,7 @@ export const RegisterForm = ({ social }: { social?: SocialProvider[] }) => {
         </Button>
       </form>
       <SocialButtons social={social} />
-      <Switch question="auth.register.haveAccount" href="/dang-nhap" label="auth.register.login" />
+      <Switch question="auth.register.haveAccount" href="/login" label="auth.register.login" />
     </div>
   );
 };
@@ -308,7 +308,7 @@ export const LoginForm = ({ social }: { social?: SocialProvider[] }) => {
     redirect.clear();
     const { ok, data } = await postJson<{ mfaRequired?: boolean }>("login", { identifier: form.get("identifier"), password: form.get("password") });
     if (!ok) return data.code;
-    router.replace(t.path(data.mfaRequired ? "/dang-nhap/xac-thuc" : "/"));
+    router.replace(t.path(data.mfaRequired ? "/login/mfa" : "/"));
     router.refresh();
   });
   return (
@@ -319,7 +319,7 @@ export const LoginForm = ({ social }: { social?: SocialProvider[] }) => {
         <div className="space-y-1">
           <PasswordInput {...eye} label={t("auth.login.password")} name="password" autoComplete="current-password" required error={error} />
           <div className="flex justify-end text-sm">
-            <TextLink href="/quen-mat-khau">{t("auth.login.forgot")}</TextLink>
+            <TextLink href="/forgot-password">{t("auth.login.forgot")}</TextLink>
           </div>
         </div>
         <Button type="submit" loading={busy} disabled={!ready} className="w-full">
@@ -327,7 +327,7 @@ export const LoginForm = ({ social }: { social?: SocialProvider[] }) => {
         </Button>
       </form>
       <SocialButtons social={social} />
-      <Switch question="auth.login.noAccount" href="/dang-ky" label="auth.login.register" />
+      <Switch question="auth.login.noAccount" href="/register" label="auth.login.register" />
     </div>
   );
 };
@@ -365,7 +365,7 @@ export const MfaForm = () => {
         </Button>
       </form>
       <p className="text-center text-sm">
-        <TextLink href="/dang-nhap">{t("auth.mfa.back")}</TextLink>
+        <TextLink href="/login">{t("auth.mfa.back")}</TextLink>
       </p>
     </div>
   );
@@ -383,7 +383,7 @@ export const LinkForm = () => {
   const eye = useEye();
   const router = useRouter();
   const go = (mfaRequired?: boolean) => {
-    router.replace(t.path(mfaRequired ? "/dang-nhap/xac-thuc" : "/"));
+    router.replace(t.path(mfaRequired ? "/login/mfa" : "/"));
     router.refresh();
   };
   const login = useSubmit(async (form) => {
@@ -410,7 +410,7 @@ export const LinkForm = () => {
         <div className="space-y-1">
           <PasswordInput {...eye} label={t("auth.login.password")} name="password" autoComplete="current-password" required error={login.error} />
           <div className="flex justify-end text-sm">
-            <TextLink href="/quen-mat-khau">{t("auth.login.forgot")}</TextLink>
+            <TextLink href="/forgot-password">{t("auth.login.forgot")}</TextLink>
           </div>
         </div>
         <Button type="submit" loading={login.busy} disabled={!login.ready} className="w-full">
@@ -452,7 +452,7 @@ export const LinkForm = () => {
         </div>
       )}
       <p className="text-center text-sm">
-        <TextLink href="/dang-nhap">{t("auth.link.cancel")}</TextLink>
+        <TextLink href="/login">{t("auth.link.cancel")}</TextLink>
       </p>
     </div>
   );
@@ -517,7 +517,7 @@ export const VerifyEmailForm = ({ token }: { token?: string }) => {
     setResent(ok ? "sent" : t.error(data.code));
   };
 
-  if (done) return <Done title="auth.verify.done" hint="auth.verify.doneHint" href="/dang-nhap" label="auth.verify.login" />;
+  if (done) return <Done title="auth.verify.done" hint="auth.verify.doneHint" href="/login" label="auth.verify.login" />;
   if (token && !linkError)
     return (
       <div role="status" className="flex items-center gap-3 text-sm text-muted">
@@ -574,7 +574,7 @@ export const ForgotPasswordForm = () => {
     if (!ok) return data.code;
     setSent(true);
   });
-  if (sent) return <Done title="auth.forgot.sent" hint="auth.forgot.sentHint" href="/dang-nhap" label="auth.forgot.back" />;
+  if (sent) return <Done title="auth.forgot.sent" hint="auth.forgot.sentHint" href="/login" label="auth.forgot.back" />;
   return (
     <div className="space-y-6" data-fly-group>
       <form method="post" onSubmit={submit} className="space-y-5">
@@ -584,7 +584,7 @@ export const ForgotPasswordForm = () => {
         </Button>
       </form>
       <p className="text-center text-sm">
-        <TextLink href="/dang-nhap">{t("auth.forgot.back")}</TextLink>
+        <TextLink href="/login">{t("auth.forgot.back")}</TextLink>
       </p>
     </div>
   );
@@ -606,8 +606,8 @@ export const ResetPasswordForm = ({ token }: { token?: string }) => {
     if (!ok) return data.code;
     setDone(true);
   });
-  if (done) return <Done title="auth.reset.done" hint="auth.reset.doneHint" href="/dang-nhap" label="auth.login.submit" />;
-  if (!token) return <Done title="auth.reset.missing" hint="auth.reset.missingHint" href="/quen-mat-khau" label="auth.reset.again" tone="warning" />;
+  if (done) return <Done title="auth.reset.done" hint="auth.reset.doneHint" href="/login" label="auth.login.submit" />;
+  if (!token) return <Done title="auth.reset.missing" hint="auth.reset.missingHint" href="/forgot-password" label="auth.reset.again" tone="warning" />;
   return (
     <form method="post" onSubmit={submit} className="space-y-5">
       <PasswordInput

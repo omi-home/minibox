@@ -44,11 +44,11 @@ test("ac247_1 ac247_2 smoke: khách đăng ký shop → mã xác minh qua Mailpi
   const shop = env("SMOKE_SHOP_URL");
   const email = `khach-${Date.now()}@minibox.vn`;
   const password = "Mot-cum-tu-de-nho-12";
-  await page.goto(`${shop}/dang-ky`);
+  await page.goto(`${shop}/register`);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel(/^Mật khẩu/).fill(password);
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
-  await expect(page).toHaveURL(/\/xac-minh-email$/);
+  await expect(page).toHaveURL(/\/verify-email$/);
 
   // Mailpit API: tìm thư gửi tới email rồi đọc phần chữ (identity gửi qua SMTP infra-mailpit).
   const mailpit = env("SMOKE_MAILPIT_URL");
