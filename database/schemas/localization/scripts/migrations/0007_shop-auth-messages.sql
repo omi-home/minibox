@@ -1,5 +1,5 @@
 -- Chuỗi màn xác thực của khách trên shop (#514: đăng ký, đăng nhập, MFA, xác minh email, quên/đặt lại mật khẩu); vi + en, đã xuất bản.
--- Không ghi đè bản đã sửa qua trang Bản dịch. Bản tiếng Việt khớp mặc định trong apps/shop/app/auth-text.tsx (auth-text.test.ts kiểm).
+-- Không ghi đè bản đã sửa qua trang Bản dịch. Bản tiếng Việt khớp mặc định trong apps/shop/app/auth-copy.ts (auth-copy.test.ts kiểm).
 INSERT INTO ui_message (id, namespace, key, locale_code, draft_text, published_text, published_at) VALUES
   (uuidv7(), 'shop', 'auth.home', 'vi', 'Minibox, về trang chủ', 'Minibox, về trang chủ', now()),
   (uuidv7(), 'shop', 'auth.home', 'en', 'Minibox, back to home', 'Minibox, back to home', now()),

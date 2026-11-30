@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { AUTH_TEXT } from "./auth-text";
+import { AUTH_TEXT } from "./auth-copy";
 
 const seed = readFileSync(new URL("../../../../../database/schemas/localization/scripts/migrations/0007_shop-auth-messages.sql", import.meta.url), "utf8");
 

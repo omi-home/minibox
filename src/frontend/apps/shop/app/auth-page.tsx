@@ -6,7 +6,8 @@ import { signedIn } from "../lib/identity";
 import { authMessages } from "../lib/i18n";
 import { SESSION_COOKIE, type Session, unsealSession } from "../lib/session";
 import { AuthCard } from "./auth-forms";
-import { AUTH_TEXT, type AuthTextKey, AuthTextProvider } from "./auth-text";
+import { AUTH_TEXT, type AuthTextKey } from "./auth-copy";
+import { AuthTextProvider } from "./auth-text";
 
 /**
  * Metadata của trang xác thực: không lập chỉ mục; `no-referrer` để token trong link email không lọt qua header Referer.
