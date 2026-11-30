@@ -100,5 +100,5 @@ const onAdd = async (e: React.MouseEvent<HTMLButtonElement>) => {
 - [ ] Mỗi màn hình một nút chính; vùng chạm ≥ 44px trên shop.
 - [ ] Ảnh có `alt`; control có nhãn; trạng thái không chỉ dựa vào màu.
 - [ ] Có trạng thái tải, trống, lỗi.
-- [ ] Đổi giao diện `/design` có chủ đích: cập nhật ảnh chuẩn e2e (`pnpm exec playwright test --update-snapshots` trong container Playwright, xem `e2e/design.spec.ts`).
+- [ ] Đổi giao diện `/design` hoặc `packages/ui` có chủ đích: sinh lại ảnh chuẩn e2e bằng `node scripts/design-snapshots.mjs` (container Playwright, cần Docker) rồi commit ảnh mới; ngưỡng 1% không che được ảnh chuẩn cũ dần.
 - [ ] `node scripts/test.mjs` và `node scripts/e2e.mjs` xanh (axe không lỗi critical/serious).
