@@ -13,7 +13,6 @@ import (
 	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
 
 	"minibox/pkg/audit"
@@ -35,7 +34,7 @@ type Delivery struct {
 // nếu ack bị mất (bảng inbox chặn phần lớn trường hợp này).
 type Handler func(ctx context.Context, delivery Delivery) error
 
-// ErrMissingMessageID: message không có MessageId nên không khử trùng được; Consumer chuyển thẳng dead-letter.
+// ErrMissingMessageID là lỗi khi message không có MessageId nên không khử trùng được; Consumer chuyển thẳng dead-letter.
 var ErrMissingMessageID = errors.New("inbox: message thiếu message id")
 
 // Consumer nhận message từ một queue bền bind vào các exchange fanout. Mỗi lúc xử lý một message (prefetch 1).
@@ -59,16 +58,16 @@ func NewConsumer(url, queue string, exchanges []string, unitOfWork *uow.UnitOfWo
 		MaxAttempts: 5, Backoff: time.Second, Reconnect: 5 * time.Second}
 }
 
-// Handle xử lý delivery đúng một lần: trong một transaction ghi message id vào inbox rồi gọi handler. Id đã có trong inbox
-// thì bỏ qua và trả duplicate = true. Handler lỗi thì rollback cả dòng inbox để lần sau xử lý lại.
+// Handle xử lý delivery đúng một lần cho queue của consumer: trong một transaction ghi (queue, message id) vào inbox rồi gọi
+// handler. Đã có trong inbox thì bỏ qua và trả duplicate = true; queue khác của cùng service vẫn nhận message đó. Handler lỗi thì rollback cả dòng inbox để lần sau xử lý lại.
 func (consumer *Consumer) Handle(ctx context.Context, delivery Delivery) (duplicate bool, err error) {
 	if delivery.MessageID == "" {
 		return false, ErrMissingMessageID
 	}
 	err = consumer.unitOfWork.Do(audit.AsSystem(ctx), func(ctx context.Context) error {
 		tx, _ := uow.Tx(ctx)
-		tag, err := tx.Exec(ctx, "INSERT INTO inbox (message_id, type) VALUES ($1, $2) ON CONFLICT (message_id) DO NOTHING",
-			delivery.MessageID, delivery.Type)
+		tag, err := tx.Exec(ctx, "INSERT INTO inbox (queue, message_id, type) VALUES ($1, $2, $3) ON CONFLICT (queue, message_id) DO NOTHING",
+			consumer.queue, delivery.MessageID, delivery.Type)
 		if err != nil {
 			return fmt.Errorf("inbox: ghi %s: %w", delivery.MessageID, err)
 		}
@@ -103,7 +102,7 @@ func (consumer *Consumer) consume(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("kết nối: %w", err)
 	}
-	defer connection.Close()
+	defer func() { _ = connection.Close() }()
 	channel, err := connection.Channel()
 	if err != nil {
 		return fmt.Errorf("mở channel: %w", err)
@@ -164,7 +163,7 @@ func (consumer *Consumer) process(ctx context.Context, message amqp.Delivery) {
 			carrier[name] = text
 		}
 	}
-	ctx = otel.GetTextMapPropagator().Extract(ctx, carrier)
+	ctx = propagation.TraceContext{}.Extract(ctx, carrier) // chỉ nhận traceparent, bỏ baggage từ bên gửi
 	delivery := Delivery{MessageID: message.MessageId, Type: message.Type, Body: message.Body}
 	wait := consumer.Backoff
 	for attempt := 1; ; attempt++ {

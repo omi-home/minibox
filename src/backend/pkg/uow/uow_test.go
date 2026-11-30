@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"minibox/pkg/internal/pgtest"
+	"minibox/internal/pgtest"
 )
 
 var adminConnectionString string

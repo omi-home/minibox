@@ -9,7 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"minibox/pkg/internal/pgtest"
+	"minibox/internal/pgtest"
 	"minibox/pkg/uow"
 )
 
@@ -106,6 +106,13 @@ func TestRelayOnceGuiTheoThuTuVaHenGuiLaiKhiLoi(t *testing.T) {
 	if sent, err := relay.RelayOnce(context.Background()); sent != 1 || err != nil || publisher.published[1].Type != "third.v1" {
 		t.Fatalf("sent=%d err=%v published=%+v", sent, err, publisher.published)
 	}
+	// Lỗi kéo dài (attempts rất lớn) không làm tràn power() trong câu UPDATE backoff.
+	pgtest.Exec(t, connectionString, "UPDATE outbox SET next_attempt_at = now(), attempts = 5000 WHERE sent_at IS NULL")
+	publisher.failOn = "broken.v1"
+	if _, err := relay.RelayOnce(context.Background()); err == nil || !strings.Contains(err.Error(), "broker không phản hồi") {
+		t.Fatalf("phải ghi được lần lỗi thứ 5001: %v", err)
+	}
+	publisher.failOn = ""
 	pgtest.Exec(t, connectionString, "UPDATE outbox SET next_attempt_at = now() WHERE sent_at IS NULL")
 	if sent, err := relay.RelayOnce(context.Background()); sent != 1 || err != nil {
 		t.Fatalf("tới hạn phải gửi lại: sent=%d err=%v", sent, err)

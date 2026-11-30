@@ -183,7 +183,7 @@ database/schemas/<svc>/
 ```
 
 - Thư mục đối tượng (`tables/`, `views/`, `functions/`, `stored-procedures/`, `security/`) là **trạng thái đích**: một đối tượng một file, tên file = tên đối tượng, viết bằng `CREATE`. Chúng không được chạy khi deploy; dùng để đọc và review schema hiện tại. Mọi PR đổi schema phải sửa cả file trạng thái đích lẫn thêm script `migrations/`. Test `database/tests/state.test.mjs` chạy `scripts/` vào schema trống, `pg_dump --schema-only` (DDL + quyền), rồi dựng lại schema chỉ từ file trạng thái đích (functions → tables → views → stored-procedures → security) và so hai bản; lệch là fail, thông báo nêu dòng lệch. Dữ liệu tham chiếu (INSERT trong migration) không thuộc trạng thái đích. Thứ tự cột trong `CREATE TABLE` phải trùng thứ tự sau migration (cột `ADD COLUMN` nằm cuối).
-- Script `scripts/` được nhúng vào binary của service (`embed.FS`, đường dẫn tương đối giữ nguyên `scripts/migrations/<file>.sql`…). Binary có chế độ `--migrate` chạy bằng role migrator; thứ tự Pre-Deployment → Migrations → Post-Deployment, trong mỗi nhóm theo tên. Journal `<svc>.schema_versions` (bảng journal do DbUp tạo trước đây, dùng tiếp nguyên dạng để không chạy lại script cũ: `schemaversionsid serial` khoá chính `PK_schema_versions_Id`, `scriptname varchar(255)` = đường dẫn `scripts/migrations/<file>.sql`, `applied timestamp` không múi giờ, giờ UTC) chỉ ghi script `migrations/`; chạy lại không đổi gì. Runner: `pkg/migrate`; `main.go` gọi `migrate.RunIfRequested(args, "<svc>", scripts)` trước khi khởi động server (mỗi script một transaction; lỗi → exit 1) (CR #595).
+- Script `scripts/` được nhúng vào binary của service (`embed.FS`, đường dẫn tương đối giữ nguyên `scripts/migrations/<file>.sql`…). Binary có chế độ `--migrate` chạy bằng role migrator; thứ tự Pre-Deployment → Migrations → Post-Deployment, trong mỗi nhóm theo tên. Journal `<svc>.schema_versions` (bảng journal do DbUp tạo trước đây, dùng tiếp nguyên dạng để không chạy lại script cũ: `schemaversionsid serial` khoá chính `PK_schema_versions_Id`, `scriptname varchar(255)` = đường dẫn `scripts/migrations/<file>.sql`, `applied timestamp` không múi giờ, giờ UTC) chỉ ghi script `migrations/`; chạy lại không đổi gì. Runner: `pkg/migrate`; `main.go` gọi `migrate.RunIfRequested(args, "<svc>", scripts)` trước khi khởi động server (mỗi script một transaction; lỗi → exit 1) (CR #595). Vì `embed` không với ra ngoài module, `database/schemas/` là module Go nhỏ `minibox/database/schemas` (`src/backend/go.mod` `replace` tới `../../database/schemas`, image build chép thư mục này trước `go mod download`): mỗi service Go có `database/schemas/<svc>/embed.go` (`//go:embed scripts`, biến `Scripts`) do `tools/newservice` thêm.
 - Schema chỉ do migrator tạo. Không tự sinh DDL lúc chạy (kể cả bảng outbox/inbox).
 - Chỉ đi tiến, không có script down. Quay lui bằng migration mới; PITR là phương án cuối.
 - Thay đổi phá vỡ theo expand → migrate → contract để bản cũ vẫn chạy trong lúc deploy.
@@ -224,7 +224,7 @@ src/backend/services/<svc>/
 | Gói | Được import |
 |---|---|
 | `internal/domain` | `pkg` thuần (không I/O), stdlib |
-| `internal/app` | `domain`, `pkg`, `contracts` của chính service và của service khác |
+| `internal/app` | `domain`, `pkg` thuần, `uow`/`audit` (chỉ `Do`/`Write`), `github.com/google/uuid`, `contracts` của chính service và của service khác |
 | `internal/store`, `internal/integrations` | `app`, `domain`, `pkg`, pgx/sqlc, SDK provider |
 | `internal/api`, `internal/consumer` | `app`, `pkg`, code sinh; **không** `store`, **không** gọi thẳng `domain` để đổi trạng thái |
 | `cmd/<svc>` | mọi gói của service (composition root); chỉ đăng ký + ghép, không có handler/logic |
@@ -232,8 +232,10 @@ src/backend/services/<svc>/
 | `bff/<app>/internal/*`, `gateway/internal/*` | như `api`/`integrations` của service; thêm client Go sinh từ `contracts/openapi/<svc>.yaml` (`internal/clients/<svc>`) và `services/<svc>/contracts`; không import `services/<svc>/internal` |
 
 - Service khác chỉ được import `services/<svc>/contracts`; mọi gói khác nằm dưới `internal/` nên trình biên dịch Go tự chặn import chéo service.
-- `tools/archtest` (chạy trong `go test ./...`) dùng `go list -deps -json` kiểm bảng trên cho mọi service, BFF, gateway; vi phạm làm CI fail. Gói không khớp bố cục → test fail (không bỏ qua).
-- Template `src/backend/templates/service` (sinh bằng `go run ./tools/newservice -n <svc>`; tên theo `^[a-z][a-z0-9_]*$`) tạo đủ khung, mẫu `sample` đi trọn đường: route OpenAPI → handler `api` → command `app` → `uow.Do` → repository sqlc → outbox; query → read sqlc → DTO; kèm `database/schemas/<svc>/` với migration mẫu + bảng `audit_log`, `idempotency_key`, `outbox`, `inbox`.
+- `tools/archtest` (chạy trong `go test ./...`) dùng `go list -deps -json` kiểm bảng trên cho mọi service, BFF, gateway (và template): `domain`, `contracts`, pkg thuần kiểm cả phụ thuộc bắc cầu; `app`, `api`/`consumer`, import chéo service kiểm import trực tiếp; vi phạm làm CI fail. Gói không khớp bố cục → test fail (không bỏ qua).
+- Template `src/backend/templates/service` là service sống (biên dịch và test trong `go test ./...`, test đi trọn đường trên DB đã bootstrap + migrate với role thật): mẫu `sample` route OpenAPI → guard quyền theo bảng `routePermissions` (route thiếu quyền bị chặn 403, test bắt) → validate request theo spec → `idempotency` (route ghi) → handler `api` → command `app` → `uow.Do` → repository sqlc → outbox + audit; query → read sqlc → DTO. `go run ./tools/newservice -n <svc>` (tên `^[a-z][a-z0-9_]*$`) chép sang `services/<svc>/`, `contracts/openapi/<svc>.yaml`, `database/schemas/<svc>/` (migration `audit_log`, `idempotency_key`, `outbox`/`inbox`, bảng mẫu + trạng thái đích; schema đã có thì chỉ thêm `embed.go`), đổi `sample`/`Sample` theo tên service, thêm `replace` module schemas và chạy `go generate`.
+- Port service .NET (tới #610): xoá thư mục .NET `services/<svc>/` trong cùng PR rồi mới sinh (newservice từ chối thư mục đã có); giữ nguyên migration và journal của schema.
+- Cấu hình binary Go: biến môi trường, trống thì đọc file Docker secret `/run/secrets/<TÊN>`: `DATABASE_URL` (role `<svc>_app`), `RABBITMQ_URL`, `JWT_ISSUER`, `MINIBOX_ENVIRONMENT`; `--migrate` dùng `MINIBOX_MIGRATOR_CONNECTION`. Cổng cố định `:8080`.
 - BFF (`bff/<app>/`) và `gateway/` theo cùng khuôn `cmd/` + `internal/`, không có `domain`; BFF gọi service bằng client Go sinh từ `contracts/openapi/<svc>.yaml`.
 
 ### 5.2 Bên trong gói
@@ -267,7 +269,7 @@ src/backend/services/<svc>/
 - `inbox`: `Consumer` (queue bền bind vào các exchange, prefetch 1) chạy handler trong `uow.Do` với `audit.AsSystem`, khử trùng bằng bảng `inbox` theo message id; lỗi thì thử lại backoff mũ, quá `MaxAttempts` (5) → `<queue>.dead-letter`. Bảng `outbox`/`inbox` lấy từ mẫu `database/templates/outbox-inbox.sql`.
 - `migrate` (§4.4), `otelx` (trace OTLP/HTTP, log JSON `slog` có `trace_id` và che dữ liệu nhạy cảm).
 - Đa ngôn ngữ (§6.6): helper xác định locale, query bản dịch có fallback, bản sao danh sách locale nhận qua `localization.LocaleChanged`.
-- `pkg/internal/pgtest`: PostgreSQL tạm (testcontainers-go) cho test tích hợp của `pkg`.
+- `src/backend/internal/pgtest` (chỉ dùng trong test của module): PostgreSQL tạm (testcontainers-go); `ServiceDB` chạy `database/bootstrap/bootstrap.sql` thật để có role `<svc>_migrator`/`<svc>_app`.
 
 ### 5.4 Pattern
 

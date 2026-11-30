@@ -8,10 +8,11 @@ ARG TARGET
 # CGO tắt mặc định (binary tĩnh); service cần libvips (content) bật CGO_ENABLED=1 và tự thêm thư viện.
 ARG CGO_ENABLED=0
 WORKDIR /repo/src/backend
+# --migrate nhúng database/schemas/<svc>/scripts bằng embed.FS (spec §4.4): module minibox/database/schemas được go.mod
+# replace tới ../../database/schemas nên phải có trước go mod download.
+COPY database/schemas /repo/database/schemas
 COPY src/backend/go.mod src/backend/go.sum* ./
 RUN go mod download
-# --migrate nhúng database/schemas/<svc>/scripts bằng embed.FS (spec §4.4).
-COPY database/schemas /repo/database/schemas
 COPY src/backend .
 RUN test -n "$TARGET" && CGO_ENABLED=$CGO_ENABLED go build -trimpath -ldflags="-s -w" -o /out/app "./$TARGET"
 

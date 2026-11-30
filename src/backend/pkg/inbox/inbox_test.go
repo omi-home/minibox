@@ -12,8 +12,8 @@ import (
 	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/testcontainers/testcontainers-go/modules/rabbitmq"
 
+	"minibox/internal/pgtest"
 	"minibox/pkg/audit"
-	"minibox/pkg/internal/pgtest"
 	"minibox/pkg/outbox"
 	"minibox/pkg/uow"
 )
@@ -72,6 +72,10 @@ func TestHandleKhuTrungVaRollbackKhiHandlerLoi(t *testing.T) {
 	}
 	if duplicate, err := consumer.Handle(context.Background(), delivery); !duplicate || err != nil {
 		t.Fatalf("message trùng id phải bỏ qua: duplicate=%v err=%v", duplicate, err)
+	}
+	otherQueue := NewConsumer("", "other", nil, uow.New(pool), func(context.Context, Delivery) error { return nil })
+	if duplicate, err := otherQueue.Handle(context.Background(), delivery); duplicate || err != nil {
+		t.Fatalf("queue khác của cùng service vẫn phải nhận message: duplicate=%v err=%v", duplicate, err)
 	}
 	if _, err := consumer.Handle(context.Background(), Delivery{Type: "test.v1"}); !errors.Is(err, ErrMissingMessageID) {
 		t.Fatalf("thiếu message id: %v", err)
