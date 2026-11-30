@@ -29,6 +29,12 @@ public static class IdentityErrors
     /// <summary>Sai mật khẩu hoặc tài khoản không tồn tại (cùng một lỗi để không lộ tài khoản).</summary>
     public static readonly Error InvalidCredentials = Error.Failure("Identity.InvalidCredentials", "Email/tên đăng nhập hoặc mật khẩu không đúng.");
 
+    /// <summary>Đăng ký quá nhiều lần từ một IP; khóa tạm tăng dần.</summary>
+    public static readonly Error RegisterThrottled = Error.Failure("Identity.RegisterThrottled", "Đăng ký quá nhiều lần, vui lòng thử lại sau.");
+
+    /// <summary>Đăng nhập bằng số điện thoại đang tắt (cờ <c>Auth:PhoneLogin</c>, chờ OPEN-07).</summary>
+    public static readonly Error PhoneLoginDisabled = Error.Validation("Identity.PhoneLoginDisabled", "Chưa hỗ trợ đăng nhập bằng số điện thoại, hãy dùng email hoặc tên đăng nhập.");
+
     /// <summary>Định danh hoặc IP đang bị khoá tạm vì đăng nhập sai nhiều lần.</summary>
     public static readonly Error LoginThrottled = Error.Failure("Identity.LoginThrottled", "Đăng nhập sai nhiều lần, vui lòng thử lại sau ít phút.");
 

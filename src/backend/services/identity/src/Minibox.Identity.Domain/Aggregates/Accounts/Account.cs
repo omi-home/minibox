@@ -33,6 +33,9 @@ public sealed partial class Account : AggregateRoot<Guid>
     /// <summary>Chuỗi PHC Argon2id; <c>null</c> khi tài khoản chỉ đăng nhập xã hội.</summary>
     public string? PasswordHash { get; private set; }
 
+    /// <summary>Thời điểm xác minh email (UTC); <c>null</c> = chưa xác minh (tài khoản mới đăng ký).</summary>
+    public DateTimeOffset? EmailVerifiedAt { get; private set; }
+
     /// <summary>Múi giờ mặc định của tài khoản mới (spec §6.6).</summary>
     public const string DefaultTimeZone = "Asia/Ho_Chi_Minh";
 

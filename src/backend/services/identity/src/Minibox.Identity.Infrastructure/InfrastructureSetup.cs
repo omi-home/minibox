@@ -22,6 +22,8 @@ public static class InfrastructureSetup
         .AddMiniboxPersistence<IdentityDbContext>(connectionString)
         .AddSingleton<IIntegrationEventMapper, IdentityIntegrationEvents>()
         .AddScoped<IAccountRepository, AccountRepository>()
+        // Auth:PhoneLogin (mặc định tắt, spec §3.1/OPEN-07).
+        .AddSingleton(sp => new LoginFeatures(bool.TryParse(sp.GetRequiredService<IConfiguration>()["Auth:PhoneLogin"], out var phone) && phone))
         .AddScoped<ILoginThrottleRepository, LoginThrottleRepository>()
         .AddScoped<IRefreshTokenRepository, RefreshTokenRepository>()
         .AddScoped<IRoleRepository, RoleRepository>()
