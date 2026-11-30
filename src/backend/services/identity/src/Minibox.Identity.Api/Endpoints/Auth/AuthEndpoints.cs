@@ -7,6 +7,7 @@ using Minibox.Identity.Application.Features.Accounts.Commands.ResetPassword;
 using Minibox.Identity.Application.Features.Accounts.Commands.VerifyEmail;
 using Minibox.Identity.Application.Features.Mfa.Commands.BeginMfaEnrollment;
 using Minibox.Identity.Application.Features.Mfa.Commands.ConfirmMfaEnrollment;
+using Minibox.Identity.Application.Features.Mfa.Commands.DisableMfa;
 using Minibox.Identity.Application.Features.Mfa.Commands.VerifyMfa;
 using Minibox.Identity.Application.Features.Sessions;
 using Minibox.Identity.Application.Features.Sessions.Commands.Login;
@@ -94,7 +95,10 @@ public static class AuthEndpoints
             (await sender.Send(new BeginMfaEnrollment(), ct)).ToHttpResult()).RequireAuthorization().Produces<MfaEnrollment>();
         auth.MapPost("mfa/enrollment/confirm", [AllowWithoutMfa] async (MfaConfirmRequest body, ISender sender, CancellationToken ct) =>
             (await sender.Send(new ConfirmMfaEnrollment(body.Code), ct)).ToHttpResult()).RequireAuthorization().Produces<IReadOnlyList<string>>();
-        auth.MapPost("refresh", async (RefreshRequest body, ISender sender, CancellationToken ct) =>
+        // Khách tự tắt MFA: thao tác nhạy cảm, phiên phải có mfa trong 5 phút (không thì 401 step_up_required); nhân viên bị từ chối.
+        auth.MapPost("mfa/disable", [Sensitive] async (ISender sender, CancellationToken ct) =>
+            (await sender.Send(new DisableMfa(), ct)).ToHttpResult()).RequireAuthorization().Produces(StatusCodes.Status204NoContent);
+        auth.MapPost("refresh",async (RefreshRequest body, ISender sender, CancellationToken ct) =>
             (await sender.Send(new RefreshSession(body.RefreshToken), ct)).ToHttpResult()).Produces<TokenResponse>();
         auth.MapPost("logout", async (RefreshRequest body, ISender sender, CancellationToken ct) =>
             (await sender.Send(new Logout(body.RefreshToken), ct)).ToHttpResult()).Produces(StatusCodes.Status204NoContent);

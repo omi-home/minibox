@@ -263,6 +263,22 @@ public sealed partial class Account : AggregateRoot<Guid>
         return codes;
     }
 
+    /// <summary>Tắt MFA: xoá secret TOTP và mọi mã khôi phục (bật lại phải đăng ký từ đầu).</summary>
+    /// <returns>Thành công kèm <see cref="MfaDisabled"/>; lỗi <see cref="IdentityErrors.MfaRequiredForStaff"/> với nhân viên (MFA bắt buộc),
+    /// <see cref="IdentityErrors.MfaNotEnrolled"/> khi chưa bật.</returns>
+    /// <remarks>Xác thực lại (MFA trong 5 phút) do endpoint <c>[Sensitive]</c> kiểm trước khi gọi.</remarks>
+    public Result DisableMfa()
+    {
+        if (Kind == AccountKind.Staff)
+            return IdentityErrors.MfaRequiredForStaff;
+        if (!HasMfa)
+            return IdentityErrors.MfaNotEnrolled;
+        Mfa = null;
+        _recoveryCodes.Clear();
+        Raise(new MfaDisabled(Id));
+        return Result.Success();
+    }
+
     /// <summary>Kiểm mã TOTP (chống phát lại bước đã dùng) hoặc mã khôi phục (mỗi mã dùng một lần).</summary>
     /// <param name="secret">Secret đã giải mã.</param>
     /// <param name="code">Mã 6 chữ số, hoặc mã khôi phục (không phân biệt hoa thường, bỏ gạch nối).</param>

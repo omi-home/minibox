@@ -25,6 +25,10 @@ public sealed record LoginFailed(Guid AccountId) : IDomainEvent;
 /// <param name="AccountId">Id tài khoản.</param>
 public sealed record MfaEnabled(Guid AccountId) : IDomainEvent;
 
+/// <summary>Khách vừa tắt MFA (audit).</summary>
+/// <param name="AccountId">Id tài khoản.</param>
+public sealed record MfaDisabled(Guid AccountId) : IDomainEvent;
+
 /// <summary>Một phiên đăng nhập bị thu hồi (audit).</summary>
 /// <param name="AccountId">Id tài khoản.</param>
 /// <param name="FamilyId">Phiên (family refresh token).</param>

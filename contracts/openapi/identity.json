@@ -260,6 +260,18 @@
         }
       }
     },
+    "/auth/mfa/disable": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/auth/refresh": {
       "post": {
         "tags": [
@@ -650,7 +662,8 @@
           "accessTokenExpiresAt",
           "refreshToken",
           "refreshTokenExpiresAt",
-          "authMethods"
+          "authMethods",
+          "mfaRequired"
         ],
         "type": "object",
         "properties": {
@@ -673,6 +686,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "mfaRequired": {
+            "type": "boolean"
           }
         }
       },
