@@ -229,6 +229,7 @@ src/backend/services/<svc>/
 | `internal/api`, `internal/consumer` | `app`, `pkg`, code sinh; **không** `store`, **không** gọi thẳng `domain` để đổi trạng thái |
 | `cmd/<svc>` | mọi gói của service (composition root); chỉ đăng ký + ghép, không có handler/logic |
 | `contracts` | stdlib |
+| `bff/<app>/internal/*`, `gateway/internal/*` | như `api`/`integrations` của service; thêm client Go sinh từ `contracts/openapi/<svc>.yaml` (`internal/clients/<svc>`) và `services/<svc>/contracts`; không import `services/<svc>/internal` |
 
 - Service khác chỉ được import `services/<svc>/contracts`; mọi gói khác nằm dưới `internal/` nên trình biên dịch Go tự chặn import chéo service.
 - `tools/archtest` (chạy trong `go test ./...`) dùng `go list -deps -json` kiểm bảng trên cho mọi service, BFF, gateway; vi phạm làm CI fail. Gói không khớp bố cục → test fail (không bỏ qua).
@@ -309,6 +310,8 @@ Domain riêng, `noindex`. Menu ba vùng theo BRD §13, lọc theo `perms` (chỉ
 ### 6.5 Hợp đồng API
 
 - **Spec-first** (CR #595): OpenAPI 3.1 viết tay ở `contracts/openapi/<svc>.yaml` (service) và `contracts/openapi/{bff-shop,bff-admin,gateway}.yaml` là nguồn sự thật. `oapi-codegen` sinh interface server + type vào `internal/api/gen/` của chủ hợp đồng, và client Go cho bên gọi (BFF gọi service); không sửa tay code sinh.
+- Code sinh (#602): mỗi gói sinh có `generate.go` chứa `//go:generate go tool oapi-codegen -config oapi-codegen.yaml <đường dẫn tương đối tới contracts/openapi/<x>.yaml>`, file ra đuôi `.gen.go`. Server: `services/<svc>/internal/api/gen/` (`types`, `std-http-server`, `strict-server`); client: `bff/<app>/internal/clients/<svc>/` (`types`, `client`). `oapi-codegen` ghim bằng chỉ thị `tool` trong `go.mod`. `tools/codegencheck` (`go test`, job Go) kiểm mọi spec sinh được server + client và `go generate ./...` không đổi `*.gen.go` đã commit.
+- Chuyển tiếp tới #610: service .NET còn ghi `contracts/openapi/<svc>.json` lúc build. Task port service chuyển file đó thành `<svc>.yaml` viết tay (giữ nguyên hợp đồng; `contracts/breaking.mjs` so JSON trên `develop` với YAML mới) và bỏ bước sinh của .NET. Client TS và oasdiff đọc cả hai đuôi.
 - Request được validate theo spec bằng middleware `kin-openapi` trước khi tới handler.
 - Client TS sinh bằng `openapi-typescript` + `openapi-fetch` vào `src/frontend/packages/api-clients`, **chỉ từ OpenAPI của BFF** (frontend không gọi thẳng service).
 - CI fail khi: code sinh lệch spec (sinh lại khác bản đã commit); thay đổi phá vỡ so với `develop` (`oasdiff`) mà chưa tăng phiên bản API; client sinh lại khác bản đã commit.

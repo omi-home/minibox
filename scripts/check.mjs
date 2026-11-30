@@ -49,6 +49,7 @@ export function select(files) {
       if (f.startsWith("src/frontend/packages/api-clients/")) sel.contracts = true;
     } else if (f.startsWith("contracts/")) {
       sel.contracts = true;
+      if (f.startsWith("contracts/openapi/")) sel.go = true; // tools/codegencheck: spec sinh được Go, code sinh khớp
     } else if (tests.includes(f)) {
       sel.scripts.add(f);
     } else if (f.startsWith("database/")) {
