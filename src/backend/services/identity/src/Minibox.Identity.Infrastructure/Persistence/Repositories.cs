@@ -18,6 +18,10 @@ public sealed class AccountRepository(IdentityDbContext db) : EfRepository<Accou
         Set.FirstOrDefaultAsync(a => a.Email == login || a.Username == login, cancellationToken);
 
     /// <inheritdoc/>
+    public Task<Account?> FindByExternalLoginAsync(string provider, string subject, CancellationToken cancellationToken = default) =>
+        Set.FirstOrDefaultAsync(a => a.ExternalLogins.Any(l => l.Provider == provider && l.Subject == subject), cancellationToken);
+
+    /// <inheritdoc/>
     public Task<Guid?> FindIdByEmailVerificationTokenAsync(byte[] tokenHash, CancellationToken cancellationToken = default) =>
         Set.AsNoTracking().Where(a => a.EmailVerification!.TokenHash == tokenHash).Select(a => (Guid?)a.Id).FirstOrDefaultAsync(cancellationToken);
 

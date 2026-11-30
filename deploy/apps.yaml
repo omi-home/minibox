@@ -47,6 +47,12 @@ services:
       # Link trong email trỏ về trang shop (#514).
       Auth__EmailVerificationUrl: ${SHOP_PUBLIC_URL:-http://localhost:3000}/xac-minh-email
       Auth__PasswordResetUrl: ${SHOP_PUBLIC_URL:-http://localhost:3000}/dat-lai-mat-khau
+      # Đăng nhập Google/Facebook (#515): google|facebook = thật (ClientId ở đây, ClientSecret qua Docker secret
+      # Auth__Social__<Google|Facebook>__ClientSecret), fake = dev/staging (production từ chối khởi động), trống = tắt.
+      Auth__Social__Google__Provider: ${SOCIAL_GOOGLE_PROVIDER:-}
+      Auth__Social__Google__ClientId: ${SOCIAL_GOOGLE_CLIENT_ID:-}
+      Auth__Social__Facebook__Provider: ${SOCIAL_FACEBOOK_PROVIDER:-}
+      Auth__Social__Facebook__ClientId: ${SOCIAL_FACEBOOK_CLIENT_ID:-}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4317
 
   backend-localization:
@@ -102,4 +108,8 @@ services:
       SHOP_PUBLIC_URL: ${SHOP_PUBLIC_URL:-}
       # Kiểm Origin chống CSRF ở /api/auth/* (#514); bỏ trống thì dùng origin của request.
       SHOP_ORIGIN: ${SHOP_PUBLIC_URL:-}
+      # Nút Google/Facebook (#515): hiện khi có client id; SHOP_OAUTH_FAKE=1 dùng provider giả (cặp với identity Provider=fake).
+      SHOP_OAUTH_GOOGLE_CLIENT_ID: ${SOCIAL_GOOGLE_CLIENT_ID:-}
+      SHOP_OAUTH_FACEBOOK_CLIENT_ID: ${SOCIAL_FACEBOOK_CLIENT_ID:-}
+      SHOP_OAUTH_FAKE: ${SHOP_OAUTH_FAKE:-}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4318

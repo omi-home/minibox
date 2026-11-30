@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { signedIn } from "../lib/identity";
 import { authMessages, localization, THEME_COOKIE, themeOf } from "../lib/i18n";
+import { socialProviders, type SocialProvider } from "../lib/oauth";
 import { localePath } from "../lib/seo";
 import { SESSION_COOKIE, type Session, unsealSession } from "../lib/session";
 import { AUTH_TEXT, type AuthTextKey } from "./auth-copy";
@@ -11,7 +12,7 @@ import { AuthCard, type AuthStage, ForgotPasswordForm, LoginForm, MfaForm, Regis
 import { AuthTextProvider } from "./auth-text";
 
 type Stage = AuthStage;
-type Route = { title: AuthTextKey; description: AuthTextKey; stage: Stage; form: (token?: string) => ReactNode; pendingMfaOnly?: boolean };
+type Route = { title: AuthTextKey; description: AuthTextKey; stage: Stage; form: (token?: string, social?: SocialProvider[]) => ReactNode; pendingMfaOnly?: boolean };
 
 const login: Stage = { title: "auth.stage.login.title", lead: "auth.stage.login.lead", perks: 4 };
 const recover: Stage = { title: "auth.stage.recover.title", lead: "auth.stage.recover.lead" };
@@ -22,9 +23,9 @@ const ROUTES = {
     title: "auth.register.title",
     description: "auth.register.description",
     stage: { title: "auth.stage.register.title", lead: "auth.stage.register.lead", perks: 0 },
-    form: () => <RegisterForm />,
+    form: (_, social) => <RegisterForm social={social} />,
   },
-  "dang-nhap": { title: "auth.login.title", description: "auth.login.description", stage: login, form: () => <LoginForm /> },
+  "dang-nhap": { title: "auth.login.title", description: "auth.login.description", stage: login, form: (_, social) => <LoginForm social={social} /> },
   "dang-nhap/xac-thuc": { title: "auth.mfa.title", description: "auth.mfa.description", stage: login, form: () => <MfaForm />, pendingMfaOnly: true },
   "xac-minh-email": {
     title: "auth.verify.title",
@@ -97,7 +98,7 @@ export const AuthPage = async ({ slug, locale, token }: { slug: string; locale: 
         stage={r.stage}
         preferences={{ theme: themeOf(jar.get(THEME_COOKIE)?.value), locales: locales.map(({ code, name }) => ({ code, name })) }}
       >
-        {r.form(token)}
+        {r.form(token, socialProviders())}
       </AuthCard>
     </AuthTextProvider>
   );

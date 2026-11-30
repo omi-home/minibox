@@ -13,6 +13,7 @@ public sealed partial class Account : AggregateRoot<Guid>
 {
     readonly List<RecoveryCode> _recoveryCodes = [];
     readonly List<RoleAssignment> _assignments = [];
+    readonly List<ExternalLogin> _externalLogins = [];
 
     Account(Guid id, AccountKind kind, string? email, string? username, string? passwordHash) : base(id)
     {
@@ -64,6 +65,9 @@ public sealed partial class Account : AggregateRoot<Guid>
     /// <summary>Phân công vai trò theo phạm vi.</summary>
     public IReadOnlyList<RoleAssignment> Assignments => _assignments;
 
+    /// <summary>Danh tính Google/Facebook đã liên kết.</summary>
+    public IReadOnlyList<ExternalLogin> ExternalLogins => _externalLogins;
+
     /// <summary>Nhãn hiển thị trong authenticator: email, không có thì username.</summary>
     public string Label => Email ?? Username ?? Id.ToString();
 
@@ -93,6 +97,27 @@ public sealed partial class Account : AggregateRoot<Guid>
             return IdentityErrors.InvalidUsername;
         var account = new Account(Guid.CreateVersion7(), kind, email, username, passwordHash);
         account.Raise(new AccountRegistered(account.Id, kind));
+        return account;
+    }
+
+    /// <summary>Tạo tài khoản khách từ lần đăng nhập Google/Facebook đầu tiên: không mật khẩu, email đã xác minh (provider đã xác minh).</summary>
+    /// <param name="provider">Mã provider trong <see cref="ExternalLogin.Providers"/>.</param>
+    /// <param name="subject">Id người dùng phía provider, không rỗng.</param>
+    /// <param name="email">Email provider trả về và đã xác minh.</param>
+    /// <param name="now">Thời điểm tạo, ghi làm thời điểm xác minh email.</param>
+    /// <returns>Tài khoản kèm <see cref="AccountRegistered"/>; lỗi <see cref="IdentityErrors.InvalidEmail"/>.</returns>
+    /// <exception cref="ArgumentException">Provider lạ hoặc subject rỗng (lỗi lập trình: handler đã chọn provider).</exception>
+    /// <remarks>Người gọi phải kiểm trước email chưa thuộc tài khoản nào: trùng email không tự gộp (spec §3.3).</remarks>
+    public static Result<Account> RegisterExternal(string provider, string subject, string email, DateTimeOffset now)
+    {
+        if (!ExternalLogin.Providers.Contains(provider) || string.IsNullOrEmpty(subject))
+            throw new ArgumentException("Provider hoặc subject không hợp lệ.");
+        var registered = Register(AccountKind.Customer, email, null, null);
+        if (registered.IsFailure)
+            return registered.Error;
+        var account = registered.Value;
+        account.EmailVerifiedAt = now;
+        account._externalLogins.Add(new ExternalLogin(provider, subject));
         return account;
     }
 

@@ -68,3 +68,24 @@ public sealed class RoleAssignment
     /// <summary>Người gán; <c>null</c> với phân công do seed/migration tạo.</summary>
     public Guid? GrantedBy { get; private set; }
 }
+
+/// <summary>Danh tính Google/Facebook đã liên kết với tài khoản (bảng <c>external_login</c>); một danh tính chỉ thuộc một tài khoản.</summary>
+public sealed class ExternalLogin
+{
+    /// <summary>Provider được hỗ trợ (spec §3.3).</summary>
+    public static readonly IReadOnlyList<string> Providers = ["google", "facebook"];
+
+    ExternalLogin() { }
+
+    internal ExternalLogin(string provider, string subject)
+    {
+        Provider = provider;
+        Subject = subject;
+    }
+
+    /// <summary>Mã provider: <c>google</c> hoặc <c>facebook</c>.</summary>
+    public string Provider { get; private set; } = "";
+
+    /// <summary>Id người dùng ổn định phía provider (<c>sub</c> của Google, <c>id</c> của Facebook).</summary>
+    public string Subject { get; private set; } = "";
+}
