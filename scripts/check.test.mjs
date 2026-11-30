@@ -67,8 +67,12 @@ test("#539 hợp đồng/client TS đổi → build backend + pnpm install + tes
     "dotnet build Minibox.slnx",
     "pnpm install --frozen-lockfile",
     "node --test contracts/tests/*.test.mjs",
+    "go vet ./...",
+    "go test ./...",
   ]);
   assert.equal(ciOutputs(sel).backend, true);
+  assert.equal(ciOutputs(sel).go, true, "tools/codegencheck kiểm spec sinh được Go");
+  assert.equal(select(["contracts/events/identity.AccountRegistered.v1.json"]).go, false);
 });
 
 test("#539 file không phân loại được → chạy toàn bộ như scripts/test.mjs", () => {
