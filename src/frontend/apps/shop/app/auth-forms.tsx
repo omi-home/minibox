@@ -100,7 +100,7 @@ const SocialButtons = ({ social = [] }: { social?: SocialProvider[] }) => {
         {t("auth.social.or")}
         <span className="h-px flex-1 bg-border" />
       </div>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-2">
         {social.map((p) => {
           const Icon = SOCIAL_ICONS[p];
           return (
