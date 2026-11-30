@@ -15,6 +15,13 @@ public interface IAccountRepository : IRepository<Account, Guid>
     /// <returns>Tài khoản, hoặc <c>null</c>.</returns>
     Task<Account?> FindByLoginAsync(string login, CancellationToken cancellationToken = default);
 
+    /// <summary>Tìm tài khoản đã liên kết danh tính provider.</summary>
+    /// <param name="provider">Mã provider.</param>
+    /// <param name="subject">Id người dùng phía provider.</param>
+    /// <param name="cancellationToken">Huỷ thao tác.</param>
+    /// <returns>Tài khoản, hoặc <c>null</c>.</returns>
+    Task<Account?> FindByExternalLoginAsync(string provider, string subject, CancellationToken cancellationToken = default);
+
     /// <summary>Tìm id tài khoản có link xác minh email đang chờ khớp bản băm token.</summary>
     /// <param name="tokenHash">SHA-256 của token (<see cref="EmailVerification.HashToken"/>).</param>
     /// <param name="cancellationToken">Huỷ thao tác.</param>

@@ -4,6 +4,7 @@ using Minibox.BuildingBlocks.Application;
 using Minibox.BuildingBlocks.Infrastructure.Persistence;
 using Minibox.Identity.Application.Abstractions;
 using Minibox.Identity.Infrastructure.Integrations.Email;
+using Minibox.Identity.Infrastructure.Integrations.Social;
 using Minibox.Identity.Infrastructure.Messaging;
 using Minibox.Identity.Infrastructure.Persistence;
 using Minibox.Identity.Infrastructure.Security;
@@ -60,5 +61,40 @@ public static class InfrastructureSetup
             "fake" => services.AddSingleton<FakeEmailSender>().AddSingleton<IEmailSender>(sp => sp.GetRequiredService<FakeEmailSender>()),
             var other => throw new InvalidOperationException($"Email:Provider không hỗ trợ: {other}"),
         };
+    }
+
+    /// <summary>Đăng ký provider đăng nhập xã hội theo <c>Auth:Social:Google:Provider</c> và <c>Auth:Social:Facebook:Provider</c>: bỏ trống = tắt,
+    /// <c>google</c>/<c>facebook</c> = provider thật (cần <c>…:ClientId</c>, <c>…:ClientSecret</c>), <c>fake</c> = dev/test.</summary>
+    /// <param name="services">DI container.</param>
+    /// <param name="configuration">Cấu hình.</param>
+    /// <param name="production">Môi trường production: từ chối khởi động nếu provider bật mà trỏ fake (spec §7.3).</param>
+    /// <returns><paramref name="services"/>.</returns>
+    /// <exception cref="InvalidOperationException">Provider lạ, thiếu client id/secret, hoặc <c>fake</c> ở production.</exception>
+    public static IServiceCollection AddIdentitySocialLogin(this IServiceCollection services, IConfiguration configuration, bool production)
+    {
+        HttpClient? http = null;
+        foreach (var (section, name) in new[] { ("Google", "google"), ("Facebook", "facebook") })
+        {
+            var prefix = $"Auth:Social:{section}";
+            var provider = configuration[$"{prefix}:Provider"];
+            if (string.IsNullOrEmpty(provider))
+                continue;
+            if (provider == "fake")
+            {
+                if (production)
+                    throw new InvalidOperationException($"{prefix}:Provider=fake bị cấm ở production (spec §7.3).");
+                services.AddSingleton<IExternalIdentityProvider>(new FakeExternalIdentityProvider(name));
+                continue;
+            }
+            if (provider != name)
+                throw new InvalidOperationException($"{prefix}:Provider không hỗ trợ: {provider}");
+            var clientId = configuration[$"{prefix}:ClientId"] is { Length: > 0 } id ? id : throw new InvalidOperationException($"Thiếu {prefix}:ClientId");
+            var secret = configuration[$"{prefix}:ClientSecret"] is { Length: > 0 } s ? s : throw new InvalidOperationException($"Thiếu {prefix}:ClientSecret");
+            http ??= new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+            services.AddSingleton<IExternalIdentityProvider>(name == "google"
+                ? new GoogleIdentityProvider(http, clientId, secret)
+                : new FacebookIdentityProvider(http, clientId, secret));
+        }
+        return services;
     }
 }

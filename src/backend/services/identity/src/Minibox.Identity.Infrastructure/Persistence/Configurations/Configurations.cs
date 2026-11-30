@@ -68,6 +68,16 @@ public sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
             a.HasKey("AccountId", nameof(RoleAssignment.RoleId), nameof(RoleAssignment.Scope));
         });
         builder.Navigation(x => x.Assignments).HasField("_assignments");
+        builder.OwnsMany(x => x.ExternalLogins, l =>
+        {
+            l.ToTable("external_login");
+            l.WithOwner().HasForeignKey("AccountId");
+            l.Property<Guid>("AccountId").HasColumnName("account_id");
+            l.Property(x => x.Provider).HasColumnName("provider");
+            l.Property(x => x.Subject).HasColumnName("subject");
+            l.HasKey(nameof(ExternalLogin.Provider), nameof(ExternalLogin.Subject));
+        });
+        builder.Navigation(x => x.ExternalLogins).HasField("_externalLogins");
     }
 }
 

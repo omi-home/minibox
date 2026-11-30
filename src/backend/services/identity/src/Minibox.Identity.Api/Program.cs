@@ -48,6 +48,7 @@ builder.Services
     .AddIdentityApplication()
     .AddIdentityInfrastructure(appConnection)
     .AddIdentityEmail(builder.Configuration, builder.Environment.IsProduction())
+    .AddIdentitySocialLogin(builder.Configuration, builder.Environment.IsProduction())
     .AddMediator(options =>
     {
         options.ServiceLifetime = ServiceLifetime.Scoped;

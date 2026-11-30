@@ -59,6 +59,8 @@ public sealed class IdentityHost : IAsyncDisposable
             .UseSetting("ConnectionStrings:RabbitMq", RabbitMq)
             .UseSetting("Jwt:Issuer", "http://localhost")
             .UseSetting("Email:Provider", "fake")
+            .UseSetting("Auth:Social:Google:Provider", "fake")
+            .UseSetting("Auth:Social:Facebook:Provider", "fake")
             .UseSetting("Mfa:EncryptionKey", Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)))
             .ConfigureTestServices(s => services?.Invoke(s)));
         _apis.Add(api);

@@ -13,6 +13,7 @@ using Minibox.Identity.Application.Features.Sessions;
 using Minibox.Identity.Application.Features.Sessions.Commands.Login;
 using Minibox.Identity.Application.Features.Sessions.Commands.Logout;
 using Minibox.Identity.Application.Features.Sessions.Commands.RefreshSession;
+using Minibox.Identity.Application.Features.Sessions.Commands.SocialLogin;
 
 namespace Minibox.Identity.Api.Endpoints.Auth;
 
@@ -21,6 +22,13 @@ namespace Minibox.Identity.Api.Endpoints.Auth;
 /// <param name="Password">Mật khẩu.</param>
 /// <param name="Ip">IP người dùng cuối mà BFF thấy (dùng để giới hạn đăng nhập sai).</param>
 public sealed record LoginRequest(string Identifier, string Password, string Ip);
+
+/// <summary>Thân request đăng nhập Google/Facebook do BFF gửi sau khi provider chuyển hướng về.</summary>
+/// <param name="Provider">Mã provider (<c>google</c>, <c>facebook</c>).</param>
+/// <param name="Code">Authorization code provider trả về.</param>
+/// <param name="CodeVerifier">PKCE code verifier BFF giữ từ lúc bắt đầu.</param>
+/// <param name="RedirectUri">Redirect URI đã dùng khi xin code.</param>
+public sealed record SocialLoginRequest(string Provider, string Code, string CodeVerifier, string RedirectUri);
 
 /// <summary>Thân request đăng ký tài khoản khách.</summary>
 /// <param name="Email">Email; cần ít nhất một trong email/username.</param>
@@ -88,6 +96,9 @@ public static class AuthEndpoints
             (await sender.Send(new ResetPassword(body.Token, body.Password), ct)).ToHttpResult()).Produces(StatusCodes.Status204NoContent);
         auth.MapPost("login", async (LoginRequest body, ISender sender, CancellationToken ct) =>
             (await sender.Send(new Login(body.Identifier, body.Password, body.Ip), ct)).ToHttpResult()).Produces<TokenResponse>();
+        // Google/Facebook (spec §3.3): email mới tạo tài khoản; email đã có tài khoản trả 409, không tự gộp.
+        auth.MapPost("social/login", async (SocialLoginRequest body, ISender sender, CancellationToken ct) =>
+            (await sender.Send(new SocialLogin(body.Provider, body.Code, body.CodeVerifier, body.RedirectUri), ct)).ToHttpResult()).Produces<TokenResponse>();
         // Yếu tố thứ hai và xác thực lại: tài khoản lấy từ access token (sub), không từ body; phiên cũ (chỉ pwd) bị thu hồi.
         auth.MapPost("mfa/verify", [AllowWithoutMfa] async (MfaVerifyRequest body, ISender sender, CancellationToken ct) =>
             (await sender.Send(new VerifyMfa(body.Code, body.RefreshToken), ct)).ToHttpResult()).RequireAuthorization().Produces<TokenResponse>();

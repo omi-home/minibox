@@ -9,7 +9,8 @@ RUN npm i -g pnpm@12.23.0
 WORKDIR /frontend
 COPY src/frontend .
 RUN pnpm install --frozen-lockfile && pnpm -C "apps/${APP}" build \
-    && cp -r "apps/${APP}/.next/static" "apps/${APP}/.next/standalone/apps/${APP}/.next/static"
+    && cp -r "apps/${APP}/.next/static" "apps/${APP}/.next/standalone/apps/${APP}/.next/static" \
+    && if [ -d "apps/${APP}/public" ]; then cp -r "apps/${APP}/public" "apps/${APP}/.next/standalone/apps/${APP}/public"; fi
 
 FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
 ARG APP

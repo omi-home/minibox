@@ -1,6 +1,6 @@
 /**
  * Chuỗi màn xác thực của khách (namespace `shop`, key `auth.*`): bản tiếng Việt làm mặc định khi localization chưa có key hoặc
- * tạm lỗi. Bản xuất bản (vi, en) seed ở database/schemas/localization/scripts/migrations/0007_shop-auth-messages.sql, sửa được ở
+ * tạm lỗi. Bản xuất bản (vi, en) seed ở database/schemas/localization/scripts/migrations/0007_shop-auth-messages.sql (+ 0008 đăng nhập xã hội, 0009 rút gọn gợi ý), sửa được ở
  * trang Bản dịch của admin. Module thường (không "use client") để Server Component cũng đọc được; `auth-copy.test.ts` giữ bản vi của seed khớp bảng này.
  */
 export const AUTH_TEXT = {
@@ -30,9 +30,9 @@ export const AUTH_TEXT = {
   "auth.register.description": "Chỉ cần email và mật khẩu. Minibox gửi mã xác minh tới email của bạn.",
   "auth.register.email": "Email",
   "auth.register.username": "Tên đăng nhập (không bắt buộc)",
-  "auth.register.usernameHint": "3 đến 50 ký tự gồm chữ, số, dấu chấm, gạch dưới hoặc gạch ngang.",
+  "auth.register.usernameHint": "3 đến 50 ký tự: chữ, số, dấu chấm, gạch dưới, gạch ngang.",
   "auth.register.password": "Mật khẩu",
-  "auth.register.passwordHint": "Ít nhất 10 ký tự. Một cụm từ dễ nhớ vừa an toàn vừa dễ gõ.",
+  "auth.register.passwordHint": "Ít nhất 10 ký tự.",
   "auth.register.submit": "Tạo tài khoản",
   "auth.register.haveAccount": "Đã có tài khoản?",
   "auth.register.login": "Đăng nhập",
@@ -92,6 +92,15 @@ export const AUTH_TEXT = {
   "auth.error.Identity.EmailVerificationThrottled": "Đã gửi lại mã nhiều lần. Vui lòng đợi ít phút rồi thử lại.",
   "auth.error.Identity.InvalidPasswordReset": "Link đặt lại đã hết hạn hoặc đã được dùng. Hãy yêu cầu link mới.",
   "auth.error.Identity.PasswordResetThrottled": "Đã yêu cầu nhiều lần. Vui lòng đợi ít phút rồi thử lại.",
+  "auth.social.or": "hoặc",
+  "auth.social.google": "Tiếp tục với Google",
+  "auth.social.facebook": "Tiếp tục với Facebook",
+  "auth.error.Identity.SocialLoginFailed": "Đăng nhập qua Google/Facebook chưa thành công. Vui lòng thử lại.",
+  "auth.error.Identity.SocialEmailUnverified": "Tài khoản Google/Facebook này chưa có email đã xác minh. Hãy đăng ký bằng email và mật khẩu.",
+  "auth.error.Identity.SocialEmailTaken": "Email này đã có tài khoản Minibox. Hãy đăng nhập bằng email và mật khẩu.",
+  "auth.error.Identity.SocialProviderUnavailable": "Cách đăng nhập này đang tạm tắt. Hãy dùng email và mật khẩu.",
+  "auth.error.oauth_state": "Phiên đăng nhập đã hết hạn. Vui lòng thử lại.",
+  "auth.error.oauth_denied": "Bạn chưa cho phép Minibox dùng tài khoản này. Vui lòng thử lại nếu muốn tiếp tục.",
   "auth.error.unauthenticated": "Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.",
   "auth.error.unknown": "Có lỗi xảy ra. Vui lòng thử lại.",
 } as const;

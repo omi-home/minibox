@@ -87,3 +87,25 @@ public interface IAccountPreferencesReadService
     /// <returns>Tùy chọn; <c>null</c> nếu tài khoản không tồn tại.</returns>
     Task<PreferencesDto?> GetAsync(Guid accountId, CancellationToken cancellationToken = default);
 }
+
+/// <summary>Danh tính provider xác nhận sau khi đổi code.</summary>
+/// <param name="Subject">Id người dùng ổn định phía provider.</param>
+/// <param name="Email">Email provider trả về, hoặc <c>null</c>.</param>
+/// <param name="EmailVerified">Provider khẳng định email đã xác minh.</param>
+public sealed record ExternalIdentity(string Subject, string? Email, bool EmailVerified);
+
+/// <summary>Cổng đăng nhập xã hội (spec §3.3, §7.3): đổi authorization code + PKCE verifier lấy danh tính ở provider. Mỗi provider đang
+/// bật đăng ký một bản; dev/test dùng fake, production từ chối fake.</summary>
+public interface IExternalIdentityProvider
+{
+    /// <summary>Mã provider (<c>google</c>, <c>facebook</c>).</summary>
+    string Name { get; }
+
+    /// <summary>Đổi code lấy danh tính (code chỉ dùng được một lần).</summary>
+    /// <param name="code">Authorization code provider trả cho BFF.</param>
+    /// <param name="codeVerifier">PKCE code verifier BFF giữ từ lúc bắt đầu.</param>
+    /// <param name="redirectUri">Redirect URI đã dùng khi xin code (provider đối chiếu).</param>
+    /// <param name="cancellationToken">Huỷ thao tác.</param>
+    /// <returns>Danh tính; <c>null</c> khi provider từ chối hoặc không gọi được.</returns>
+    Task<ExternalIdentity?> ExchangeAsync(string code, string codeVerifier, string redirectUri, CancellationToken cancellationToken = default);
+}

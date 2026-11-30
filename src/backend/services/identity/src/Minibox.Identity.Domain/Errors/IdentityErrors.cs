@@ -82,6 +82,21 @@ public static class IdentityErrors
     /// <summary>Thao tác cần người gọi đã đăng nhập (claim <c>sub</c> là id tài khoản).</summary>
     public static readonly Error Unauthenticated = Error.Unauthorized("Identity.Unauthenticated", "Cần đăng nhập.");
 
+    /// <summary>Provider đăng nhập xã hội không được hỗ trợ hoặc chưa bật ở môi trường này.</summary>
+    public static readonly Error SocialProviderUnavailable =
+        Error.NotFound("Identity.SocialProviderUnavailable", "Phương thức đăng nhập này chưa được bật.");
+
+    /// <summary>Provider từ chối code (sai, hết hạn, đã dùng, sai PKCE verifier) hoặc không gọi được provider.</summary>
+    public static readonly Error SocialLoginFailed = Error.Unauthorized("Identity.SocialLoginFailed", "Đăng nhập qua tài khoản liên kết không thành công, hãy thử lại.");
+
+    /// <summary>Provider không trả email đã xác minh nên không tạo được tài khoản.</summary>
+    public static readonly Error SocialEmailUnverified =
+        Error.Validation("Identity.SocialEmailUnverified", "Tài khoản liên kết chưa có email đã xác minh.");
+
+    /// <summary>Email provider trả về đã thuộc một tài khoản có sẵn: không tự gộp, phải xác minh để liên kết (spec §3.3).</summary>
+    public static readonly Error SocialEmailTaken =
+        Error.Conflict("Identity.SocialEmailTaken", "Email này đã có tài khoản; hãy đăng nhập tài khoản đó để liên kết.");
+
     /// <summary>Tài khoản, vai trò hoặc phân công cần thu hồi không tồn tại.</summary>
     public static readonly Error AssignmentNotFound = Error.NotFound("Identity.AssignmentNotFound", "Không tìm thấy tài khoản, vai trò hoặc phân công.");
 

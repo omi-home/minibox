@@ -2,9 +2,11 @@
 import { Alert, Box, BrandScene, Button, CubeLoader, Input, Logo, PasswordInput, RegionMenu, type ThemeMode, ThemeToggle } from "@minibox/ui";
 import GB from "country-flag-icons/react/3x2/GB";
 import VN from "country-flag-icons/react/3x2/VN";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { SocialProvider } from "../lib/oauth";
 import { type AuthTextKey, pathFor, useAuthText } from "./auth-text";
 import { PERK_COUNT, PrintProvider, PrintStage, useFlyOut, usePrint } from "./print-box";
 
@@ -80,6 +82,53 @@ const Switch = ({ question, href, label }: { question: AuthTextKey; href: string
       {t(question)} <TextLink href={href}>{t(label)}</TextLink>
     </p>
   );
+};
+
+
+/**
+ * Nút "Tiếp tục với Google/Facebook" dưới form chính (nút phụ, spec §3.3): link thường tới BFF bắt đầu OAuth2 + PKCE, kèm locale để
+ * quay về đúng ngôn ngữ. Không hiện gì khi chưa bật provider nào.
+ */
+const SocialButtons = ({ social = [] }: { social?: SocialProvider[] }) => {
+  const t = useAuthText();
+  if (social.length === 0) return null;
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-3 text-xs text-muted" aria-hidden>
+        <span className="h-px flex-1 bg-border" />
+        {t("auth.social.or")}
+        <span className="h-px flex-1 bg-border" />
+      </div>
+      <div className="grid gap-2">
+        {social.map((p) => {
+          return (
+            <Button key={p} asChild variant="secondary" className="w-full">
+              <a href={`/api/auth/oauth/${p}?locale=${encodeURIComponent(t.locale)}`}>
+                {/* Logo chính thức của provider (asset thương hiệu giữ nguyên màu gốc, không theo token giao diện). */}
+                <Image src={`/brand/${p}.svg`} alt="" width={20} height={20} className="size-5 shrink-0" />
+                {t(`auth.social.${p}`)}
+              </a>
+            </Button>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+const readRedirectError = () => new URLSearchParams(window.location.search).get("loi");
+
+/** Lỗi BFF gắn vào `?loi=` khi chuyển về từ provider, đã dịch; `clear` xoá tham số khỏi URL (khi khách thử lại) để lỗi cũ biến mất. */
+const useRedirectError = () => {
+  const t = useAuthText();
+  const code = useSyncExternalStore(noop, readRedirectError, () => null);
+  const clear = () => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("loi")) return;
+    url.searchParams.delete("loi");
+    window.history.replaceState(null, "", url.pathname + url.search);
+  };
+  return { error: code ? t.error(code) : undefined, clear };
 };
 
 /** Lựa chọn hiển thị đọc ở server: giao diện từ cookie, các ngôn ngữ đang bật. */
@@ -179,11 +228,13 @@ export const AuthCard = (props: AuthCardProps) => (
 );
 
 /**
- * Form đăng ký tài khoản khách: email, tên đăng nhập (không bắt buộc), mật khẩu; xong thì sang trang nhập mã xác minh.
+ * Form đăng ký tài khoản khách: email, tên đăng nhập (không bắt buộc), mật khẩu; xong thì sang trang nhập mã xác minh. Bên dưới là
+ * nút đăng ký nhanh bằng Google/Facebook đang bật.
  *
+ * @param props - `social` là các provider đăng nhập xã hội đang bật.
  * @returns Form đăng ký.
  */
-export const RegisterForm = () => {
+export const RegisterForm = ({ social }: { social?: SocialProvider[] }) => {
   const t = useAuthText();
   const eye = useEye();
   const router = useRouter();
@@ -228,21 +279,26 @@ export const RegisterForm = () => {
           {t("auth.register.submit")}
         </Button>
       </form>
+      <SocialButtons social={social} />
       <Switch question="auth.register.haveAccount" href="/dang-nhap" label="auth.register.login" />
     </div>
   );
 };
 
 /**
- * Form đăng nhập bằng email/tên đăng nhập và mật khẩu; tài khoản đã bật MFA thì sang bước nhập mã.
+ * Form đăng nhập bằng email/tên đăng nhập và mật khẩu; tài khoản đã bật MFA thì sang bước nhập mã. Bên dưới là nút Google/Facebook
+ * đang bật; lỗi khi chuyển về từ provider hiện ở đầu form.
  *
+ * @param props - `social` là các provider đăng nhập xã hội đang bật.
  * @returns Form đăng nhập.
  */
-export const LoginForm = () => {
+export const LoginForm = ({ social }: { social?: SocialProvider[] }) => {
   const t = useAuthText();
   const eye = useEye();
   const router = useRouter();
+  const redirect = useRedirectError();
   const { busy, ready, error, submit } = useSubmit(async (form) => {
+    redirect.clear();
     const { ok, data } = await postJson<{ mfaRequired?: boolean }>("login", { identifier: form.get("identifier"), password: form.get("password") });
     if (!ok) return data.code;
     router.replace(t.path(data.mfaRequired ? "/dang-nhap/xac-thuc" : "/"));
@@ -250,6 +306,7 @@ export const LoginForm = () => {
   });
   return (
     <div className="space-y-6" data-fly-group>
+      {redirect.error && <Alert tone="danger" title={redirect.error} />}
       <form method="post" onSubmit={submit} className="space-y-5">
         <Input label={t("auth.login.identifier")} name="identifier" autoComplete="username" autoFocus required />
         <div className="space-y-1">
@@ -262,6 +319,7 @@ export const LoginForm = () => {
           {t("auth.login.submit")}
         </Button>
       </form>
+      <SocialButtons social={social} />
       <Switch question="auth.login.noAccount" href="/dang-ky" label="auth.login.register" />
     </div>
   );
