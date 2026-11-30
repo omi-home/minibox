@@ -75,7 +75,7 @@ test("ac217_1 action ghim theo commit SHA, dependabot nâng github-actions", () 
   assert.match(readFileSync(join(root, ".github", "dependabot.yml"), "utf8"), /package-ecosystem: github-actions/);
 });
 
-test("ac217_1 compose ci: image app build tại chỗ từ Dockerfile, chỉ admin mở cổng trên 127.0.0.1", () => {
+test("ac217_1 compose ci: image app build tại chỗ từ Dockerfile, chỉ admin, shop và Mailpit (smoke #514) mở cổng trên 127.0.0.1", () => {
   const c = JSON.parse(execFileSync("docker", [...composeArgs("ci"), "config", "--format", "json"], { cwd: root, encoding: "utf8" }));
   assert.equal(c.name, "minibox-ci");
   for (const svc of ["backend-identity", "backend-localization", "backend-catalog", "backend-content", "frontend-admin", "frontend-shop"]) {
@@ -83,5 +83,5 @@ test("ac217_1 compose ci: image app build tại chỗ từ Dockerfile, chỉ adm
     assert.ok(c.services[svc].healthcheck?.test, `${svc} thiếu healthcheck`);
   }
   const published = Object.entries(c.services).filter(([, s]) => s.ports?.length).map(([n, s]) => [n, s.ports.map((p) => p.host_ip)]);
-  assert.deepEqual(published, [["frontend-admin", ["127.0.0.1"]]]);
+  assert.deepEqual(published, [["frontend-admin", ["127.0.0.1"]], ["frontend-shop", ["127.0.0.1"]], ["infra-mailpit", ["127.0.0.1"]]]);
 });
