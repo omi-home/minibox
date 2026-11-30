@@ -4,18 +4,19 @@ Nguồn sự thật: `docs/technical-spec.md` (kỹ thuật), `docs/business-req
 
 ## Comment tài liệu (spec §8.7)
 
-- **Backend** (`src/backend`, project không phải `*.Tests`): Microsoft XML documentation cho mọi type/member `public`/`protected` — `<summary>`, `<param>`/`<typeparam>`, `<returns>`, `<exception>`, `<see cref>`/`<inheritdoc/>`. Thiếu hoặc sai là lỗi build (CS1591, CS1572/CS1573/CS1574).
+- **Backend Go** (`src/backend/**/*.go`, gói không phải test): doc comment cho mọi identifier exported và `// Package …` cho mỗi gói; câu đầu bắt đầu bằng tên identifier, nêu điều kiện, lỗi trả về (mã `apperr`). `revive` trong CI chặn thiếu comment. Mã .NET còn lại (đến #610) giữ chuẩn XML documentation cũ.
 - **Frontend** (`src/frontend`): TSDoc cho mọi export — câu tóm tắt, `@param name - mô tả`, `@returns`, `@throws`, `@remarks`/`@example`. `pnpm lint` chặn thiếu comment và sai cú pháp TSDoc.
 - Viết tiếng Việt, nói ý nghĩa/hợp đồng chứ không lặp tên hay kiểu. Không bắt buộc với test và file cấu hình.
 
-## Kiến trúc backend (spec §5.1–§5.4, §4.5)
+## Kiến trúc backend Go (spec §1.1, §4.5, §5.1–§5.4, CR #595)
 
-- Khung chuẩn = template `src/backend/templates/minibox-service` (`dotnet new minibox-service -n <Tên> -o services/<tên>`); đặt code theo bảng §5.2.
-- `Program.cs` chỉ đăng ký + map: endpoint ở `Api/Endpoints/<Tên>/` (request → command/query → `ISender.Send` → `.ToHttpResult()`), không dùng Infrastructure/Domain.
-- Handler chỉ ở `Application/Features/<Tên>/{Commands,Queries}/…`; port ở `Application/Abstractions/`; Infrastructure chỉ cài port, `DbContext`, `Configurations/`, setup.
-- Command qua aggregate + repository, pipeline Mediator lo validation → quyền → transaction/outbox/audit → idempotency (không `SaveChanges`/transaction tay); query qua read service `AsNoTracking` + `Select` ra DTO.
-- SQL thô chỉ qua `FromSql`/`ExecuteSql` có tham số; cấm `FromSqlRaw`/`ExecuteSqlRaw`.
-- `ArchitectureTests` (`DependencyRules` + `StructureRules`) và test repo chặn vi phạm.
+- Một module `src/backend/go.mod`. Khung chuẩn = template `src/backend/templates/service` (`go run ./tools/newservice -n <svc>`): `services/<svc>/{cmd, contracts, internal/{domain, app, store, api}}`.
+- `cmd/<svc>/main.go` chỉ ghép + chạy. `internal/api` mỏng (cài interface sinh từ `contracts/openapi/<svc>.yaml`), không import `store`. Handler nghiệp vụ ở `internal/app/{command,query}`; port ở `internal/app/ports.go`; `internal/store` chỉ cài port bằng pgx + sqlc.
+- Command: aggregate + repository + `uow.Do` (dữ liệu + outbox + audit một transaction, không commit tay); query: read sqlc chiếu thẳng ra DTO. Không mediator, không ORM.
+- Chỉ query có tham số; cấm ghép chuỗi vào SQL (`gosec` chặn).
+- Next.js chỉ gọi BFF (`bff-shop`, `bff-admin`); BFF giữ phiên, không chứa nghiệp vụ. Gateway chỉ nhận webhook bên thứ ba.
+- `internal/` của Go + `tools/archtest` chặn vi phạm luật import.
+- Đang chuyển (CR #595): mã .NET còn lại chỉ sửa lỗi, không thêm tính năng cho service đã có task port; gỡ ở #610.
 
 ## Component React
 

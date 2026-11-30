@@ -8,29 +8,47 @@ Tài liệu này chốt các quyết định kỹ thuật để triển khai BRD
 
 | # | Chủ đề | Quyết định |
 |---|---|---|
-| D1 | Stack | Backend .NET 10, frontend Next.js (bản ổn định mới nhất lúc khởi tạo, ghim lockfile), PostgreSQL 18, monorepo |
+| D1 | Stack | Backend Go (bản ổn định mới nhất lúc khởi tạo, ghim trong `go.mod`), frontend Next.js (bản ổn định mới nhất lúc khởi tạo, ghim lockfile), PostgreSQL 18, monorepo (CR #595) |
 | D2 | Ranh giới | 12 microservice theo miền BRD (thêm `localization`, CR #387), mỗi service một schema + role DB riêng |
-| D3 | Giao tiếp | REST đồng bộ cho truy vấn; lệnh/sự kiện qua RabbitMQ với transactional outbox/inbox (Wolverine); saga đặt hàng do `order` điều phối |
-| D4 | Xác thực | Identity tự xây (không dùng ASP.NET Core Identity), tự cấp JWT + refresh token; MFA TOTP bắt buộc cho nhân viên |
+| D3 | Giao tiếp | REST đồng bộ cho truy vấn; lệnh/sự kiện qua RabbitMQ với transactional outbox/inbox tự viết trong `pkg/` (CR #595); saga đặt hàng do `order` điều phối |
+| D4 | Xác thực | Identity tự xây (không dùng IdP/thư viện identity có sẵn), tự cấp JWT + refresh token; MFA TOTP bắt buộc cho nhân viên |
 | D5 | Phân quyền | Quyền + phạm vi farm/kho nằm trong access token 5 phút; thư viện kiểm tra dùng chung |
-| D6 | Frontend | 2 app Next.js App Router (`shop`, `admin`) làm BFF; không có API gateway; client TS sinh từ OpenAPI |
+| D6 | Frontend, BFF, gateway | 2 app Next.js App Router (`shop`, `admin`) chỉ làm UI/SSR; mỗi app một BFF Go (`bff-shop`, `bff-admin`) giữ phiên và gộp dữ liệu; client TS sinh từ OpenAPI của BFF; một `gateway` Go chỉ nhận chiều vào từ bên thứ ba, dựng khi có webhook bên ngoài đầu tiên (CR #595, §1.1) |
 | D7 | File | SeaweedFS (API S3) tự host, bucket và credential theo service, presigned URL |
 | D8 | Tìm kiếm | PostgreSQL `unaccent` + `pg_trgm` trong schema `catalog` |
-| D9 | Database as code | Bootstrap SQL idempotent + `database/schemas/<svc>/` tổ chức kiểu SQL Server Database Project (SQL trạng thái đích theo loại đối tượng + script DbUp có phiên bản); truy cập dữ liệu bằng EF Core + LINQ (Npgsql), không dùng EF migrations (CR #427) |
-| D10 | Kiến trúc mã | Clean Architecture, CQRS, Generic Repository, Generic Unit of Work, Mediator pipeline; luật phụ thuộc kiểm bằng architecture test |
+| D9 | Database as code | Bootstrap SQL idempotent + `database/schemas/<svc>/` tổ chức kiểu SQL Server Database Project (SQL trạng thái đích theo loại đối tượng + script migration có phiên bản, CR #427); migrator Go trong `pkg/migrate`; truy cập dữ liệu bằng pgx v5 + sqlc, chỉ query có tham số (CR #595) |
+| D10 | Kiến trúc mã | Clean Architecture theo cách viết Go: `services/<svc>/{cmd, contracts, internal/{domain, app, store, api}}`, CQRS (command qua aggregate + repository + `uow.Do`, query chiếu thẳng ra DTO), không mediator; luật phụ thuộc kiểm bằng `internal/` của Go + archtest (CR #595) |
 | D11 | Repo | Root sạch (không `package.json`/`node_modules`): code ở `src/frontend/`, `src/backend/`; `database/`, `contracts/`, `deploy/`, `scripts/` cùng cấp `src/` (CR #348) |
 | D12 | Môi trường | dev trên máy dev; staging + production trên homeserver Ubuntu bằng Docker Compose |
 | D13 | Deploy | Image trên GHCR; GitHub Actions vào tailnet (Tailscale) và SSH chạy script deploy; production qua Environment có owner duyệt |
 | D14 | Secret | File trên server ngoài repo, mount dạng Docker secret |
 | D15 | Observability | OpenTelemetry → Grafana LGTM (Loki, Tempo, Prometheus, Grafana) |
 | D16 | Backup | pgBackRest + WAL liên tục (PITR); restic cho file và secret; restore thử tự động hằng tuần |
-| D17 | Test | xUnit v3, Testcontainers, NetArchTest, oasdiff, Vitest, Playwright; lệnh chuẩn qua pnpm script ở root |
+| D17 | Test | `go test` + testcontainers-go + archtest, oasdiff, Vitest, Playwright; lệnh chuẩn `node scripts/*.mjs` ở root (CR #595) |
 | D18 | "Hợp đồng mẫu" M0 | Hợp đồng API/sự kiện mẫu (OpenAPI của `identity` + sự kiện `identity.AccountRegistered.v1`), không phải văn bản pháp lý |
 | D19 | Đa ngôn ngữ | Locale cấu hình trong DB (service `localization`), chuỗi UI từ API, nội dung dịch bằng `*_translation` ở service sở hữu; vi ở gốc `/`, locale khác `/<locale>/`; tiền tệ chỉ hiển thị, giao dịch VND (CR #387, §6.6) |
 
+**Chuyển .NET → Go (CR #595).** Tài liệu này mô tả trạng thái đích bằng Go. Việc chuyển đi dần theo kiểu strangler: nền Go (`pkg/`, migrator, outbox, template) → `localization` (pilot) → `identity` → `bff-admin`, `bff-shop` → `catalog`, `content`. Service từ M2 trở đi viết thẳng bằng Go. Trong lúc chuyển, mã .NET đang chạy giữ nguyên hành vi, hợp đồng (`contracts/`) và schema (`database/`), và bị gỡ hẳn ở task cuối của CR. Không viết tính năng mới bằng .NET cho service đã có task port.
+
 ## 1. Kiến trúc tổng thể và ranh giới service
 
-12 service .NET 10 sau Caddy (TLS) và hai app Next.js làm BFF. Chỉ Caddy mở ra ngoài; service chỉ nằm trong mạng nội bộ của môi trường.
+12 service Go sau Caddy (TLS), hai BFF Go và hai app Next.js chỉ làm UI. Chỉ Caddy mở ra ngoài; service, BFF và gateway chỉ nằm trong mạng nội bộ của môi trường.
+
+### 1.1 Topology
+
+```
+Internet ──► Caddy (TLS, định tuyến theo host)
+  shop.<domain>    /api/* ─► bff-shop  (Go)    /* ─► frontend-shop  (Next.js: UI + SSR)
+  admin.<domain>   /api/* ─► bff-admin (Go)    /* ─► frontend-admin (Next.js: UI)
+  hooks.<domain>          ─► gateway   (Go)   ◄── ngân hàng, hãng giao, hóa đơn điện tử, đối tác
+──────────────── mạng nội bộ ────────────────
+bff-* ──REST + token người dùng──► service      gateway ──lệnh qua RabbitMQ──► service sở hữu
+service ↔ RabbitMQ (outbox/inbox) ; service ──► schema PostgreSQL của mình
+```
+
+- **Next.js** chỉ render UI. Server Component/Action gọi BFF qua mạng nội bộ, chuyển tiếp cookie phiên. Trình duyệt gọi `/api/*` cùng origin. Next không giữ token, không gọi thẳng service.
+- **BFF** (`bff-shop`, `bff-admin`, mỗi app một BFF, không dùng chung) thiết kế API theo màn hình, không proxy y nguyên service. BFF giữ phiên (§3.2), chạy OAuth PKCE (§3.3), luồng step-up MFA (§3.5), gộp dữ liệu nhiều service (dashboard admin), ánh xạ `type` RFC 9457 sang thông báo theo locale (§6.5), sinh/chuyển tiếp `Idempotency-Key`, kiểm `Origin` chống CSRF (§6.6). BFF không chứa nghiệp vụ và không có schema DB, trừ bảng phiên nếu cần.
+- **Gateway** chỉ nhận chiều vào từ bên thứ ba (§7.3). Gọi ra ngoài vẫn do adapter của service sở hữu đảm nhận.
 
 | Service | Sở hữu (nguồn sự thật) | Xuất hiện từ |
 |---|---|---|
@@ -59,17 +77,10 @@ Quy tắc ranh giới:
 ### 2.1 Kênh
 
 - **REST đồng bộ** chỉ cho truy vấn (ví dụ `order` hỏi `catalog` giá/biến thể khi báo giá). Có timeout; chỉ retry GET. Không dùng REST để đổi trạng thái service khác.
-- **Lệnh/sự kiện qua RabbitMQ** bằng Wolverine (MIT). Bảng outbox/inbox nằm trong schema của service, ghi cùng transaction của `DbContext` (EF Core) với dữ liệu nghiệp vụ. Bảng của Wolverine được tạo bằng migration DbUp; tắt tự sinh DDL lúc khởi động (role runtime không có DDL).
+- **Lệnh/sự kiện qua RabbitMQ** bằng outbox/inbox tự viết trong `pkg/outbox`, `pkg/inbox` (CR #595). Bảng `outbox`/`inbox` nằm trong schema của service, tạo bằng migration, ghi cùng transaction pgx với dữ liệu nghiệp vụ (`uow.Do`). Relay đọc `outbox` bằng `SELECT … FOR UPDATE SKIP LOCKED` theo lô, publish bằng `amqp091-go` có publisher confirm, đánh dấu đã gửi sau khi broker xác nhận (at-least-once). Header message mang `message_id`, `traceparent`. Role runtime không có DDL.
 - Phía nhận khử trùng theo message id; mọi handler idempotent. Retry có backoff; quá số lần → dead-letter queue + cảnh báo + công cụ replay cho vai trò Kỹ thuật.
 - **Hợp đồng sự kiện**: JSON Schema có phiên bản trong `contracts/events/`; thay đổi phá vỡ phải tạo phiên bản mới (CI kiểm).
-- **Spike M0 (#188) — đạt, giữ Wolverine** (WolverineFx 6.65; test đã thay bằng spike #429):
-  - _(Lịch sử, đã thay bằng EF Core)_ Enlist: mở `NpgsqlConnection` + transaction bằng role app → `MessageContext.EnlistInOutboxAsync(new DatabaseEnvelopeTransaction(IMessageDatabase, tx))` → ghi Dapper với cùng `tx` → `PublishAsync` → `tx.CommitAsync()` → `FlushOutgoingMessagesAsync()`. Commit: dữ liệu + message tới RabbitMQ đúng một lần, outbox dọn sạch; rollback: không dữ liệu, không message.
-  - DDL: `((Weasel.Core.Migrations.IDatabase)IMessageStore).ToDatabaseScript()` sinh offline toàn bộ bảng Wolverine trong schema service → đưa vào migration DbUp chạy bằng migrator; runtime đặt `AutoBuildMessageStorageOnStartup = AutoCreate.None`, role app (chỉ DML) chạy được.
-  - Wolverine 6 tách bộ biên dịch runtime: cần `WolverineFx.RuntimeCompilation` hoặc codegen tĩnh (`codegen write` + `TypeLoadMode.Static`). Service production dùng codegen tĩnh (không kéo Roslyn vào image) — chốt ở #191.
-- **Outbox với EF Core (CR #427, spike #429) — đạt** (WolverineFx.EntityFrameworkCore 6.65.1 + Npgsql.EntityFrameworkCore.PostgreSQL 10.0.4, test `WolverineOutboxSpikeTests`):
-  - Đăng ký: `services.AddDbContextWithWolverineIntegration<TDb>(o => o.UseNpgsql(cs))` + `opts.UseEntityFrameworkCoreTransactions()`; `OnModelCreating` gọi `modelBuilder.MapWolverineEnvelopeStorage(schema)` để envelope là entity của cùng `DbContext`.
-  - Unit of Work: lấy `IDbContextOutbox<TDb>` (scoped) → `db.Database.BeginTransactionAsync()` → thay đổi entity + `outbox.PublishAsync(msg)` → `db.SaveChangesAsync()` (ghi dữ liệu **và** `wolverine_outgoing_envelopes` trong cùng transaction; kết nối khác chưa thấy) → `tx.CommitAsync()` → `outbox.FlushOutgoingMessagesAsync()`. Commit: dữ liệu + message tới RabbitMQ đúng một lần, outbox dọn sạch; rollback: không dữ liệu, không envelope, message không bao giờ được gửi. Không cần transaction tường minh thì `outbox.SaveChangesAndFlushMessagesAsync()` làm cả hai bước.
-  - DDL và quyền giữ như #188: `ToDatabaseScript()` sinh offline vào migration DbUp chạy bằng migrator, runtime `AutoBuildMessageStorageOnStartup = AutoCreate.None`, role app chỉ DML chạy được. EF Core không tạo/migrate schema (không `EnsureCreated`/`Migrate`).
+- **Lịch sử (.NET, thay bởi CR #595):** spike #188/#429 chốt Wolverine + EF Core outbox cho bản .NET. Bảng `wolverine_*` được thay bằng bảng `outbox`/`inbox` qua migration ở task chuyển outbox; xả hết message tồn trước khi chuyển.
 
 ### 2.2 Saga đặt hàng (`order` điều phối, trạng thái saga lưu trong schema `order`)
 
@@ -134,7 +145,7 @@ BFF chạy OAuth2 authorization code + PKCE với Google/Facebook rồi chuyển
 - **Vai trò**: tập mã quyền; seed 11 vai trò BRD §3 làm mẫu, sửa được.
 - **Phân công**: người + vai trò + phạm vi (`all` hoặc danh sách farm/kho); một người có nhiều phân công.
 - Token mang `perms` gom theo phạm vi, ví dụ `{"*":[…], "wh:2":[…], "farm:1":[…]}`.
-- Kiểm tra hai tầng: attribute trên endpoint (hành động) và `authz.Ensure(perm, scope)` trong handler sau khi tải bản ghi (phạm vi dữ liệu). Gọi API trực tiếp thiếu quyền → 403, không phụ thuộc menu.
+- Kiểm tra hai tầng: khai báo quyền trên route (middleware, hành động) và `authz.Ensure(perm, scope)` trong handler sau khi tải bản ghi (phạm vi dữ liệu). Gọi API trực tiếp thiếu quyền → 403, không phụ thuộc menu.
 - Đổi quyền → thu hồi refresh token của người đó; hiệu lực trong ≤ 5 phút. Thay đổi quyền, đăng nhập, thay đổi MFA ghi audit append-only.
 - Phân tách nhiệm vụ (người tạo ≠ người duyệt) và ngưỡng duyệt (CFG-23) do service nghiệp vụ áp dụng qua building blocks, bật/tắt theo loại nghiệp vụ (BRD §3).
 
@@ -154,7 +165,7 @@ BFF chạy OAuth2 authorization code + PKCE với Google/Facebook rồi chuyển
 
 `database/bootstrap/*.sql` idempotent (khối `DO`, `IF NOT EXISTS`), chạy bằng `db_admin`: tạo schema, role, extension, grant và `ALTER DEFAULT PRIVILEGES` để bảng mới của migrator tự cấp DML cho role app. Mật khẩu role chưa có được sinh ngẫu nhiên và ghi vào thư mục secret của môi trường. Lệnh: `node database/bootstrap/run.mjs <env> [--secrets <dir>]` (đẩy SQL vào psql của container `database-postgres`; file secret `<role>.password`, dev ở `deploy/dev/secrets/` đã .gitignore). Chỉ `catalog` được `USAGE` trên `extensions`. Bootstrap không `GRANT ... ON ALL TABLES` để không trả lại quyền mà migration đã thu hồi.
 
-### 4.4 Cấu trúc `database/schemas/<svc>/` và migration (DbUp)
+### 4.4 Cấu trúc `database/schemas/<svc>/` và migration
 
 Mỗi service (= một schema) một thư mục dưới `database/schemas/`, tổ chức theo kiểu SQL Server Database Project (SSDT). Không dùng `.sqlproj`/dacpac vì chúng chỉ chạy với SQL Server (CR #427). Tên thư mục trong repo viết thường-kebab (kể cả `stored-procedures/`, `pre-deployment/`); ý nghĩa giữ như SSDT.
 
@@ -172,18 +183,19 @@ database/schemas/<svc>/
 ```
 
 - Thư mục đối tượng (`tables/`, `views/`, `functions/`, `stored-procedures/`, `security/`) là **trạng thái đích**: một đối tượng một file, tên file = tên đối tượng, viết bằng `CREATE`. Chúng không được chạy khi deploy; dùng để đọc và review schema hiện tại. Mọi PR đổi schema phải sửa cả file trạng thái đích lẫn thêm script `migrations/`. Test `database/tests/state.test.mjs` chạy `scripts/` vào schema trống, `pg_dump --schema-only` (DDL + quyền), rồi dựng lại schema chỉ từ file trạng thái đích (functions → tables → views → stored-procedures → security) và so hai bản; lệch là fail, thông báo nêu dòng lệch. Dữ liệu tham chiếu (INSERT trong migration) không thuộc trạng thái đích. Thứ tự cột trong `CREATE TABLE` phải trùng thứ tự sau migration (cột `ADD COLUMN` nằm cuối).
-- Script `scripts/` được nhúng vào image của service (`EmbeddedResource`). Image có chế độ `--migrate` chạy bằng role migrator; thứ tự Pre-Deployment → Migrations → Post-Deployment, trong mỗi nhóm theo tên. Journal `<svc>.schema_versions` chỉ ghi script `migrations/`; chạy lại không đổi gì. Runner: `DbMigrator` (`Minibox.BuildingBlocks.Infrastructure.Migrations`); project Api đặt `<MiniboxService><svc></MiniboxService>` để `Directory.Build.props` nhúng `database/schemas/<svc>/scripts/**` với LogicalName giữ đường dẫn tương đối (`scripts/migrations/<file>.sql`…), và đầu `Program.cs` gọi `DbMigrator.RunIfRequested(args, "<svc>", typeof(Program).Assembly, ...)` (mỗi script một transaction; lỗi → exit 1).
-- Schema chỉ do DbUp tạo. Không dùng EF Core migrations, `EnsureCreated` hay tự sinh DDL lúc chạy.
+- Script `scripts/` được nhúng vào binary của service (`embed.FS`, đường dẫn tương đối giữ nguyên `scripts/migrations/<file>.sql`…). Binary có chế độ `--migrate` chạy bằng role migrator; thứ tự Pre-Deployment → Migrations → Post-Deployment, trong mỗi nhóm theo tên. Journal `<svc>.schema_versions` (bảng journal do DbUp tạo trước đây, dùng tiếp nguyên dạng để không chạy lại script cũ) chỉ ghi script `migrations/`; chạy lại không đổi gì. Runner: `pkg/migrate`; `main.go` gọi `migrate.RunIfRequested(args, "<svc>", scripts)` trước khi khởi động server (mỗi script một transaction; lỗi → exit 1) (CR #595).
+- Schema chỉ do migrator tạo. Không tự sinh DDL lúc chạy (kể cả bảng outbox/inbox).
 - Chỉ đi tiến, không có script down. Quay lui bằng migration mới; PITR là phương án cuối.
 - Thay đổi phá vỡ theo expand → migrate → contract để bản cũ vẫn chạy trong lúc deploy.
 
 ### 4.5 Truy cập dữ liệu và quy ước
 
-- EF Core + `Npgsql.EntityFrameworkCore.PostgreSQL`, truy vấn bằng LINQ trong repository/read service của layer Infrastructure (CR #427). Mỗi service một `DbContext` (`HasDefaultSchema("<svc>")`, ánh xạ `snake_case`), cấu hình entity bằng `IEntityTypeConfiguration<T>` trong `Persistence/Configurations/`. Mapping phải khớp DDL ở `database/schemas/<svc>/`; integration test chạy trên DB đã migrate để bắt lệch.
-- Project runtime không tham chiếu `Microsoft.EntityFrameworkCore.Design`/`Tools`; không có thư mục `migrations/` của EF.
-- Cập nhật có điều kiện và hàng loạt dùng `ExecuteUpdateAsync`/`ExecuteDeleteAsync` (vd. `Where(s => s.Available >= qty).ExecuteUpdateAsync(...)` cho §2.4). Chỉ dùng SQL thô khi LINQ không biểu diễn được (`FOR UPDATE`, `pg_advisory_xact_lock`, `ON CONFLICT`), qua `FromSql`/`ExecuteSql` có tham số; cấm `FromSqlRaw`/`ExecuteSqlRaw` nối chuỗi.
-- Tìm kiếm (§7.2) dùng `EF.Functions` của Npgsql (`ILike`, `TrigramsSimilarity`, `Unaccent`).
-- Tên `snake_case`; khóa chính UUIDv7 (`Guid.CreateVersion7()`); mã cho người đọc (SKU, số đơn, số phiếu) là cột riêng có unique, không dùng làm bằng chứng quyền truy cập.
+- **pgx v5 + sqlc** (CR #595): query viết bằng SQL trong `internal/store/queries/*.sql`, sqlc sinh code Go có kiểu vào `internal/store/db/` (không sửa tay). Cấu hình sqlc đọc schema từ `database/schemas/<svc>/tables/` nên query lệch DDL là lỗi sinh code; integration test chạy trên DB đã migrate để bắt lệch còn lại.
+- Chỉ dùng query có tham số (`$1`, `sqlc.arg`). Cấm ghép chuỗi vào SQL (`fmt.Sprintf`, `+`); tên định danh động (hiếm) phải qua allowlist và `pgx.Identifier.Sanitize`. CI chặn bằng lint (`gosec` G201/G202).
+- Cập nhật có điều kiện và hàng loạt viết thẳng SQL: `UPDATE … WHERE available >= $1 RETURNING …` cho §2.4; `FOR UPDATE`, `pg_advisory_xact_lock`, `ON CONFLICT` dùng trực tiếp trong query sqlc.
+- Tìm kiếm (§7.2) dùng `unaccent`, `similarity`, `ILIKE` trong query sqlc.
+- Không ORM, không query builder, không lộ `pgx.Tx`/`pgxpool` ra `internal/app` (app chỉ thấy port).
+- Tên `snake_case`; khóa chính UUIDv7 (`uuid.NewV7()` của `github.com/google/uuid`); mã cho người đọc (SKU, số đơn, số phiếu) là cột riêng có unique, không dùng làm bằng chứng quyền truy cập.
 - Tiền `bigint` (đồng); thời gian `timestamptz`; bảng sửa được có cột `version` (optimistic concurrency).
 - Không xóa mềm chung; đối tượng nghiệp vụ kết thúc bằng trạng thái (`archived`, `cancelled`…).
 - **Bảng chỉ ghi thêm** (audit, sổ tiền, sổ xu, lịch sử trạng thái, kết quả QC): `REVOKE UPDATE, DELETE` khỏi role app trong migration. Mẫu: `database/templates/append-only-table.sql`.
@@ -194,56 +206,72 @@ database/schemas/<svc>/
 
 Dữ liệu tham chiếu (vai trò mẫu, mã quyền) đi bằng migration. Dữ liệu demo ở `database/seed/demo/`, chỉ chạy khi `ENVIRONMENT` là `dev` hoặc `staging`; production từ chối (BRD §18). Lệnh: `ENVIRONMENT=<env> node database/seed/run.mjs [env]` — nạp `database/seed/demo/*.sql` theo tên trong một transaction; `ENVIRONMENT` thiếu/lạ hoặc khác tham số cũng bị từ chối.
 
-## 5. Kiến trúc mã (Clean Architecture)
+## 5. Kiến trúc mã (Clean Architecture theo cách viết Go, CR #595)
 
-### 5.1 Một service = 5 project, phụ thuộc hướng vào trong
+### 5.1 Một service = một thư mục, phụ thuộc hướng vào trong
 
 ```
 src/backend/services/<svc>/
-  src/Minibox.<Svc>.Domain/          # không phụ thuộc gì
-  src/Minibox.<Svc>.Application/     # → Domain, BuildingBlocks.Application
-  src/Minibox.<Svc>.Infrastructure/  # → Application (EF Core, Wolverine, S3, adapter)
-  src/Minibox.<Svc>.Api/             # → Application, Infrastructure (composition root, endpoint, --migrate)
-  src/Minibox.<Svc>.Contracts/       # integration event/message công khai, không phụ thuộc gì
-  tests/{UnitTests, IntegrationTests, ArchitectureTests}/
+  cmd/<svc>/main.go        # composition root: đọc cấu hình, --migrate, dựng pool/broker, ghép port → app → api, chạy server + relay outbox
+  contracts/               # integration event/message công khai (struct + tên/phiên bản), không import gói nào của repo
+  internal/domain/         # aggregate, entity, value object, domain event, máy trạng thái, lỗi có mã; chỉ import pkg/{money,apperr,...} thuần
+  internal/app/            # command/<lệnh>.go, query/<truy vấn>.go, ports.go (interface repository/read/adapter); import domain + pkg
+  internal/store/          # cài port: queries/*.sql + db/ (sqlc sinh), repository, read query; adapter ngoài ở internal/integrations/<provider>/ (kèm fake)
+  internal/api/            # handler HTTP mỏng cài interface sinh từ OpenAPI (gen/), ánh xạ lỗi → RFC 9457; import app (+ contracts)
+  internal/consumer/       # handler message RabbitMQ (khi có), mỏng như api
 ```
 
-Service khác chỉ được tham chiếu `*.Contracts`. `ArchitectureTests` (NetArchTest) kiểm luật phụ thuộc giữa layer và giữa service; vi phạm làm CI fail. Template `dotnet new minibox-service` (trong `src/backend/templates/`) sinh đủ khung cho service mới theo §5.2: 5 project + 3 project test, mẫu `Sample` đi trọn đường (endpoint ở `Api/Endpoints/` → command/query qua pipeline Mediator đủ behavior §5.4 → handler ở `Application/Features/` → repository EF/read service LINQ ở `Infrastructure/Persistence/`), Wolverine outbox, và `database/schemas/<svc>/` kiểu SSDT với migration mẫu + bảng `audit_log`, `idempotency_key`, outbox Wolverine. `ArchitectureTests` gọi `DependencyRules` (phụ thuộc giữa layer/service) và `StructureRules` (cấu trúc trong layer §5.2).
-
-### 5.2 Bên trong layer
-
-| Layer | Nội dung |
+| Gói | Được import |
 |---|---|
-| Domain | `Aggregates/<Tên>/` (aggregate root, entity, value object, domain event, máy trạng thái), `Services/`, `Errors/` |
-| Application | `Features/<Tên>/Commands/<Lệnh>/` (command + handler + validator), `Features/<Tên>/Queries/<Truy vấn>/` (query + handler + DTO), `Abstractions/` (port: repository riêng, read service, adapter ngoài), `Behaviors/` riêng nếu có |
-| Infrastructure | `Persistence/` (`<Svc>DbContext`, `Configurations/`, repository EF Core, read service LINQ), `Messaging/` (Wolverine, consumer), `Storage/` (S3), `Integrations/<Provider>/` (adapter + fake) |
-| Api | `Endpoints/<Tên>/` (Minimal API mỏng: request → command/query → kết quả), `Program.cs`, cấu hình auth/OpenAPI/health |
+| `internal/domain` | `pkg` thuần (không I/O), stdlib |
+| `internal/app` | `domain`, `pkg`, `contracts` của chính service và của service khác |
+| `internal/store`, `internal/integrations` | `app`, `domain`, `pkg`, pgx/sqlc, SDK provider |
+| `internal/api`, `internal/consumer` | `app`, `pkg`, code sinh; **không** `store`, **không** gọi thẳng `domain` để đổi trạng thái |
+| `cmd/<svc>` | mọi gói của service (composition root); chỉ đăng ký + ghép, không có handler/logic |
+| `contracts` | stdlib |
 
-### 5.3 Building blocks (`src/backend/building-blocks/`)
+- Service khác chỉ được import `services/<svc>/contracts`; mọi gói khác nằm dưới `internal/` nên trình biên dịch Go tự chặn import chéo service.
+- `tools/archtest` (chạy trong `go test ./...`) dùng `go list -deps -json` kiểm bảng trên cho mọi service, BFF, gateway; vi phạm làm CI fail. Gói không khớp bố cục → test fail (không bỏ qua).
+- Template `src/backend/templates/service` (sinh bằng `go run ./tools/newservice -n <svc>`; tên theo `^[a-z][a-z0-9_]*$`) tạo đủ khung, mẫu `sample` đi trọn đường: route OpenAPI → handler `api` → command `app` → `uow.Do` → repository sqlc → outbox; query → read sqlc → DTO; kèm `database/schemas/<svc>/` với migration mẫu + bảng `audit_log`, `idempotency_key`, `outbox`, `inbox`.
+- BFF (`bff/<app>/`) và `gateway/` theo cùng khuôn `cmd/` + `internal/`, không có `domain`; BFF gọi service bằng client Go sinh từ `contracts/openapi/<svc>.yaml`.
 
-- `BuildingBlocks.Domain`: `Entity<TId>`, `AggregateRoot<TId>` (gom domain event), `ValueObject`, `Result<T>`/`Error`, `Money` (VND, bigint, phân bổ phần dư lớn nhất), `Quantity` (kèm đơn vị).
-- `BuildingBlocks.Application`: `ICommand`/`IQuery`, `IRepository<TAggregate,TId>`, `IUnitOfWork`, `ICurrentUser`, `IAuthorizer`, `IClock`, pipeline behavior chung.
-- `BuildingBlocks.Infrastructure`: `EfRepository<TAggregate,TId>`, Unit of Work trên `DbContext`, outbox/inbox, audit writer, DbUp runner, OpenTelemetry.
-- `BuildingBlocks.Web`: idempotency middleware, attribute phân quyền, ánh xạ `Result` → ProblemDetails, health check.
-- Đa ngôn ngữ (§6.6): mẫu migration bảng `*_translation`, helper xác định locale, helper truy vấn bản dịch có fallback, bản sao danh sách locale nhận qua `localization.LocaleChanged`.
+### 5.2 Bên trong gói
+
+| Gói | Nội dung |
+|---|---|
+| `internal/domain` | Mỗi aggregate một file/thư mục con: struct với trường không export, constructor `New…` kiểm bất biến, method đổi trạng thái trả `error` (`*apperr.Error`) và gom domain event; bảng chuyển trạng thái tường minh; `errors.go` khai mã lỗi ổn định |
+| `internal/app` | `command/`: struct input + `Validate()` + handler `func (h *X) Handle(ctx, in) (out, error)`; `query/`: input + DTO + handler; `ports.go`: interface nhỏ do app định nghĩa (repository riêng, read, adapter, clock) |
+| `internal/store` | `queries/*.sql` (sqlc), `db/` (sinh), `<aggregate>_repo.go` (map row ↔ aggregate, `version` cho optimistic concurrency), `read.go` (query chiếu thẳng DTO) |
+| `internal/api` | `gen/` (oapi-codegen), `server.go` cài interface sinh; mỗi handler: map request → input → gọi app → map output/lỗi |
+
+### 5.3 Building blocks (`src/backend/pkg/`)
+
+- `apperr`: `Error{Code, Kind, Detail}` (Kind: validation, not_found, conflict, forbidden, unauthorized, step_up_required…) và ánh xạ sang RFC 9457.
+- `money`, `quantity`: VND `int64`, phân bổ phần dư lớn nhất (tính trung gian không tràn), đơn vị chuẩn hoá.
+- `uow`: `Do(ctx, func(ctx, tx) error)` mở transaction pgx; trong transaction ghi dữ liệu, outbox (integration event), audit; commit một lần.
+- `outbox`, `inbox`: bảng + relay (`FOR UPDATE SKIP LOCKED`, publisher confirm) và khử trùng phía nhận (§2.1).
+- `authn` (kiểm JWT ES256 qua JWKS, kiểm `alg`/`iss`/`aud`), `authz` (`Require(perm)` middleware, `Ensure(ctx, perm, scope)` trong handler), `currentuser`.
+- `idempotency`: middleware `Idempotency-Key` (giữ chỗ trong cùng transaction với dữ liệu; trùng song song chờ rồi nhận kết quả lần đầu; cùng khoá khác nội dung → 409; opt-out tường minh theo route).
+- `migrate` (§4.4), `otelx` (trace/metric/log JSON có che dữ liệu nhạy cảm), `httpx` (server, health `/health/live|ready`, ProblemDetails), `clock`.
+- Đa ngôn ngữ (§6.6): helper xác định locale, query bản dịch có fallback, bản sao danh sách locale nhận qua `localization.LocaleChanged`.
+- `pkg` chỉ chứa hạ tầng, không nghiệp vụ.
 
 ### 5.4 Pattern
 
 | Pattern | Cách dùng |
 |---|---|
-| CQRS | Command đi qua aggregate + repository + UoW. Query không qua repository: read service dùng LINQ `AsNoTracking()` + `Select` chiếu thẳng ra DTO (không tải entity). Hai phía cùng DB; chỉ dữ liệu liên service mới có read model riêng |
-| Mediator + pipeline | `Mediator` (martinothamar, MIT, source-generated); không dùng MediatR (giấy phép thương mại từ v13). Thứ tự behavior: logging/trace → validation (FluentValidation) → authorization → transaction (chỉ command) → idempotency (giữ chỗ `Idempotency-Key` trong cùng transaction với dữ liệu: rollback thì khoá mất, request trùng song song chờ rồi nhận kết quả lần đầu; cùng khoá khác nội dung → 409) |
-| Generic Repository | `IRepository<TAggregate,TId>`: `GetAsync`, `GetForUpdateAsync` (`FromSql` `SELECT … FOR UPDATE`), `AddAsync`, `UpdateAsync` (`version` là concurrency token của EF; lệch → lỗi xung đột). Bản cài đặt `EfRepository` dùng LINQ bên trong, nhưng interface chỉ cho aggregate root và không lộ `IQueryable`/`Find(predicate)` ra Application. Truy vấn đặc thù đặt trong repository riêng kế thừa bản generic (ví dụ `IStockRepository.ReserveAsync`) |
-| Generic Unit of Work | `IUnitOfWork` giữ một `DbContext` + transaction dùng chung cho mọi repository trong một command. `CommitAsync`: `SaveChangesAsync` → domain event thành integration event vào outbox → ghi audit → commit, trong một transaction |
-| Domain event / integration event | Domain event xử lý nội bộ trong transaction; integration event (trong `*.Contracts`) đi qua outbox ra RabbitMQ |
-| Result pattern | Lỗi nghiệp vụ trả `Result`, không ném exception; exception chỉ cho lỗi hạ tầng. Api ánh xạ sang RFC 9457 |
+| CQRS | Command: handler tải aggregate qua repository → gọi method domain → `uow.Do` lưu. Query: không qua repository, read query sqlc chiếu thẳng ra DTO (không dựng aggregate). Hai phía cùng DB; chỉ dữ liệu liên service mới có read model riêng |
+| Không mediator | Không thư viện mediator/pipeline. Thứ tự cố định thay pipeline: middleware HTTP (recover → trace/log → authn → `authz.Require` → `idempotency` cho route ghi) → handler `api` → `in.Validate()` → handler `app` (`authz.Ensure` sau khi tải bản ghi, scope lấy từ bản ghi đã tải, không từ input) → `uow.Do`. Không gọi `tx.Commit` tay ngoài `uow` |
+| Repository | Interface nhỏ theo aggregate do `app` định nghĩa (`Get`, `GetForUpdate` dùng `SELECT … FOR UPDATE`, `Add`, `Update` với `version`, lệch → `apperr` conflict). Không repository generic, không lộ `pgx`/SQL ra `app`. Truy vấn đặc thù là method riêng của repository (vd. `StockRepo.Reserve`) |
+| Unit of Work | `uow.Do` giữ một `pgx.Tx` dùng chung cho mọi repository trong một command (truyền qua `ctx`); cuối hàm: domain event → integration event vào outbox → audit → commit |
+| Domain event / integration event | Domain event xử lý trong transaction; integration event (struct trong `contracts`) đi qua outbox ra RabbitMQ |
+| Lỗi | Lỗi nghiệp vụ là `*apperr.Error` trả về, không `panic`; lỗi hạ tầng bọc `fmt.Errorf("…: %w", err)`. `api` ánh xạ sang RFC 9457; lỗi không phải `apperr` → 500 không lộ chi tiết |
 | State machine | Mỗi chiều trạng thái BRD §6.3 có bảng chuyển tường minh trong aggregate; chuyển sai trả lỗi, chuyển đúng ghi lịch sử |
-| Strategy | Phân bổ tiền/ưu đãi, quy tắc khuyến mãi, chọn hãng giao, đề xuất farm/kho |
+| Strategy | Interface nhỏ: phân bổ tiền/ưu đãi, quy tắc khuyến mãi, chọn hãng giao, đề xuất farm/kho |
 | Adapter + fake | Mỗi provider ngoài một adapter kèm fake (§7.3) |
 | Saga / process manager | Saga đặt hàng trong `order` (§2.2), trạng thái lưu DB |
-| Specification | Không dùng làm chuẩn chung; chỉ thêm khi một quy tắc chọn lọc lặp ở nhiều nơi |
 
-Không áp dụng: event sourcing (sổ append-only đã đủ truy vết), DB đọc riêng (chưa cần ở < 100 đơn/ngày), repository lộ `IQueryable` ra Application (Application không phụ thuộc EF Core; truy vấn tùy biến đi qua read service), EF Core migrations (schema do DbUp quản, §4.4).
+Không áp dụng: event sourcing, DB đọc riêng (chưa cần ở < 100 đơn/ngày), ORM/query builder, repository/specification generic, DI container (ghép tay trong `main.go`), interface chỉ để mock khi chưa có hai cài đặt hoặc chưa cần fake.
 
 ## 6. Frontend và hợp đồng API
 
@@ -253,7 +281,7 @@ pnpm workspace gốc tại `src/frontend/` (`package.json`, `pnpm-workspace.yaml
 
 ### 6.2 `shop`
 
-App Router. Trang danh mục, sản phẩm, blog dùng SSR/ISR (revalidate 60 giây) cho SEO; giỏ, checkout, tài khoản render động. Server Component/Action/Route Handler gọi service bằng client sinh sẵn với token từ phiên server. Mỗi thao tác ghi sinh một `Idempotency-Key` ở client và giữ nguyên khi retry.
+App Router. Trang danh mục, sản phẩm, blog dùng SSR/ISR (revalidate 60 giây) cho SEO; giỏ, checkout, tài khoản render động. Server Component/Action gọi `bff-shop` qua mạng nội bộ bằng client sinh sẵn, chuyển tiếp cookie phiên; Next không giữ token (§1.1). Mỗi thao tác ghi sinh một `Idempotency-Key` ở client và giữ nguyên khi retry.
 
 ### 6.3 `admin`
 
@@ -268,10 +296,11 @@ Domain riêng, `noindex`. Menu ba vùng theo BRD §13, lọc theo `perms` (chỉ
 
 ### 6.5 Hợp đồng API
 
-- Mỗi service sinh OpenAPI lúc build bằng `Microsoft.AspNetCore.OpenApi` và commit ra `contracts/openapi/<svc>.json`.
-- Client TS sinh bằng `openapi-typescript` + `openapi-fetch` vào `src/frontend/packages/api-clients`.
-- CI fail khi: file OpenAPI lệch code; thay đổi phá vỡ so với `develop` (`oasdiff`) mà chưa tăng phiên bản API; client sinh lại khác bản đã commit.
-- Lỗi theo RFC 9457 với `type` ổn định; BFF ánh xạ `type` sang thông báo theo locale (chuỗi từ `localization`).
+- **Spec-first** (CR #595): OpenAPI 3.1 viết tay ở `contracts/openapi/<svc>.yaml` (service) và `contracts/openapi/{bff-shop,bff-admin,gateway}.yaml` là nguồn sự thật. `oapi-codegen` sinh interface server + type vào `internal/api/gen/` của chủ hợp đồng, và client Go cho bên gọi (BFF gọi service); không sửa tay code sinh.
+- Request được validate theo spec bằng middleware `kin-openapi` trước khi tới handler.
+- Client TS sinh bằng `openapi-typescript` + `openapi-fetch` vào `src/frontend/packages/api-clients`, **chỉ từ OpenAPI của BFF** (frontend không gọi thẳng service).
+- CI fail khi: code sinh lệch spec (sinh lại khác bản đã commit); thay đổi phá vỡ so với `develop` (`oasdiff`) mà chưa tăng phiên bản API; client sinh lại khác bản đã commit.
+- Lỗi theo RFC 9457 với `type` ổn định; BFF Go ánh xạ `type` sang thông báo theo locale (chuỗi từ `localization`).
 - **Hợp đồng mẫu M0**: OpenAPI của `identity` + sự kiện `identity.AccountRegistered.v1` (JSON Schema), client sinh tự động được `admin` dùng thật.
 
 ### 6.6 Bảo mật web và ngôn ngữ
@@ -300,7 +329,7 @@ Domain riêng, `noindex`. Menu ba vùng theo BRD §13, lọc theo `perms` (chỉ
 ### 7.1 File (SeaweedFS, API S3)
 
 - Bucket theo service: `catalog-files` (file in, riêng tư), `catalog-preview` (model xem trước tối ưu, tách khỏi file in), `catalog-evidence` (bằng chứng nguồn/giấy phép); `content-media` (công khai); `farm-evidence`, `inventory-evidence`, `payment-evidence`, `order-evidence`; `support-attachments`. Mỗi service có S3 credential chỉ trên bucket của mình.
-- Upload: service sở hữu kiểm quyền → presigned PUT có giới hạn dung lượng/loại → file vào prefix `quarantine/` → kiểm định dạng thật + quét ClamAV → mới chuyển sang dùng được. Ảnh công khai được mã hóa lại bằng libvips (NetVips, MIT), xóa EXIF/GPS, sinh sẵn các kích thước.
+- Upload: service sở hữu kiểm quyền → presigned PUT có giới hạn dung lượng/loại → file vào prefix `quarantine/` → kiểm định dạng thật + quét ClamAV → mới chuyển sang dùng được. Ảnh công khai được mã hóa lại bằng libvips (`govips`, MIT), xóa EXIF/GPS, sinh sẵn các kích thước.
 - File số: mỗi phiên bản bất biến, có SHA-256. Hồ sơ nguồn: chủ sở hữu, URL, giấy phép, ảnh bằng chứng lúc nhận, phạm vi, yêu cầu ghi công; ba quyền tách riêng: in để bán, phân phối file, cấp quyền in-bán cho người mua (BRD §4.2).
 - Tải riêng tư: `catalog` kiểm quyền tải còn hiệu lực → presigned GET 5 phút, `Content-Disposition: attachment` (CFG-21). Mỗi lần cấp link ghi log tải (báo cáo không coi lượt tải là doanh số). Giới hạn tốc độ thích ứng theo tài khoản/IP, không giới hạn tổng lượt. Hoàn tiền → thu hồi quyền, không cấp link mới; không tuyên bố xóa được bản khách đã tải (BR-AFT-03).
 - Media công khai qua Caddy, cache header dài, tên file theo hash nội dung.
@@ -324,7 +353,8 @@ Domain riêng, `noindex`. Menu ba vùng theo BRD §13, lọc theo `perms` (chỉ
 | Google / Facebook | `identity` | Cần app thật theo môi trường | Tài khoản dev |
 
 - Mỗi adapter có fake cho dev/test. Production **từ chối khởi động** nếu một cổng đang bật mà trỏ vào fake (BRD §15 điều kiện 3). Có adapter không tự bật kênh `LATER` (BRD §18).
-- Gọi ra ngoài có timeout + circuit breaker; chỉ retry thao tác idempotent.
+- Gọi ra ngoài có timeout + circuit breaker; chỉ retry thao tác idempotent. Lời gọi ra nằm trong adapter của service sở hữu (`internal/integrations/<provider>/`), không qua gateway.
+- **Gateway inbound** (`src/backend/gateway`, CR #595): điểm vào duy nhất cho webhook/callback của bên thứ ba và API đối tác. Mỗi provider một route `/<provider>/...` với cách xác thực riêng (HMAC trên raw body, allowlist IP, API key đối tác có quota). Thứ tự xử lý: xác thực → lưu raw body + header vào `gateway.webhook_inbox` (append-only, để audit và replay) → khử trùng theo mã sự kiện của provider (unique) → chuẩn hoá thành lệnh có hợp đồng ở `contracts/events/` → publish qua outbox tới service sở hữu → trả 2xx. Chữ ký sai → 401, không lưu payload. Gateway không chứa nghiệp vụ và không gọi REST đổi trạng thái service. Dựng khi cổng đầu tiên cần webhook (dữ liệu ngân hàng hoặc hãng giao); trước đó không có service `gateway`.
 - `order` có cờ `ordering_paused`: admin bật khi dịch vụ trọng yếu sập → shop hiện thông báo, ngừng nhận đơn mới; bật/tắt có audit (BRD §15 điều kiện 8).
 
 ## 8. Repo, môi trường và vận hành
@@ -339,12 +369,14 @@ minibox/                             # root sạch: không package.json, không 
 │  │  ├─ apps/{shop,admin}/
 │  │  ├─ packages/{ui,api-clients,config}/
 │  │  └─ e2e/                        # Playwright toàn hệ thống
-│  └─ backend/                       # toàn bộ .NET
-│     ├─ Minibox.slnx  global.json  Directory.Build.props  Directory.Packages.props
-│     ├─ building-blocks/
-│     ├─ services/<svc>/{src,tests}/
-│     ├─ templates/minibox-service/
-│     └─ tests/                      # test cấp repo
+│  └─ backend/                       # toàn bộ Go, một module (CR #595)
+│     ├─ go.mod  go.sum
+│     ├─ pkg/                        # building blocks dùng chung (§5.3)
+│     ├─ services/<svc>/             # cmd/ contracts/ internal/{domain,app,store,api}/ (§5.1)
+│     ├─ bff/{shop,admin}/           # cmd/ internal/
+│     ├─ gateway/                    # khi có webhook bên ngoài đầu tiên (§7.3)
+│     ├─ templates/service/          # khung service mới (§5.1)
+│     └─ tools/                      # archtest, newservice
 ├─ database/                         # toàn bộ SQL, nguồn sự thật của schema
 │  ├─ bootstrap/
 │  ├─ schemas/<svc>/                 # một schema = một service, kiểu SQL Server Database Project (§4.4)
@@ -360,9 +392,9 @@ minibox/                             # root sạch: không package.json, không 
 └─ .github/
 ```
 
-- `database/` là nơi duy nhất chứa DDL. Infrastructure chỉ chứa repository/read service.
-- `global.json` nằm ở `src/backend/` nên lệnh `dotnet` chạy từ thư mục đó (hoặc qua `scripts/`); lệnh pnpm chạy trong `src/frontend/`.
-- `src/frontend/` không tham chiếu `src/backend/`; hai bên gặp nhau qua `contracts/openapi` → `packages/api-clients`. Service ↔ service qua `contracts/` và `*.Contracts`.
+- `database/` là nơi duy nhất chứa DDL. `internal/store` chỉ chứa query/repository.
+- `go.mod` nằm ở `src/backend/` nên lệnh `go` chạy từ thư mục đó (hoặc qua `scripts/`); lệnh pnpm chạy trong `src/frontend/`. Mỗi service/BFF/gateway là một binary, một image.
+- `src/frontend/` không tham chiếu `src/backend/`; hai bên gặp nhau qua `contracts/openapi` → `packages/api-clients`. Service ↔ service qua `contracts/` và gói `services/<svc>/contracts`.
 
 ### 8.2 Môi trường
 
@@ -383,7 +415,7 @@ minibox/                             # root sạch: không package.json, không 
 
 ### 8.5 Observability
 
-- OpenTelemetry SDK (.NET và Next.js) → OTel Collector → Loki (log), Tempo (trace), Prometheus (metric) → Grafana. Một bộ chung, nhãn `env`; Grafana chỉ qua Tailscale.
+- OpenTelemetry SDK (Go: `otelhttp`, `otelpgx`, propagator AMQP trong `pkg/otelx`; Next.js) → OTel Collector → Loki (log), Tempo (trace), Prometheus (metric) → Grafana. Một bộ chung, nhãn `env`; Grafana chỉ qua Tailscale.
 - Trace truyền qua header RabbitMQ; theo được một đơn qua mọi service.
 - Log JSON có `trace_id`; không ghi mật khẩu, token, OTP; che một phần email/số điện thoại.
 - Lưu: log 30 ngày, trace 7 ngày, metric 90 ngày (trần 10 GB); file log Docker mỗi container xoay vòng 5 × 10 MB. Cấu hình ở `deploy/observability/`; log đi qua stdout → file json-file → Collector, không qua OTLP.
@@ -400,7 +432,7 @@ minibox/                             # root sạch: không package.json, không 
 ### 8.7 Comment tài liệu
 
 - Viết bằng tiếng Việt, mô tả *ý nghĩa/hợp đồng* (làm gì, điều kiện, lỗi trả về), không chép lại tên hay kiểu. Không bắt buộc với test và file cấu hình.
-- **Backend**: chuẩn Microsoft XML documentation cho mọi type/member `public`/`protected` ở project không phải `*.Tests`: `<summary>`; `<param>`/`<typeparam>` cho từng tham số; `<returns>` khi có giá trị trả về; `<exception>` cho ngoại lệ chủ động ném; `<see cref>`/`<inheritdoc/>` khi phù hợp. `Directory.Build.props` bật `GenerateDocumentationFile` nên thiếu doc (CS1591) hoặc sai tên param/cref (CS1572/CS1573/CS1574) là lỗi build.
+- **Backend**: doc comment chuẩn Go cho mọi identifier exported ở gói không phải test: câu đầu bắt đầu bằng tên identifier (`// Allocate chia …`), nêu điều kiện, lỗi trả về (mã `apperr`) và tác dụng phụ; mỗi gói có `// Package <tên> …`. Lint `revive` (rule `exported`, `package-comments`) trong CI chặn thiếu comment.
 - **Frontend**: chuẩn TSDoc cho mọi export (function, component, class, interface, type, enum, hằng): câu tóm tắt; `@param name - mô tả` (tên không có dấu chấm, mô tả prop của object trong câu); `@returns`; `@throws`; `@remarks`/`@example` khi cần. ESLint (`@minibox/config/eslint`) chặn thiếu comment (`jsdoc/require-jsdoc`, `jsdoc/require-description`) và sai cú pháp (`tsdoc/syntax`).
 ## 9. Test và lệnh chuẩn
 
@@ -408,9 +440,9 @@ minibox/                             # root sạch: không package.json, không 
 
 | Tầng | Công cụ | Phạm vi | Chạy khi |
 |---|---|---|---|
-| Unit | xUnit v3; FsCheck cho bất biến tiền/xu | Domain (aggregate, máy trạng thái, `Money`, phân bổ, FIFO lô xu), handler Application với fake port | Mọi PR |
-| Architecture | NetArchTest | Luật phụ thuộc layer và giữa service | Mọi PR |
-| Integration | Testcontainers (PostgreSQL 18, RabbitMQ) | Repository/UoW/outbox trên DB thật đã bootstrap + migrate với role thật; endpoint qua `WebApplicationFactory`; consumer idempotent | Mọi PR |
+| Unit | `go test` (table-driven); `rapid` cho bất biến tiền/xu | `internal/domain` (aggregate, máy trạng thái, `money`, phân bổ, FIFO lô xu), handler `internal/app` với fake port | Mọi PR |
+| Architecture | `tools/archtest` (`go list -deps`) + `internal/` của Go | Luật phụ thuộc layer và giữa service (§5.1) | Mọi PR |
+| Integration | testcontainers-go (PostgreSQL 18, RabbitMQ) | Repository/UoW/outbox trên DB thật đã bootstrap + migrate với role thật; endpoint qua `httptest.Server` dựng từ router thật; consumer idempotent | Mọi PR |
 | Database | Testcontainers (`database/tests`) | Migrate DB sạch, nâng cấp từ release trước, chạy lại; quyền chéo schema; bảng append-only chặn UPDATE/DELETE | Mọi PR |
 | Contract | `oasdiff`, JSON Schema | OpenAPI lệch/phá vỡ; message phát ra khớp schema; client TS lệch | Mọi PR |
 | Frontend | Vitest + Testing Library, `tsc`, ESLint | Component, schema zod, server action với API giả | Mọi PR |
@@ -418,15 +450,15 @@ minibox/                             # root sạch: không package.json, không 
 
 ### 9.2 Quy ước nghiệm thu omi
 
-AC thứ i của issue #p ↔ test có tên chứa chuỗi chữ thường `ac<p>_<i>`: .NET: tên method chứa `ac42_1` (`accept` lọc bằng `--filter-method`), kèm `DisplayName = "ac42_1 …"` cho dễ đọc; script Node `test("ac42_1 …")` (`node:test`); Playwright `test('ac42_1 …')`. Một test có thể phủ nhiều AC. AC không tự động hóa được ghi `[manual]`.
+AC thứ i của issue #p ↔ test có tên chứa chuỗi chữ thường `ac<p>_<i>`: Go: `func Test_ac42_1_<mo_ta>(t *testing.T)` hoặc subtest `t.Run("ac42_1 …")` (`accept` lọc bằng `go test -run 'ac42_'`); script Node `test("ac42_1 …")` (`node:test`); Playwright `test('ac42_1 …')`. Một test có thể phủ nhiều AC. AC không tự động hóa được ghi `[manual]`.
 
 ### 9.3 Lệnh chuẩn (`scripts/*.mjs` ở root, Node thuần không dependency; chạy trên Windows và Linux; cần Docker)
 
 | Lệnh | Việc |
 |---|---|
-| `node scripts/test.mjs [nhóm...]` | Build backend + frontend; unit, architecture, integration, database, contract, frontend. Exit ≠ 0 khi lỗi. Không tham số = nhóm `scripts` + `backend` + `frontend`; có tham số chỉ chạy nhóm đó (`scripts`, `backend` = dotnet test + hợp đồng, `frontend`, `e2e`) — mỗi job CI chạy một nhóm |
-| `node scripts/check.mjs [base]` | Check nhanh cho vòng sửa (omi `check`): lint + typecheck + test của phần đổi so với `origin/develop` (service backend → project test của service; building-blocks → cả solution; frontend → lint/typecheck/test; script/database/deploy/workflow → `node --test` tương ứng; hợp đồng → test hợp đồng). Chỉ docs/`*.md` → không chạy gì; file không phân loại được → chạy toàn bộ. `--ci` in output cho job `changes` |
-| `node scripts/accept.mjs <n>` | `dotnet test` lọc `ac<n>_` (gồm `database/tests`) + `playwright test -g "ac<n>_" --reporter=list` trong `src/frontend`, in tên test. Không có test khớp không tính là lỗi (omi phán quyết) |
+| `node scripts/test.mjs [nhóm...]` | Build backend + frontend; unit, architecture, integration, database, contract, frontend. Exit ≠ 0 khi lỗi. Không tham số = nhóm `scripts` + `backend` + `frontend`; có tham số chỉ chạy nhóm đó (`scripts`, `backend` = `go vet` + lint + `go test ./...` + hợp đồng, `frontend`, `e2e`) — mỗi job CI chạy một nhóm |
+| `node scripts/check.mjs [base]` | Check nhanh cho vòng sửa (omi `check`): lint + typecheck + test của phần đổi so với `origin/develop` (service backend → `go test` gói của service; `pkg/` → cả module; frontend → lint/typecheck/test; script/database/deploy/workflow → `node --test` tương ứng; hợp đồng → test hợp đồng). Chỉ docs/`*.md` → không chạy gì; file không phân loại được → chạy toàn bộ. `--ci` in output cho job `changes` |
+| `node scripts/accept.mjs <n>` | `go test -run 'ac<n>_' -v ./...` (in tên test) + `node --test` lọc `ac<n>_` (gồm `database/tests`) + `playwright test -g "ac<n>_" --reporter=list` trong `src/frontend`, in tên test. Không có test khớp không tính là lỗi (omi phán quyết) |
 | `node scripts/e2e.mjs` | Toàn bộ Playwright (`src/frontend/e2e`) |
 | `node scripts/dev.mjs` | Compose môi trường dev |
 
@@ -444,7 +476,7 @@ CI (`.github/workflows/ci.yml`, #539): mọi PR và push `main` (không chạy l
 | Tìm kiếm | p95 ≤ 300 ms với 5.000 SKU | k6 |
 | Web shop | LCP ≤ 2,5 s, INP ≤ 200 ms, CLS ≤ 0,1 (p75, mobile 4G) | Lighthouse CI |
 | Accessibility | WCAG 2.2 AA cơ bản (bàn phím, tương phản, nhãn); 0 lỗi nghiêm trọng | axe trong Playwright |
-| Bảo mật | 0 truy cập chéo schema; 0 PII/secret trong log; không còn lỗ hổng high/critical chưa xử lý khi release | Test DB, test log, Dependabot + `dotnet list package --vulnerable` + `pnpm audit` |
+| Bảo mật | 0 truy cập chéo schema; 0 PII/secret trong log; không còn lỗ hổng high/critical chưa xử lý khi release | Test DB, test log, Dependabot + `govulncheck ./...` + `pnpm audit` |
 | Tính đúng tiền/xu | Tổng phân bổ = tổng tiền vào; số dư xu = tổng sổ; sai lệch → cảnh báo | Test bất biến + job đối chiếu hằng ngày |
 | Sẵn sàng | 99,0%/tháng trừ bảo trì báo trước (`PROPOSED`, chờ PO); không cam kết 24/7 | Uptime check ngoài |
 | DR | RPO ≤ 1 giờ (thiết kế ~5 phút); RTO 4–8 giờ | Restore thử hằng tuần, diễn tập hằng quý |
