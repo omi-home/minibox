@@ -7,3 +7,18 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Đặt code ở đâu
+
+Mọi mã nằm trong `src/`, import chéo thư mục bằng alias `@/*` (→ `src/*`); unit test để cạnh file (`*.test.ts[x]`), e2e ở `src/frontend/e2e`.
+
+| Thư mục | Chứa |
+|---|---|
+| `src/app/` | Route App Router mỏng: `page`/`layout`/`route` chỉ đọc tham số rồi gọi feature. Nhóm route: `(auth)` trang xác thực, `(dashboard)` khung admin / `(vi)` root layout tiếng Việt của shop, `[locale]` bản ngôn ngữ khác; `api/` là BFF. |
+| `src/features/<tên>/` | Nghiệp vụ theo phân hệ: `components/` (UI riêng feature), `services/` (gọi API, logic thuần), `actions/` (server action). Chỉ tạo thư mục con khi có code. |
+| `src/components/layout/` | Khung dùng chung trong app (shell, header, menu). Primitive UI dùng `@minibox/ui`, không tạo `components/ui`. |
+| `src/lib/` | Hạ tầng không thuộc nghiệp vụ: phiên cookie, i18n, SEO, header bảo mật, thông báo. |
+| `src/config/` | Hằng/cấu hình tĩnh của app (vd. menu, tên cookie). |
+| `src/proxy.ts`, `src/instrumentation.ts` | Proxy (thay middleware) và OpenTelemetry/consumer sự kiện. |
+
+Phụ thuộc một chiều: `app` → `features` → `components`/`lib`/`config`; `lib` không import `features`/`components`.
