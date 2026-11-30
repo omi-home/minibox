@@ -1,5 +1,5 @@
-import { expect, test } from "vitest";
-import { localePath, pageMetadata, sitemapEntries, slugTarget } from "./seo";
+import { expect, test, vi } from "vitest";
+import { localePath, pageMetadata, siteUrl, sitemapEntries, slugTarget } from "./seo";
 
 const SITE = "https://shop.example.com";
 // Trang sản phẩm có slug dịch: vi + en đã xuất bản, ja đang bật nhưng chưa dịch (hiển thị fallback).
@@ -49,4 +49,12 @@ test("slug: slug hiện hành → hiển thị; slug cũ trong lịch sử → r
   expect(slugTarget("coc-su", slugs)).toBe("ok");
   expect(slugTarget("coc", slugs)).toEqual({ redirect: "coc-su" });
   expect(slugTarget("ly", slugs)).toBe("not-found");
+});
+
+test("siteUrl: SHOP_PUBLIC_URL rỗng (Compose chưa cấu hình) rơi về mặc định thay vì URL không hợp lệ", () => {
+  vi.stubEnv("SHOP_PUBLIC_URL", "");
+  expect(siteUrl()).toBe("http://localhost:3000");
+  vi.stubEnv("SHOP_PUBLIC_URL", "https://minibox.vn/");
+  expect(siteUrl()).toBe("https://minibox.vn");
+  vi.unstubAllEnvs();
 });

@@ -6,6 +6,19 @@ const codes = (list: { code: string }[]) => list.map((l) => l.code);
 /** Cookie locale khách đã chọn; chỉ dùng để gợi ý đổi ngôn ngữ, không đổi nội dung của URL. */
 export const LOCALE_COOKIE = "minibox_locale";
 
+/** Cookie giao diện sáng/tối khách chọn (cùng tên với admin); không có thì theo hệ điều hành. */
+export const THEME_COOKIE = "minibox_theme";
+
+/**
+ * Chuẩn hoá giá trị cookie giao diện.
+ *
+ * @param value - Giá trị cookie.
+ * @returns `light`, `dark` hoặc `system` (giá trị lạ).
+ */
+export function themeOf(value: string | undefined): "system" | "light" | "dark" {
+  return value === "light" || value === "dark" ? value : "system";
+}
+
 // Gắn vào globalThis: instrumentation.ts (consumer sự kiện) và route được bundle riêng nên biến module không dùng chung.
 const shared = globalThis as { miniboxMessages?: MessagesCache };
 
@@ -46,6 +59,17 @@ export async function suggestedLocale(urlLocale?: string): Promise<string> {
     { url: urlLocale, cookie: jar.get(LOCALE_COOKIE)?.value, acceptLanguage: h.get("accept-language") ?? undefined },
     codes(await localization().locales()),
   );
+}
+
+/**
+ * Chuỗi màn xác thực (`auth.*`, namespace `shop`) đã xuất bản của locale, để client dịch đăng ký, đăng nhập, xác minh email.
+ *
+ * @param locale - Locale của trang.
+ * @returns Bảng key → chuỗi; key thiếu thì client dùng bản tiếng Việt mặc định; localization lỗi thì bảng rỗng.
+ */
+export async function authMessages(locale: string): Promise<Record<string, string>> {
+  const all = await localization().messages(locale, "shop").catch(() => ({}) as Record<string, string>);
+  return Object.fromEntries(Object.entries(all).filter(([key]) => key.startsWith("auth.")));
 }
 
 /**

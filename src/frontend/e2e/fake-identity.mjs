@@ -1,14 +1,30 @@
-// Identity giả cho e2e admin: cùng hợp đồng HTTP với contracts/openapi/identity.json (/auth/*), dữ liệu trong bộ nhớ.
+// Identity giả cho e2e admin và shop: cùng hợp đồng HTTP với contracts/openapi/identity.json (/auth/*), dữ liệu trong bộ nhớ.
+// Email "gửi" đi nằm trong hộp thư giả: GET /_mail?to=<email> trả thư mới nhất { subject, text } (thay Mailpit khi e2e).
 // ponytail: thay bằng identity thật khi e2e chạy trên stack Compose (#219); hành vi thật đã có AuthApiTests ac208_1 phía .NET.
 import { randomBytes, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { base32, totp } from "./totp.mjs";
 
 const PASSWORD = "Mat-khau-du-dai-1";
-// `moi` chưa bật MFA; `cu` đã bật với secret cố định (e2e tự tính mã TOTP).
+const SHOP = "http://localhost:3100";
+const account = (kind, extra = {}) => ({ id: randomUUID(), kind, password: PASSWORD, verified: true, secret: undefined, confirmed: false, lastStep: -1, recovery: [], ...extra });
+// Nhân viên: `moi` chưa bật MFA; `cu` đã bật với secret cố định (e2e tự tính mã TOTP). Khách `khach-mfa` đã bật MFA.
 const accounts = {
-  "moi@minibox.vn": { id: randomUUID(), secret: undefined, confirmed: false, lastStep: -1, recovery: [] },
-  "cu@minibox.vn": { id: randomUUID(), secret: "JBSWY3DPEHPK3PXP", confirmed: true, lastStep: -1, recovery: [] },
+  "moi@minibox.vn": account("staff"),
+  "cu@minibox.vn": account("staff", { secret: "JBSWY3DPEHPK3PXP", confirmed: true }),
+  "khach-mfa@minibox.vn": account("customer", { secret: "JBSWY3DPEHPK3PXP", confirmed: true }),
+};
+const mails = new Map(); // email → thư mới nhất
+const verifyTokens = new Map(); // token link xác minh → email
+const resetTokens = new Map(); // token link đặt lại → email
+const weak = (p) => (String(p ?? "").length < 10 ? [400, { code: "Identity.PasswordTooShort" }] : undefined);
+const sendVerification = (email) => {
+  const a = accounts[email];
+  a.code = String(Math.floor(Math.random() * 1e6)).padStart(6, "0");
+  const token = randomBytes(16).toString("hex");
+  verifyTokens.set(token, email);
+  mails.set(email, { subject: "Mã xác minh Minibox", text: `Mã: ${a.code}
+Link: ${SHOP}/xac-minh-email?token=${token}` });
 };
 const access = new Map(); // access token → tài khoản
 const refresh = new Map(); // refresh token → { a, amr }
@@ -29,13 +45,53 @@ const tokens = (a, amr) => {
     refreshToken: rt,
     refreshTokenExpiresAt: new Date(Date.now() + 3_600_000).toISOString(),
     authMethods: amr,
+    mfaRequired: (a.kind === "staff" || a.confirmed) && !amr.includes("mfa"),
   };
 };
 
 const routes = {
+  "/auth/register": (b) => {
+    const email = String(b.email ?? "").trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return [400, { code: "Identity.InvalidEmail" }];
+    if (weak(b.password)) return weak(b.password);
+    if (accounts[email]) return [204]; // không tiết lộ email đã có tài khoản
+    accounts[email] = account("customer", { password: b.password, verified: false });
+    sendVerification(email);
+    return [204];
+  },
+  "/auth/email/verify": (b) => {
+    const email = b.token ? verifyTokens.get(b.token) : String(b.email ?? "").toLowerCase();
+    const a = accounts[email];
+    if (!a || a.verified || (b.token ? false : a.code !== b.code)) return a?.verified ? [204] : [400, { code: "Identity.InvalidEmailVerification" }];
+    a.verified = true;
+    return [204];
+  },
+  "/auth/email/resend": (b) => {
+    const email = String(b.email ?? "").toLowerCase();
+    if (accounts[email] && !accounts[email].verified) sendVerification(email);
+    return [204];
+  },
+  "/auth/password/forgot": (b) => {
+    const email = String(b.email ?? "").toLowerCase();
+    if (accounts[email]) {
+      const token = randomBytes(16).toString("hex");
+      resetTokens.set(token, email);
+      mails.set(email, { subject: "Đặt lại mật khẩu Minibox", text: `Link: ${SHOP}/dat-lai-mat-khau?token=${token}` });
+    }
+    return [204];
+  },
+  "/auth/password/reset": (b) => {
+    const email = resetTokens.get(b.token);
+    if (!email) return [400, { code: "Identity.InvalidPasswordReset" }];
+    if (weak(b.password)) return weak(b.password);
+    resetTokens.delete(b.token);
+    Object.assign(accounts[email], { password: b.password, verified: true });
+    for (const [rt, s] of refresh) if (s.a === accounts[email]) refresh.delete(rt);
+    return [204];
+  },
   "/auth/login": (b) => {
     const a = accounts[String(b.identifier).toLowerCase()];
-    return a && b.password === PASSWORD ? [200, tokens(a, ["pwd"])] : [400, { code: "Identity.InvalidCredentials" }];
+    return a && b.password === a.password ? [200, tokens(a, ["pwd"])] : [400, { code: "Identity.InvalidCredentials" }];
   },
   "/auth/mfa/enrollment": (_, a) => {
     if (a.confirmed) return [400, { code: "Identity.MfaAlreadyEnrolled" }];
@@ -73,6 +129,10 @@ const routes = {
 const needsBearer = new Set(["/auth/mfa/enrollment", "/auth/mfa/enrollment/confirm", "/auth/mfa/verify"]);
 
 createServer(async (req, res) => {
+  if (req.method === "GET" && req.url.startsWith("/_mail?")) {
+    const mail = mails.get(new URL(req.url, "http://x").searchParams.get("to")?.toLowerCase());
+    return res.writeHead(mail ? 200 : 404, { "content-type": "application/json" }).end(JSON.stringify(mail ?? { code: "not_found" }));
+  }
   let raw = "";
   for await (const chunk of req) raw += chunk;
   const route = req.method === "POST" && routes[req.url];

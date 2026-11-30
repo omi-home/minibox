@@ -220,19 +220,19 @@ public sealed class ApiHostTests : IAsyncLifetime
         return (await response.Content.ReadFromJsonAsync<PublishMessagesResult>(Ct))!.Published;
     }
 
-    [Fact(DisplayName = "Bản nháp chưa công khai; xuất bản rồi GET công khai trả chuỗi theo locale, key thiếu rơi về vi")]
+    [Fact(DisplayName = "Bản nháp chưa công khai; xuất bản rồi GET công khai (namespace riêng, không lẫn chuỗi seed) trả chuỗi theo locale, key thiếu rơi về vi")]
     public async Task draft_publish_and_fallback()
     {
-        Assert.Equal(HttpStatusCode.NoContent, await SaveDraft("shop", "cart.title", "vi", "Giỏ hàng"));
-        Assert.Equal(HttpStatusCode.NoContent, await SaveDraft("shop", "cart.empty", "vi", "Giỏ trống"));
-        Assert.Equal(HttpStatusCode.NoContent, await SaveDraft("shop", "cart.title", "en", "Cart"));
-        Assert.Empty((await Client().GetFromJsonAsync<PublishedMessagesDto>("/messages/en/shop", Ct))!.Messages);
+        Assert.Equal(HttpStatusCode.NoContent, await SaveDraft("demo", "cart.title", "vi", "Giỏ hàng"));
+        Assert.Equal(HttpStatusCode.NoContent, await SaveDraft("demo", "cart.empty", "vi", "Giỏ trống"));
+        Assert.Equal(HttpStatusCode.NoContent, await SaveDraft("demo", "cart.title", "en", "Cart"));
+        Assert.Empty((await Client().GetFromJsonAsync<PublishedMessagesDto>("/messages/en/demo", Ct))!.Messages);
 
-        Assert.Equal(2, await Publish("shop", "vi"));
-        Assert.Equal(1, await Publish("shop", "en"));
-        Assert.Equal(0, await Publish("shop", "en"));
+        Assert.Equal(2, await Publish("demo", "vi"));
+        Assert.Equal(1, await Publish("demo", "en"));
+        Assert.Equal(0, await Publish("demo", "en"));
 
-        var en = (await Client().GetFromJsonAsync<PublishedMessagesDto>("/messages/en/shop", Ct))!;
+        var en = (await Client().GetFromJsonAsync<PublishedMessagesDto>("/messages/en/demo", Ct))!;
         Assert.Equal(new Dictionary<string, string> { ["cart.empty"] = "Giỏ trống", ["cart.title"] = "Cart" }, en.Messages);
         Assert.Equal(1L, await Scalar("SELECT count(*) FROM audit_log WHERE action = 'UiMessagePublished' AND payload->>'LocaleCode' = 'en'"));
     }

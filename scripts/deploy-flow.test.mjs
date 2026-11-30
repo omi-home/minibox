@@ -124,12 +124,13 @@ test("ac220_4 sinh secret runtime từ mật khẩu bootstrap: quyền 400, ch�
   assert.equal(Buffer.from(read("identity_mfa.key"), "base64").length, 32);
   assert.deepEqual(new Map(f.owners), new Map([
     ["backend_rabbitmq.uri", 1654], ["frontend_rabbitmq.url", 1000], ["identity_app.connection", 1654],
-    ["catalog_app.connection", 1654], ["identity_mfa.key", 1654], ["admin_session.key", 1000],
+    ["catalog_app.connection", 1654], ["identity_mfa.key", 1654], ["admin_session.key", 1000], ["shop_session.key", 1000],
   ]));
-  const [mfa, session] = [read("identity_mfa.key"), read("admin_session.key")];
+  const [mfa, session, shop] = [read("identity_mfa.key"), read("admin_session.key"), read("shop_session.key")];
   writeAppSecrets(dir, services, f.chown); // deploy lần hai: ghi lại được file quyền 400, không đổi khoá
   assert.equal(read("identity_mfa.key"), mfa);
   assert.equal(read("admin_session.key"), session);
+  assert.equal(read("shop_session.key"), shop);
   if (process.platform !== "win32") assert.equal(statSync(join(dir, "identity_app.connection")).mode & 0o777, 0o400);
 });
 

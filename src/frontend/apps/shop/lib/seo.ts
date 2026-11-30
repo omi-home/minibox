@@ -75,8 +75,8 @@ export function slugTarget(requested: string, slugs: { current: string; history:
 /**
  * Gốc URL công khai của shop cho `canonical`/`hreflang`/sitemap (URL tuyệt đối).
  *
- * @returns `SHOP_PUBLIC_URL` bỏ `/` cuối; mặc định `http://localhost:3000` khi dev.
+ * @returns `SHOP_PUBLIC_URL` bỏ `/` cuối; rỗng/không đặt (Compose để chuỗi rỗng) thì `http://localhost:3000`.
  */
 export function siteUrl(): string {
-  return (process.env.SHOP_PUBLIC_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+  return (process.env.SHOP_PUBLIC_URL || "http://localhost:3000").replace(/\/+$/, "");
 }

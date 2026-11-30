@@ -1,5 +1,5 @@
 # Stack smoke e2e trong CI (NFR #217, task #219): `node scripts/smoke.mjs`. Image app build tại chỗ từ Dockerfile như lúc deploy;
-# cấu hình qua biến môi trường thay Docker secret. Chỉ admin mở cổng (127.0.0.1) cho Playwright.
+# cấu hình qua biến môi trường thay Docker secret. Chỉ admin, shop và hộp thư Mailpit mở cổng (127.0.0.1) cho Playwright.
 # Mật khẩu/khoá dưới đây chỉ dùng cho stack tạm (down -v sau mỗi lần chạy), không sao chép sang môi trường thật.
 # Chuỗi kết nối role app do smoke.mjs đặt (mật khẩu sinh bởi bootstrap vào deploy/ci/secrets/).
 name: minibox-ci
@@ -26,6 +26,7 @@ services:
 
   infra-mailpit:
     container_name: minibox-ci-infra-mailpit
+    ports: ["127.0.0.1:${SMOKE_MAILPIT_PORT:-8225}:8025"] # API đọc thư cho smoke đăng ký shop
 
   backend-identity:
     extends: { file: apps.yaml, service: backend-identity }
@@ -35,6 +36,8 @@ services:
       ConnectionStrings__App: ${IDENTITY_APP_CONNECTION:-}
       ConnectionStrings__RabbitMq: *amqp
       Mfa__EncryptionKey: BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=
+      Auth__EmailVerificationUrl: http://localhost:${SMOKE_SHOP_PORT:-3200}/xac-minh-email
+      Auth__PasswordResetUrl: http://localhost:${SMOKE_SHOP_PORT:-3200}/dat-lai-mat-khau
 
   backend-localization:
     extends: { file: apps.yaml, service: backend-localization }
@@ -74,5 +77,8 @@ services:
     extends: { file: apps.yaml, service: frontend-shop }
     container_name: minibox-ci-frontend-shop
     build: { context: .., dockerfile: src/frontend/Dockerfile, args: { APP: shop } }
+    ports: ["127.0.0.1:${SMOKE_SHOP_PORT:-3200}:3000"]
     environment:
+      SHOP_ORIGIN: http://localhost:${SMOKE_SHOP_PORT:-3200}
+      SHOP_SESSION_KEY: CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=
       RABBITMQ_URL: *amqp

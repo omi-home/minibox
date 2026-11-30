@@ -17,7 +17,7 @@ test("ac217_1 smoke: nhân viên đăng nhập admin → thiết lập MFA → b
   await page.goto(`${admin}/`);
   await expect(page).toHaveURL(/\/login$/);
   await page.getByLabel("Email hoặc tên đăng nhập").fill(env("SMOKE_EMAIL"));
-  await page.getByLabel("Mật khẩu").fill(env("SMOKE_PASSWORD"));
+  await page.getByLabel(/^Mật khẩu/).fill(env("SMOKE_PASSWORD"));
   await page.getByRole("button", { name: "Đăng nhập" }).click();
 
   await expect(page).toHaveURL(/\/mfa$/);
@@ -38,4 +38,34 @@ test("ac217_1 smoke: nhân viên đăng nhập admin → thiết lập MFA → b
 
   await expect(page.getByRole("heading", { level: 1, name: "Tổng quan" })).toBeVisible();
   expect((await context.cookies()).map((c) => c.name)).toEqual(["__Host-minibox_admin"]);
+});
+
+test("ac247_1 ac247_2 smoke: khách đăng ký shop → mã xác minh qua Mailpit → xác minh → đăng nhập (identity thật)", async ({ page, context }) => {
+  const shop = env("SMOKE_SHOP_URL");
+  const email = `khach-${Date.now()}@minibox.vn`;
+  const password = "Mot-cum-tu-de-nho-12";
+  await page.goto(`${shop}/dang-ky`);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel(/^Mật khẩu/).fill(password);
+  await page.getByRole("button", { name: "Tạo tài khoản" }).click();
+  await expect(page).toHaveURL(/\/xac-minh-email$/);
+
+  // Mailpit API: tìm thư gửi tới email rồi đọc phần chữ (identity gửi qua SMTP infra-mailpit).
+  const mailpit = env("SMOKE_MAILPIT_URL");
+  let text = "";
+  await expect(async () => {
+    const found = (await (await fetch(`${mailpit}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`)).json()) as { messages: { ID: string }[] };
+    expect(found.messages.length).toBeGreaterThan(0);
+    text = ((await (await fetch(`${mailpit}/api/v1/message/${found.messages[0]!.ID}`)).json()) as { Text: string }).Text;
+  }).toPass({ timeout: 15_000 });
+  await page.getByLabel("Mã xác minh").fill(text.match(/của bạn: ([0-9]{6})/)![1]!);
+  await page.getByRole("button", { name: "Xác minh email" }).click();
+  await expect(page.getByText("Email đã được xác minh")).toBeVisible();
+
+  await page.getByRole("link", { name: "Đăng nhập" }).click();
+  await page.getByLabel("Email hoặc tên đăng nhập").fill(email);
+  await page.getByLabel(/^Mật khẩu/).fill(password);
+  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  await expect(page).toHaveURL(`${shop}/`);
+  expect((await context.cookies(shop)).map((c) => c.name)).toContain("__Host-minibox_shop");
 });

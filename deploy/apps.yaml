@@ -44,6 +44,9 @@ services:
       # Cổng email (spec §7.3): SMTP tới Mailpit cho tới khi chọn provider thật (OPEN-04).
       Email__Smtp__Host: infra-mailpit
       Email__Smtp__Port: "1025"
+      # Link trong email trỏ về trang shop (#514).
+      Auth__EmailVerificationUrl: ${SHOP_PUBLIC_URL:-http://localhost:3000}/xac-minh-email
+      Auth__PasswordResetUrl: ${SHOP_PUBLIC_URL:-http://localhost:3000}/dat-lai-mat-khau
       OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4317
 
   backend-localization:
@@ -91,8 +94,12 @@ services:
     <<: *frontend
     image: ghcr.io/omi-home/minibox/frontend-shop:${MINIBOX_TAG:-latest}
     depends_on:
+      backend-identity: { condition: service_healthy }
       backend-localization: { condition: service_healthy }
     environment:
+      IDENTITY_URL: http://backend-identity:8080
       LOCALIZATION_URL: http://backend-localization:8080
       SHOP_PUBLIC_URL: ${SHOP_PUBLIC_URL:-}
+      # Kiểm Origin chống CSRF ở /api/auth/* (#514); bỏ trống thì dùng origin của request.
+      SHOP_ORIGIN: ${SHOP_PUBLIC_URL:-}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4318
