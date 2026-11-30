@@ -1,11 +1,14 @@
-// Package pgtest dựng PostgreSQL 18 tạm (testcontainers-go) cho test tích hợp của pkg; chỉ dùng trong *_test.go.
+// Package pgtest dựng PostgreSQL 18 tạm (testcontainers-go) cho test tích hợp của pkg và service; chỉ dùng trong *_test.go.
 package pgtest
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
+	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -80,4 +83,43 @@ func Scalar[T any](t testing.TB, connectionString, sql string) T {
 		t.Fatalf("%s: %v", sql, err)
 	}
 	return value
+}
+
+// testPassword là mật khẩu của role <svc>_migrator/<svc>_app chỉ trong container PostgreSQL tạm của test; không dùng ở môi trường thật.
+const testPassword = "test-only-password"
+
+// psqlMetaCommand khớp dòng lệnh psql (\set …) trong bootstrap.sql, không chạy được qua pgx.
+var psqlMetaCommand = regexp.MustCompile(`(?m)^\\.*$`)
+
+// ServiceDB tạo database mới và chạy database/bootstrap/bootstrap.sql thật cho service (role <service>_migrator chủ schema,
+// <service>_app chỉ DML, search_path = schema), rồi trả chuỗi kết nối của hai role. Bên gọi chạy migrate bằng
+// migratorConnectionString và dùng appConnectionString cho code chạy thật (đúng quyền như production).
+func ServiceDB(t testing.TB, adminConnectionString, service string) (migratorConnectionString, appConnectionString string) {
+	t.Helper()
+	_, thisFile, _, _ := runtime.Caller(0)
+	bootstrap, err := os.ReadFile(filepath.Join(filepath.Dir(thisFile), "..", "..", "..", "..", "database", "bootstrap", "bootstrap.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	connectionString := DB(t, adminConnectionString, "")
+	parsedURL, err := url.Parse(connectionString)
+	if err != nil {
+		t.Fatal(err)
+	}
+	databaseName := strings.TrimPrefix(parsedURL.Path, "/")
+	passwords, err := json.Marshal(map[string]string{service + "_migrator": testPassword, service + "_app": testPassword})
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := psqlMetaCommand.ReplaceAllString(string(bootstrap), "")
+	script = strings.ReplaceAll(script, "DATABASE minibox", "DATABASE "+databaseName)
+	settings := fmt.Sprintf("SELECT set_config('minibox.services', '%s', false), set_config('minibox.passwords', '%s', false), "+
+		"set_config('minibox.new_passwords', '%s', false);", service, passwords, service+"_migrator,"+service+"_app")
+	Exec(t, connectionString, settings+script)
+	asRole := func(role string) string {
+		roleURL := *parsedURL
+		roleURL.User = url.UserPassword(role, testPassword)
+		return roleURL.String()
+	}
+	return asRole(service + "_migrator"), asRole(service + "_app")
 }

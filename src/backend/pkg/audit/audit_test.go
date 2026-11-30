@@ -7,8 +7,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"minibox/internal/pgtest"
 	"minibox/pkg/currentuser"
-	"minibox/pkg/internal/pgtest"
 	"minibox/pkg/uow"
 )
 

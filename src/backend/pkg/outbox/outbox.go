@@ -16,7 +16,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
 
 	"minibox/pkg/uow"
@@ -34,11 +33,11 @@ type Message struct {
 	Headers map[string]string
 }
 
-// ErrNoTransaction: Add được gọi ngoài uow.Do.
+// ErrNoTransaction là lỗi khi Add được gọi ngoài uow.Do.
 var ErrNoTransaction = errors.New("outbox: phải ghi trong uow.Do")
 
-// Add ghi event (marshal JSON) với tên messageType vào outbox trong transaction của uow.Do đang mở ở ctx, kèm trace context
-// của ctx. Message chỉ được gửi nếu transaction commit. Ngoài uow.Do trả ErrNoTransaction.
+// Add ghi event (marshal JSON) với tên messageType vào outbox trong transaction của uow.Do đang mở ở ctx, kèm traceparent
+// của ctx (không mang baggage để dữ liệu ngữ cảnh không đi ra service khác). Message chỉ được gửi nếu transaction commit. Ngoài uow.Do trả ErrNoTransaction.
 func Add(ctx context.Context, messageType string, event any) error {
 	tx, ok := uow.Tx(ctx)
 	if !ok {
@@ -49,7 +48,7 @@ func Add(ctx context.Context, messageType string, event any) error {
 		return fmt.Errorf("outbox: payload %s: %w", messageType, err)
 	}
 	headers := propagation.MapCarrier{}
-	otel.GetTextMapPropagator().Inject(ctx, headers)
+	propagation.TraceContext{}.Inject(ctx, headers)
 	headersJSON, err := json.Marshal(headers)
 	if err != nil {
 		return fmt.Errorf("outbox: headers: %w", err)
@@ -86,6 +85,9 @@ func NewRelay(database uow.TransactionStarter, publisher Publisher) *Relay {
 
 // maxBackoff là trần thời gian chờ giữa hai lần gửi lại một message khi broker lỗi.
 const maxBackoff = 5 * time.Minute
+
+// PublishTimeout giới hạn thời gian chờ broker xác nhận một message: relay đang giữ khoá dòng outbox trong lúc gửi.
+const PublishTimeout = 10 * time.Second
 
 // Run lặp RelayOnce tới khi ctx bị huỷ; lỗi được log và thử lại ở lượt sau. Gọi trong goroutine từ cmd/<svc>.
 func (relay *Relay) Run(ctx context.Context) {
@@ -124,9 +126,12 @@ func (relay *Relay) RelayOnce(ctx context.Context) (sent int, err error) {
 			return fmt.Errorf("outbox: đọc lô: %w", err)
 		}
 		for _, message := range messages {
-			if publishErr := relay.publisher.Publish(ctx, message); publishErr != nil {
+			publishContext, cancel := context.WithTimeout(ctx, PublishTimeout)
+			publishErr := relay.publisher.Publish(publishContext, message)
+			cancel()
+			if publishErr != nil {
 				if _, err := tx.Exec(ctx, `UPDATE outbox SET attempts = attempts + 1, last_error = $2,
-					next_attempt_at = now() + least(interval '1 second' * power(2, attempts), $3::interval) WHERE id = $1`,
+					next_attempt_at = now() + least(interval '1 second' * power(2, least(attempts, 20)), $3::interval) WHERE id = $1`,
 					message.ID, publishErr.Error(), maxBackoff); err != nil {
 					return fmt.Errorf("outbox: ghi lỗi gửi: %w", err)
 				}

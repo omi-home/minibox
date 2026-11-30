@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { backend } from "./run.mjs";
 
-const read = (f) => readFileSync(join(backend, f), "utf8");
+// Chuẩn hoá CRLF (checkout Windows) để regex neo ^…$ với cờ m vẫn khớp.
+const read = (f) => readFileSync(join(backend, f), "utf8").replaceAll("\r\n", "\n");
 
 test("#598 go.mod: một module cho src/backend, ghim phiên bản Go", () => {
   const mod = read("go.mod");
@@ -24,6 +25,8 @@ test("#598 go.Dockerfile: build tĩnh trên image golang ghim digest, runtime al
   assert.match(df, /^ARG TARGET$/m);
   assert.match(df, /go build .*-trimpath/);
   assert.match(df, /COPY database\/schemas/); // --migrate nhúng script bằng embed.FS
+  // go.mod replace minibox/database/schemas => ../../database/schemas: thư mục phải có trước go mod download.
+  assert.ok(df.search(/^COPY database\/schemas/m) < df.search(/^RUN go mod download/m), "COPY database/schemas trước go mod download");
   assert.match(df, /^USER \d+:\d+$/m);
   assert.doesNotMatch(df, /^USER 0/m);
   assert.match(df, /HEALTHCHECK .*\/health\/ready/);

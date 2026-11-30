@@ -1,0 +1,19 @@
+# sqlc (spec §4, §5.1): schema đọc thẳng từ migration của service; sinh vào db/ (không sửa tay) bằng `go generate ./...`.
+version: "2"
+sql:
+  - engine: postgresql
+    schema: ../../database/scripts/migrations/0004_sample.sql
+    queries: queries
+    gen:
+      go:
+        package: db
+        out: db
+        sql_package: pgx/v5
+        output_db_file_name: db.gen.go
+        output_models_file_name: models.gen.go
+        output_files_suffix: .gen
+        overrides:
+          - db_type: uuid
+            go_type: string
+          - db_type: timestamptz
+            go_type: time.Time

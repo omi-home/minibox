@@ -1,0 +1,32 @@
+package api
+
+import (
+	"strings"
+	"testing"
+
+	"minibox/templates/service/internal/api/gen"
+)
+
+// Mọi operation trong hợp đồng phải có quyền ở routePermissions (route quên khai bị chặn 403 khi chạy, test bắt sớm);
+// bảng không được thừa route không còn trong hợp đồng.
+func TestMoiRouteCoQuyen(t *testing.T) {
+	spec, err := gen.GetSwagger()
+	if err != nil {
+		t.Fatal(err)
+	}
+	inSpec := map[string]bool{}
+	for path, pathItem := range spec.Paths.Map() {
+		for method := range pathItem.Operations() {
+			route := strings.ToUpper(method) + " " + path
+			inSpec[route] = true
+			if routePermissions[route] == "" {
+				t.Errorf("route %s chưa khai quyền trong routePermissions", route)
+			}
+		}
+	}
+	for route := range routePermissions {
+		if !inSpec[route] {
+			t.Errorf("routePermissions có %s không còn trong hợp đồng", route)
+		}
+	}
+}

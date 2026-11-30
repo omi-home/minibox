@@ -42,9 +42,12 @@ CREATE TABLE outbox (
 );
 CREATE INDEX outbox_pending ON outbox (next_attempt_at) WHERE sent_at IS NULL;
 
--- Inbox: khử trùng phía nhận theo message id, ghi cùng transaction với handler.
+-- Inbox: khử trùng phía nhận theo (queue, message id), ghi cùng transaction với handler. Khoá kèm queue để hai queue của
+-- cùng service bind một exchange fanout đều nhận được sự kiện.
 CREATE TABLE inbox (
-  message_id  text        PRIMARY KEY,
+  queue       text        NOT NULL,
+  message_id  text        NOT NULL,
   type        text        NOT NULL,
-  received_at timestamptz NOT NULL DEFAULT now()
+  received_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (queue, message_id)
 );

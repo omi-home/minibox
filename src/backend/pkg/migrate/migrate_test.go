@@ -12,7 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"minibox/pkg/internal/pgtest"
+	"minibox/internal/pgtest"
 )
 
 // PostgreSQL 18 tạm dùng chung cho cả gói; mỗi test một database sạch có role demo_migrator và schema demo như sau bootstrap (spec §4.2–4.4).
