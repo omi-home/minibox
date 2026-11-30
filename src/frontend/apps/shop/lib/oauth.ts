@@ -1,4 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import type { NextRequest, NextResponse } from "next/server";
+import { seal, unseal } from "./session";
 
 /** Provider đăng nhập xã hội mà BFF biết (spec §3.3). */
 export type SocialProvider = "google" | "facebook";
@@ -11,6 +13,51 @@ export const OAUTH_MAX_AGE = 600;
 
 /** Dữ liệu trong cookie {@link OAUTH_COOKIE}: provider đang chạy, state chống CSRF, PKCE verifier và locale để quay về đúng trang. */
 export type OAuthFlow = { provider: SocialProvider; state: string; verifier: string; locale: string };
+
+/** Tên cookie giữ yêu cầu liên kết khi email của provider đã có tài khoản (spec §3.3), sống bằng hạn yêu cầu bên identity (10 phút). */
+export const LINK_COOKIE = "__Host-minibox_link";
+
+/** Yêu cầu liên kết đang chờ xác minh: link token identity cấp (không bao giờ tới trình duyệt dạng rõ) và provider để hiển thị. */
+export type SocialLink = { token: string; provider: SocialProvider };
+
+/**
+ * Ghi cookie yêu cầu liên kết (mã hóa, `httpOnly; Secure; SameSite=Lax`, 10 phút).
+ *
+ * @param response - Response cần gắn cookie.
+ * @param link - Yêu cầu liên kết.
+ * @returns `response` để trả tiếp.
+ */
+export const writeLink = (response: NextResponse, link: SocialLink): NextResponse => {
+  response.cookies.set(LINK_COOKIE, seal(link, LINK_COOKIE), { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: OAUTH_MAX_AGE });
+  return response;
+};
+
+/**
+ * Xóa cookie yêu cầu liên kết (đã liên kết xong).
+ *
+ * @param response - Response cần xóa cookie.
+ * @returns `response` để trả tiếp.
+ */
+export const clearLink = (response: NextResponse): NextResponse => {
+  response.cookies.set(LINK_COOKIE, "", { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 0 });
+  return response;
+};
+
+/**
+ * Đọc yêu cầu liên kết từ cookie.
+ *
+ * @param value - Giá trị cookie {@link LINK_COOKIE}.
+ * @returns Yêu cầu, hoặc `undefined` nếu không có/bị sửa.
+ */
+export const unsealLink = (value: string | undefined): SocialLink | undefined => unseal<SocialLink>(value, LINK_COOKIE);
+
+/**
+ * Đọc yêu cầu liên kết từ request tới BFF.
+ *
+ * @param request - Request.
+ * @returns Yêu cầu, hoặc `undefined`.
+ */
+export const readLink = (request: NextRequest): SocialLink | undefined => unsealLink(request.cookies.get(LINK_COOKIE)?.value);
 
 const ENDPOINTS: Record<SocialProvider, { authorize: string; scope: string }> = {
   google: { authorize: "https://accounts.google.com/o/oauth2/v2/auth", scope: "openid email" },

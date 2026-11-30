@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { identity } from "../../../../../../lib/identity";
-import { type OAuthFlow, OAUTH_COOKIE, redirectUri, sameState } from "../../../../../../lib/oauth";
+import { type OAuthFlow, OAUTH_COOKIE, redirectUri, sameState, writeLink } from "../../../../../../lib/oauth";
 import { localePath } from "../../../../../../lib/seo";
 import { shopOrigin, unseal, writeSession } from "../../../../../../lib/session";
 
@@ -10,7 +10,7 @@ import { shopOrigin, unseal, writeSession } from "../../../../../../lib/session"
  *
  * @param request - Query `code`, `state` (hoặc `error` khi khách từ chối) do provider gắn.
  * @param context - `params.provider` là provider của luồng.
- * @returns 303 tới trang chủ/MFA; lỗi thì 303 về `/dang-nhap?loi=<mã>` (`oauth_state` khi cookie/state không khớp hoặc hết hạn,
+ * @returns 303 tới trang chủ/MFA; email đã có tài khoản thì 303 tới `/dang-nhap/lien-ket` kèm cookie yêu cầu liên kết; lỗi khác thì 303 về `/dang-nhap?loi=<mã>` (`oauth_state` khi cookie/state không khớp hoặc hết hạn,
  * `oauth_denied` khi khách từ chối, còn lại mã lỗi của identity như `Identity.SocialEmailTaken`).
  */
 export async function GET(request: NextRequest, context: { params: Promise<{ provider: string }> }) {
@@ -33,7 +33,10 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pro
     body: { provider, code, codeVerifier: flow.verifier, redirectUri: redirectUri(flow.provider, origin) },
   });
   if (!result.data) {
-    const error = (result.error as { code?: unknown } | undefined)?.code;
+    const { code: error, details } = (result.error ?? {}) as { code?: unknown; details?: unknown };
+    // Email đã có tài khoản: không tự gộp (spec §3.3); giữ link token trong cookie mã hóa rồi sang trang xác minh để liên kết.
+    const linkToken = Array.isArray(details) ? details[0] : undefined;
+    if (error === "Identity.SocialEmailTaken" && typeof linkToken === "string") return writeLink(go("/dang-nhap/lien-ket"), { token: linkToken, provider: flow.provider });
     return fail(typeof error === "string" ? error : "unknown");
   }
   const mfaRequired = result.data.mfaRequired === true;

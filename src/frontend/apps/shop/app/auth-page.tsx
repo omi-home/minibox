@@ -4,15 +4,15 @@ import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { signedIn } from "../lib/identity";
 import { authMessages, localization, THEME_COOKIE, themeOf } from "../lib/i18n";
-import { socialProviders, type SocialProvider } from "../lib/oauth";
+import { LINK_COOKIE, socialProviders, type SocialProvider, unsealLink } from "../lib/oauth";
 import { localePath } from "../lib/seo";
 import { SESSION_COOKIE, type Session, unsealSession } from "../lib/session";
 import { AUTH_TEXT, type AuthTextKey } from "./auth-copy";
-import { AuthCard, type AuthStage, ForgotPasswordForm, LoginForm, MfaForm, RegisterForm, ResetPasswordForm, VerifyEmailForm } from "./auth-forms";
+import { AuthCard, type AuthStage, ForgotPasswordForm, LinkForm, LoginForm, MfaForm, RegisterForm, ResetPasswordForm, VerifyEmailForm } from "./auth-forms";
 import { AuthTextProvider } from "./auth-text";
 
 type Stage = AuthStage;
-type Route = { title: AuthTextKey; description: AuthTextKey; stage: Stage; form: (token?: string, social?: SocialProvider[]) => ReactNode; pendingMfaOnly?: boolean };
+type Route = { title: AuthTextKey; description: AuthTextKey; stage: Stage; form: (token?: string, social?: SocialProvider[]) => ReactNode; pendingMfaOnly?: boolean; pendingLinkOnly?: boolean };
 
 const login: Stage = { title: "auth.stage.login.title", lead: "auth.stage.login.lead", perks: 4 };
 const recover: Stage = { title: "auth.stage.recover.title", lead: "auth.stage.recover.lead" };
@@ -26,6 +26,7 @@ const ROUTES = {
     form: (_, social) => <RegisterForm social={social} />,
   },
   "dang-nhap": { title: "auth.login.title", description: "auth.login.description", stage: login, form: (_, social) => <LoginForm social={social} /> },
+  "dang-nhap/lien-ket": { title: "auth.link.title", description: "auth.link.description", stage: login, form: () => <LinkForm />, pendingLinkOnly: true },
   "dang-nhap/xac-thuc": { title: "auth.mfa.title", description: "auth.mfa.description", stage: login, form: () => <MfaForm />, pendingMfaOnly: true },
   "xac-minh-email": {
     title: "auth.verify.title",
@@ -79,7 +80,7 @@ export const currentSession = async (): Promise<Session | undefined> => unsealSe
 
 /**
  * Render trang xác thực ở server: nạp chuỗi `auth.*` của locale, lựa chọn giao diện và các ngôn ngữ đang bật; khách đã đăng
- * nhập đủ thì về trang chủ; trang nhập mã MFA chỉ vào được khi phiên đang chờ MFA.
+ * nhập đủ thì về trang chủ; trang nhập mã MFA chỉ vào được khi phiên đang chờ MFA; trang liên kết chỉ khi có yêu cầu liên kết còn hạn.
  *
  * @param props - `slug` là đường dẫn trang; `locale` theo URL; `token` lấy từ `?token=` của link trong email.
  * @returns Trang xác thực.
@@ -90,6 +91,7 @@ export const AuthPage = async ({ slug, locale, token }: { slug: string; locale: 
   if (signedIn(session)) redirect(localePath(locale, "/"));
   if (r.pendingMfaOnly && !session?.mfaRequired) redirect(localePath(locale, "/dang-nhap"));
   const [jar, messages, locales] = await Promise.all([cookies(), authMessages(locale), localization().locales()]);
+  if (r.pendingLinkOnly && !unsealLink(jar.get(LINK_COOKIE)?.value)) redirect(localePath(locale, "/dang-nhap?loi=oauth_state"));
   return (
     <AuthTextProvider messages={messages} locale={locale}>
       <AuthCard

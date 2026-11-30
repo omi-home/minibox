@@ -95,7 +95,25 @@ public static class IdentityErrors
 
     /// <summary>Email provider trả về đã thuộc một tài khoản có sẵn: không tự gộp, phải xác minh để liên kết (spec §3.3).</summary>
     public static readonly Error SocialEmailTaken =
-        Error.Conflict("Identity.SocialEmailTaken", "Email này đã có tài khoản; hãy đăng nhập tài khoản đó để liên kết.");
+        Error.Conflict("Identity.SocialEmailTaken", "Email này đã có tài khoản; hãy đăng nhập tài khoản đó hoặc nhập mã gửi qua email để liên kết.");
+
+    /// <summary>Link token của yêu cầu liên kết sai, hết hạn, thuộc tài khoản khác, hoặc mã email sai.</summary>
+    public static readonly Error InvalidSocialLink =
+        Error.Validation("Identity.InvalidSocialLink", "Yêu cầu liên kết không hợp lệ hoặc đã hết hạn, hoặc mã không đúng.");
+
+    /// <summary>Đã gửi đủ số mã cho yêu cầu liên kết này.</summary>
+    public static readonly Error SocialLinkCodeThrottled =
+        Error.Failure("Identity.SocialLinkCodeThrottled", "Đã gửi mã quá nhiều lần; hãy đăng nhập Google/Facebook lại để bắt đầu lại.");
+
+    /// <summary>Thao tác cần phiên vừa xác thực (trong 5 phút, kèm MFA nếu tài khoản đã bật); cùng mã với step-up của MfaPolicy.</summary>
+    public static readonly Error ReauthenticationRequired = Error.Unauthorized("step_up_required", "Cần xác thực lại.");
+
+    /// <summary>Tài khoản chưa liên kết provider này.</summary>
+    public static readonly Error ExternalLoginNotFound = Error.NotFound("Identity.ExternalLoginNotFound", "Tài khoản chưa liên kết phương thức này.");
+
+    /// <summary>Gỡ liên kết sẽ làm tài khoản không còn cách đăng nhập nào.</summary>
+    public static readonly Error LastLoginMethod =
+        Error.Conflict("Identity.LastLoginMethod", "Không thể gỡ cách đăng nhập cuối cùng; hãy đặt mật khẩu hoặc liên kết cách khác trước.");
 
     /// <summary>Tài khoản, vai trò hoặc phân công cần thu hồi không tồn tại.</summary>
     public static readonly Error AssignmentNotFound = Error.NotFound("Identity.AssignmentNotFound", "Không tìm thấy tài khoản, vai trò hoặc phân công.");

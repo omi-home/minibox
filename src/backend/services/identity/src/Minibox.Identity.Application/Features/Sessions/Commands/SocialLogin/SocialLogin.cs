@@ -28,7 +28,7 @@ public sealed class SocialLoginValidator : AbstractValidator<SocialLogin>
 }
 
 /// <summary>Đổi code lấy danh tính rồi mở phiên: danh tính đã liên kết → đăng nhập tài khoản đó; email mới → tạo tài khoản khách;
-/// email đã có tài khoản → từ chối, không tự gộp.</summary>
+/// email đã có tài khoản → từ chối, không tự gộp: ghi yêu cầu liên kết chờ xác minh (mã email hoặc đăng nhập tài khoản cũ).</summary>
 /// <param name="providers">Các provider đang bật.</param>
 /// <param name="accounts">Repository tài khoản.</param>
 /// <param name="sessions">Mở phiên.</param>
@@ -40,7 +40,8 @@ public sealed class SocialLoginHandler(IEnumerable<IExternalIdentityProvider> pr
 {
     /// <inheritdoc/>
     /// <returns>Cặp token; lỗi <see cref="IdentityErrors.SocialProviderUnavailable"/>, <see cref="IdentityErrors.SocialLoginFailed"/>,
-    /// <see cref="IdentityErrors.SocialEmailUnverified"/> hoặc <see cref="IdentityErrors.SocialEmailTaken"/>.</returns>
+    /// <see cref="IdentityErrors.SocialEmailUnverified"/> hoặc <see cref="IdentityErrors.SocialEmailTaken"/> (link token ở <c>details[0]</c>, dùng cho
+    /// <c>RequestSocialLinkCode</c>/<c>VerifySocialLink</c>/<c>LinkSocialLogin</c>).</returns>
     public async ValueTask<Result<TokenResponse>> Handle(SocialLogin command, CancellationToken cancellationToken)
     {
         var provider = providers.FirstOrDefault(p => p.Name == command.Provider);
@@ -55,8 +56,15 @@ public sealed class SocialLoginHandler(IEnumerable<IExternalIdentityProvider> pr
 
         if (identity is not { Email: { Length: > 0 } email, EmailVerified: true })
             return IdentityErrors.SocialEmailUnverified;
-        if (await accounts.FindByLoginAsync(Account.NormalizeLogin(email), cancellationToken) is not null)
-            return IdentityErrors.SocialEmailTaken;
+        if (await accounts.FindByLoginAsync(Account.NormalizeLogin(email), cancellationToken) is { } existing)
+        {
+            // Không tự gộp (spec §3.3): ghi yêu cầu liên kết chờ xác minh, trả link token để BFF giữ.
+            var account = await accounts.GetForUpdateAsync(existing.Id, cancellationToken);
+            var token = account!.RequestExternalLink(provider.Name, identity.Subject, time.GetUtcNow());
+            if (await accounts.UpdateAsync(account, account.Version, cancellationToken) is { IsFailure: true } conflict)
+                return conflict.Error;
+            return (IdentityErrors.SocialEmailTaken with { Details = [token] }).WithCommit();
+        }
         var registered = Account.RegisterExternal(provider.Name, identity.Subject, email, time.GetUtcNow());
         if (registered.IsFailure)
             return registered.Error;

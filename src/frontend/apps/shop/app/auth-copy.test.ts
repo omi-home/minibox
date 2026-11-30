@@ -4,12 +4,12 @@ import { expect, test } from "vitest";
 import { AUTH_TEXT } from "./auth-copy";
 
 const migration = (f: string) => readFileSync(new URL(`../../../../../database/schemas/localization/scripts/migrations/${f}`, import.meta.url), "utf8");
-const seed = migration("0007_shop-auth-messages.sql") + "\n" + migration("0008_shop-social-login-messages.sql");
+const seed = migration("0007_shop-auth-messages.sql") + "\n" + migration("0008_shop-social-login-messages.sql") + "\n" + migration("0010_shop-social-link-messages.sql");
 const updates = migration("0009_shop-auth-hints-short.sql");
 const text = "'((?:[^']|'')*)'";
 const unquote = (s: string | undefined) => (s ?? "").replaceAll("''", "'");
 
-/** Bản xuất bản theo locale sau khi chạy hết migration: INSERT của 0007/0008, rồi UPDATE (key, locale, chữ cũ, chữ mới) của 0009. */
+/** Bản xuất bản theo locale sau khi chạy hết migration: INSERT của 0007/0008/0010, rồi UPDATE (key, locale, chữ cũ, chữ mới) của 0009. */
 const rows = (locale: string) => {
   const result: Record<string, string> = Object.fromEntries(
     [...seed.matchAll(new RegExp(`\\(uuidv7\\(\\), 'shop', '([^']+)', '(\\w+)', ${text}, `, "g"))]

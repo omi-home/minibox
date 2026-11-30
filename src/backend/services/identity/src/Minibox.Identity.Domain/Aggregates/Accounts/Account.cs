@@ -62,6 +62,9 @@ public sealed partial class Account : AggregateRoot<Guid>
     /// <summary>Link đặt lại mật khẩu đang chờ, hoặc <c>null</c>.</summary>
     public PasswordReset? PasswordReset { get; private set; }
 
+    /// <summary>Yêu cầu liên kết danh tính Google/Facebook đang chờ xác minh, hoặc <c>null</c>.</summary>
+    public ExternalLinkRequest? ExternalLinkRequest { get; private set; }
+
     /// <summary>Phân công vai trò theo phạm vi.</summary>
     public IReadOnlyList<RoleAssignment> Assignments => _assignments;
 
@@ -119,6 +122,113 @@ public sealed partial class Account : AggregateRoot<Guid>
         account.EmailVerifiedAt = now;
         account._externalLogins.Add(new ExternalLogin(provider, subject));
         return account;
+    }
+
+    /// <summary>Ghi yêu cầu liên kết danh tính provider có email trùng tài khoản này (thay yêu cầu cũ); hết hạn sau
+    /// <see cref="Accounts.ExternalLinkRequest.Lifetime"/>.</summary>
+    /// <param name="provider">Mã provider trong <see cref="ExternalLogin.Providers"/>.</param>
+    /// <param name="subject">Id người dùng phía provider, không rỗng.</param>
+    /// <param name="now">Thời điểm yêu cầu.</param>
+    /// <returns>Link token thô để BFF giữ (chỉ lưu bản băm).</returns>
+    /// <exception cref="ArgumentException">Provider lạ hoặc subject rỗng (lỗi lập trình).</exception>
+    /// <remarks>Không liên kết gì: phải xác minh bằng <see cref="ConfirmExternalLink"/> hoặc <see cref="ConfirmExternalLinkByCode"/> (spec §3.3).</remarks>
+    public string RequestExternalLink(string provider, string subject, DateTimeOffset now)
+    {
+        if (!ExternalLogin.Providers.Contains(provider) || string.IsNullOrEmpty(subject))
+            throw new ArgumentException("Provider hoặc subject không hợp lệ.");
+        var token = NewToken();
+        var (hash, expiresAt) = (Accounts.ExternalLinkRequest.HashToken(token), now + Accounts.ExternalLinkRequest.Lifetime);
+        if (ExternalLinkRequest is null)
+            ExternalLinkRequest = new ExternalLinkRequest(provider, subject, hash, expiresAt);
+        else
+            ExternalLinkRequest.Reset(provider, subject, hash, expiresAt);
+        return token;
+    }
+
+    /// <summary>Cấp mã 6 chữ số mới (thay mã cũ) để gửi tới email của tài khoản, xác minh yêu cầu liên kết.</summary>
+    /// <param name="token">Link token của yêu cầu.</param>
+    /// <param name="now">Thời điểm cấp.</param>
+    /// <returns>Mã thô để gửi email; lỗi <see cref="IdentityErrors.InvalidSocialLink"/> khi token sai/hết hạn hoặc tài khoản không có email,
+    /// <see cref="IdentityErrors.SocialLinkCodeThrottled"/> khi đã gửi <see cref="Accounts.ExternalLinkRequest.MaxCodesSent"/> lần.</returns>
+    public Result<string> IssueExternalLinkCode(string token, DateTimeOffset now)
+    {
+        if (Email is null || ExternalLinkRequest is not { } pending || !pending.Matches(token, now))
+            return IdentityErrors.InvalidSocialLink;
+        if (pending.CodesSent >= Accounts.ExternalLinkRequest.MaxCodesSent)
+            return IdentityErrors.SocialLinkCodeThrottled;
+        var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6", System.Globalization.CultureInfo.InvariantCulture);
+        pending.IssueCode(Accounts.EmailVerification.HashCode(Id, code));
+        return code;
+    }
+
+    /// <summary>Liên kết danh tính đang chờ khi mã gửi tới email của tài khoản đúng.</summary>
+    /// <param name="token">Link token của yêu cầu.</param>
+    /// <param name="code">Mã người dùng nhập.</param>
+    /// <param name="now">Thời điểm kiểm.</param>
+    /// <returns>Provider vừa liên kết (kèm <see cref="ExternalLoginLinked"/>); lỗi <see cref="IdentityErrors.InvalidSocialLink"/> khi token
+    /// hoặc mã sai, hết hạn, chưa gửi mã.</returns>
+    /// <remarks>Sai mã thì tăng bộ đếm, tới <see cref="Accounts.ExternalLinkRequest.MaxFailedAttempts"/> thì huỷ yêu cầu: người gọi phải
+    /// commit dù trả lỗi. Tài khoản chưa xác minh email thì thành đã xác minh và bị xoá mật khẩu (chống chiếm trước): người gọi phải thu
+    /// hồi mọi refresh token của tài khoản khi <see cref="EmailVerifiedAt"/> trước đó là <c>null</c>.</remarks>
+    public Result<string> ConfirmExternalLinkByCode(string token, string? code, DateTimeOffset now)
+    {
+        if (ExternalLinkRequest is not { CodeHash: { } codeHash } pending || !pending.Matches(token, now))
+            return IdentityErrors.InvalidSocialLink;
+        if (code is not { Length: > 0 } || !CryptographicOperations.FixedTimeEquals(Accounts.EmailVerification.HashCode(Id, code), codeHash))
+        {
+            pending.Fail();
+            if (pending.FailedAttempts >= Accounts.ExternalLinkRequest.MaxFailedAttempts)
+                ExternalLinkRequest = null;
+            return IdentityErrors.InvalidSocialLink;
+        }
+        // Mã tới được email chứng minh sở hữu email: tài khoản chưa xác minh (có thể do người khác đăng ký trước bằng email này) thành
+        // đã xác minh và mất mật khẩu đặt trước, như đặt lại mật khẩu (chống chiếm trước tài khoản).
+        if (EmailVerifiedAt is null)
+        {
+            EmailVerifiedAt = now;
+            EmailVerification = null;
+            PasswordReset = null;
+            PasswordHash = null;
+            Raise(new EmailVerified(Id));
+        }
+        return Link(pending);
+    }
+
+    /// <summary>Liên kết danh tính đang chờ cho chủ tài khoản vừa đăng nhập lại tài khoản này.</summary>
+    /// <param name="token">Link token của yêu cầu.</param>
+    /// <param name="now">Thời điểm kiểm.</param>
+    /// <returns>Provider vừa liên kết (kèm <see cref="ExternalLoginLinked"/>); lỗi <see cref="IdentityErrors.InvalidSocialLink"/> khi token
+    /// sai, hết hạn, thuộc tài khoản khác, hoặc email tài khoản chưa xác minh.</returns>
+    /// <remarks>Người gọi phải kiểm phiên của chính tài khoản này và vừa xác thực (<see cref="IdentityErrors.ReauthenticationRequired"/>).
+    /// Mật khẩu của tài khoản chưa xác minh email không chứng minh sở hữu email (có thể do người khác đăng ký trước): phải dùng mã email.</remarks>
+    public Result<string> ConfirmExternalLink(string token, DateTimeOffset now) =>
+        EmailVerifiedAt is not null && ExternalLinkRequest is { } pending && pending.Matches(token, now) ? Link(pending) : IdentityErrors.InvalidSocialLink;
+
+    /// <summary>Gỡ danh tính provider đã liên kết.</summary>
+    /// <param name="provider">Mã provider.</param>
+    /// <returns>Thành công kèm <see cref="ExternalLoginUnlinked"/>; lỗi <see cref="IdentityErrors.ExternalLoginNotFound"/> khi chưa liên kết,
+    /// <see cref="IdentityErrors.LastLoginMethod"/> khi đó là cách đăng nhập cuối cùng (không mật khẩu, không danh tính khác).</returns>
+    /// <remarks>Xác thực lại do người gọi kiểm trước.</remarks>
+    public Result UnlinkExternal(string provider)
+    {
+        var login = _externalLogins.FirstOrDefault(l => l.Provider == provider);
+        if (login is null)
+            return IdentityErrors.ExternalLoginNotFound;
+        if (PasswordHash is null && _externalLogins.Count == 1)
+            return IdentityErrors.LastLoginMethod;
+        _externalLogins.Remove(login);
+        Raise(new ExternalLoginUnlinked(Id, provider));
+        return Result.Success();
+    }
+
+    Result<string> Link(ExternalLinkRequest pending)
+    {
+        var provider = pending.Provider;
+        if (!_externalLogins.Any(l => l.Provider == provider && l.Subject == pending.Subject))
+            _externalLogins.Add(new ExternalLogin(provider, pending.Subject));
+        ExternalLinkRequest = null;
+        Raise(new ExternalLoginLinked(Id, provider));
+        return provider;
     }
 
     /// <summary>Chuẩn hoá định danh đăng nhập như lúc lưu: bỏ khoảng trắng hai đầu, chữ thường.</summary>

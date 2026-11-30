@@ -67,3 +67,14 @@ public sealed record RoleAssignmentRevoked(
     [property: JsonPropertyName("scope")] string Scope,
     [property: JsonPropertyName("before")] IReadOnlyList<AssignmentItem> Before,
     [property: JsonPropertyName("after")] IReadOnlyList<AssignmentItem> After) : IDomainEvent;
+
+/// <summary>Danh tính Google/Facebook vừa được liên kết sau xác minh (audit, spec §3.3).</summary>
+/// <param name="AccountId">Id tài khoản.</param>
+/// <param name="Provider">Mã provider.</param>
+/// <remarks>Không mang subject phía provider (định danh cá nhân).</remarks>
+public sealed record ExternalLoginLinked(Guid AccountId, string Provider) : IDomainEvent;
+
+/// <summary>Danh tính Google/Facebook vừa bị gỡ liên kết (audit).</summary>
+/// <param name="AccountId">Id tài khoản.</param>
+/// <param name="Provider">Mã provider.</param>
+public sealed record ExternalLoginUnlinked(Guid AccountId, string Provider) : IDomainEvent;

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { GET as callback } from "../app/api/auth/oauth/[provider]/callback/route";
 import { GET as fake } from "../app/api/auth/oauth/fake/route";
 import { GET as start } from "../app/api/auth/oauth/[provider]/route";
-import { type OAuthFlow, OAUTH_COOKIE, pkceChallenge } from "./oauth";
+import { LINK_COOKIE, type OAuthFlow, OAUTH_COOKIE, pkceChallenge, type SocialLink } from "./oauth";
 import { SESSION_COOKIE, seal, unseal, unsealSession } from "./session";
 
 const ORIGIN = "https://minibox.test";
@@ -81,12 +81,20 @@ test("callback từ chối khi state lệch, thiếu cookie hoặc khác provide
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-test("email đã có tài khoản: identity 409 → về trang đăng nhập kèm mã lỗi, không ghi phiên", async () => {
-  const { flow } = await begin();
-  fetchMock.mockResolvedValueOnce(Response.json({ code: "Identity.SocialEmailTaken" }, { status: 409 }));
+test("ac248_2 email đã có tài khoản: identity 409 kèm link token → trang liên kết, token chỉ nằm trong cookie mã hoá, không ghi phiên", async () => {
+  const { flow } = await begin("google", "?locale=en");
+  fetchMock.mockResolvedValueOnce(Response.json({ code: "Identity.SocialEmailTaken", details: ["link-tok"] }, { status: 409 }));
   const res = await back("google", `code=c&state=${flow!.state}`, flow);
-  expect(res.headers.get("location")).toBe(`${ORIGIN}/dang-nhap?loi=Identity.SocialEmailTaken`);
+  expect(res.headers.get("location")).toBe(`${ORIGIN}/en/dang-nhap/lien-ket`);
+  expect(unseal<SocialLink>(valueOf(res, LINK_COOKIE), LINK_COOKIE)).toEqual({ token: "link-tok", provider: "google" });
+  expect(cookieOf(res, LINK_COOKIE)).toMatch(/HttpOnly/i);
+  expect(cookieOf(res, LINK_COOKIE)).not.toContain("link-tok");
   expect(cookieOf(res, SESSION_COOKIE)).toBe("");
+
+  // Không có link token (identity cũ): về trang đăng nhập kèm mã lỗi như trước.
+  const { flow: again } = await begin();
+  fetchMock.mockResolvedValueOnce(Response.json({ code: "Identity.SocialEmailTaken" }, { status: 409 }));
+  expect((await back("google", `code=c&state=${again!.state}`, again)).headers.get("location")).toBe(`${ORIGIN}/dang-nhap?loi=Identity.SocialEmailTaken`);
 });
 
 test("provider chưa cấu hình client id → 404; provider giả chỉ khi SHOP_OAUTH_FAKE=1 và chỉ chuyển về callback của shop", async () => {

@@ -14,6 +14,12 @@ const accounts = {
   "cu@minibox.vn": account("staff", { secret: "JBSWY3DPEHPK3PXP", confirmed: true }),
   "khach-mfa@minibox.vn": account("customer", { secret: "JBSWY3DPEHPK3PXP", confirmed: true }),
 };
+const links = new Map(); // "<provider>:<subject>" → email tài khoản đã liên kết
+const linkRequests = new Map(); // link token → { email, provider, subject, code }
+const linkTo = (r) => {
+  links.set(`${r.provider}:${r.subject}`, r.email);
+  for (const [t, x] of linkRequests) if (x === r) linkRequests.delete(t);
+};
 const mails = new Map(); // email → thư mới nhất
 const verifyTokens = new Map(); // token link xác minh → email
 const resetTokens = new Map(); // token link đặt lại → email
@@ -93,6 +99,39 @@ const routes = {
     const a = accounts[String(b.identifier).toLowerCase()];
     return a && b.password === a.password ? [200, tokens(a, ["pwd"])] : [400, { code: "Identity.InvalidCredentials" }];
   },
+  // Code giả do shop dựng (lib/oauth.ts fakeCode): "fake." + base64url JSON { Subject, Email }.
+  "/auth/social/login": (b) => {
+    const { Subject: subject, Email: email } = JSON.parse(Buffer.from(String(b.code).slice(5), "base64url").toString());
+    const linked = links.get(`${b.provider}:${subject}`);
+    if (linked) return [200, tokens(accounts[linked], [b.provider])];
+    if (accounts[email]) {
+      const token = randomBytes(32).toString("base64url");
+      linkRequests.set(token, { email, provider: b.provider, subject });
+      return [409, { code: "Identity.SocialEmailTaken", details: [token] }];
+    }
+    accounts[email] = account("customer", { password: undefined });
+    links.set(`${b.provider}:${subject}`, email);
+    return [200, tokens(accounts[email], [b.provider])];
+  },
+  "/auth/social/link/code": (b) => {
+    const r = linkRequests.get(b.linkToken);
+    if (!r) return [400, { code: "Identity.InvalidSocialLink" }];
+    r.code = String(Math.floor(Math.random() * 1e6)).padStart(6, "0");
+    mails.set(r.email, { subject: `Mã liên kết Minibox: ${r.code}`, text: `Mã xác minh: ${r.code}` });
+    return [204];
+  },
+  "/auth/social/link/verify": (b) => {
+    const r = linkRequests.get(b.linkToken);
+    if (!r || !r.code || r.code !== b.code) return [400, { code: "Identity.InvalidSocialLink" }];
+    linkTo(r);
+    return [200, tokens(accounts[r.email], [r.provider])];
+  },
+  "/auth/social/link": (b, a) => {
+    const r = linkRequests.get(b.linkToken);
+    if (!r || accounts[r.email] !== a) return [400, { code: "Identity.InvalidSocialLink" }];
+    linkTo(r);
+    return [204];
+  },
   "/auth/mfa/enrollment": (_, a) => {
     if (a.confirmed) return [400, { code: "Identity.MfaAlreadyEnrolled" }];
     a.secret = base32(randomBytes(20));
@@ -126,7 +165,7 @@ const routes = {
     return [204];
   },
 };
-const needsBearer = new Set(["/auth/mfa/enrollment", "/auth/mfa/enrollment/confirm", "/auth/mfa/verify"]);
+const needsBearer = new Set(["/auth/mfa/enrollment", "/auth/mfa/enrollment/confirm", "/auth/mfa/verify", "/auth/social/link"]);
 
 createServer(async (req, res) => {
   if (req.method === "GET" && req.url.startsWith("/_mail?")) {
