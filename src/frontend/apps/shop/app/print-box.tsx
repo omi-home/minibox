@@ -54,7 +54,7 @@ const Box3D = ({ progress, open, className }: PrintState & { className?: string 
         const on = i < printed;
         const [a, b] = [i / LAYERS, (i + 1) / LAYERS];
         return (
-          <g key={i} className="transition-opacity duration-300 ease-out-box" opacity={on ? 1 : 0.18}>
+          <g key={i} className="transition-opacity duration-300 ease-out-box" opacity={on ? 1 : 0.32}>
             <polygon points={band(-1, a, b)} fill={on ? "var(--color-primary)" : "none"} fillOpacity={0.92} stroke="var(--color-primary)" strokeWidth={0.12} strokeDasharray={on ? undefined : "0.6 0.5"} />
             <polygon points={band(1, a, b)} fill={on ? "var(--color-primary)" : "none"} fillOpacity={0.68} stroke="var(--color-primary)" strokeWidth={0.12} strokeDasharray={on ? undefined : "0.6 0.5"} />
           </g>
@@ -147,5 +147,5 @@ export const PrintStage = ({ title, lead }: { title: AuthTextKey; lead: AuthText
  */
 export const PrintBadge = () => {
   const { state } = usePrint();
-  return <Box3D {...state} className="h-14 w-auto lg:hidden" />;
+  return <Box3D {...state} className="h-16 w-auto lg:hidden" />;
 };
