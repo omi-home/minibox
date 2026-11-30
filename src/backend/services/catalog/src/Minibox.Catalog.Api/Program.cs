@@ -10,6 +10,7 @@ using Minibox.Catalog.Api.Endpoints.Files;
 using Minibox.Catalog.Api.Endpoints.ProductTypes;
 using Minibox.Catalog.Api.Endpoints.Products;
 using Minibox.Catalog.Api.Endpoints.Search;
+using Minibox.Catalog.Api.Endpoints.Slugs;
 using Minibox.Catalog.Api.Endpoints.Taxa;
 using Minibox.Catalog.Api.Endpoints.Uploads;
 using Minibox.Catalog.Application;
@@ -82,6 +83,7 @@ app.MapProductEndpoints();
 app.MapProductSafetyEndpoints();
 app.MapProductMediaEndpoints();
 app.MapSearchEndpoints();
+app.MapSlugRedirectEndpoints();
 app.MapUploadEndpoints();
 app.MapDigitalFileEndpoints();
 // `codegen write`: sinh code Wolverine lúc build image (TypeLoadMode.Static, src/backend/Dockerfile).

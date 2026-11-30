@@ -44,6 +44,13 @@ public interface IProductReadService
     /// <returns>Chi tiết; <c>null</c> nếu không có.</returns>
     Task<ProductAdminDetail?> GetAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>Tìm sản phẩm <c>published</c> có slug hiện hành <paramref name="slug"/> ở một locale thuộc <paramref name="locales"/>.</summary>
+    /// <param name="slug">Slug.</param>
+    /// <param name="locales">Chuỗi fallback; nhiều sản phẩm khớp (slug duy nhất theo locale) thì chọn locale đứng trước.</param>
+    /// <param name="cancellationToken">Huỷ thao tác.</param>
+    /// <returns>Id; <c>null</c> nếu không có hoặc chưa <c>published</c>.</returns>
+    Task<Guid?> FindPublishedBySlugAsync(string slug, IReadOnlyList<string> locales, CancellationToken cancellationToken = default);
+
     /// <summary>Đọc SKU của một biến thể thuộc sản phẩm.</summary>
     /// <param name="productId">Sản phẩm.</param>
     /// <param name="variantId">Biến thể.</param>

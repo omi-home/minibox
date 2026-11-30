@@ -1596,4 +1596,111 @@ public sealed class ApiHostTests : IAsyncLifetime
         Assert.Null(own.License);
         Assert.Equal(HttpStatusCode.Forbidden, (await Client(Editor).PutAsJsonAsync($"/admin/files/{file}/rights", new { source = Source(), version = own.Version }, Ct)).StatusCode);
     }
+
+    // ---- API công khai (#508) ----
+
+    static string[] Props(JsonElement e) => e.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal).ToArray();
+
+    [Fact(DisplayName = "ac246_1: API công khai trả 404 cho sản phẩm không published kể cả khi biết slug/ID (nháp, chờ duyệt, tạm dừng); published thì 200")]
+    public async Task ac246_1_public_api_404_unless_published()
+    {
+        var product = await NewProduct("pub-1");
+        var variant = await Ready(product, "PUB-1");
+        var anonymous = Client();
+        async Task AllHidden()
+        {
+            Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync("/products/pub-1", Ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync("/products/pub-1-en?locale=en", Ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync($"/products/{product}/safety", Ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync($"/variants/{variant}/supply", Ct)).StatusCode);
+            Assert.Empty((await anonymous.GetFromJsonAsync<PriceView[]>($"/variants/prices?ids={variant}", Ct))!);
+        }
+        await AllHidden();                                                   // draft
+        Assert.Equal(HttpStatusCode.NoContent, await Submit(product));
+        await AllHidden();                                                   // in_review
+        Assert.Equal(HttpStatusCode.NoContent, await Review(product, "approve"));
+        Assert.Equal(HttpStatusCode.OK, (await anonymous.GetAsync("/products/pub-1", Ct)).StatusCode);
+        Assert.Equal([new PriceView(variant, 100_000)], (await anonymous.GetFromJsonAsync<PriceView[]>($"/variants/prices?ids={variant}", Ct))!);
+        Assert.Equal(HttpStatusCode.NoContent, await Review(product, "pause", "hết hàng"));
+        await AllHidden();                                                   // paused
+        Assert.Equal(HttpStatusCode.BadRequest, (await anonymous.GetAsync("/products/pub-1?locale=EN!", Ct)).StatusCode);
+    }
+
+    [Fact(DisplayName = "ac246_3: chi tiết sản phẩm công khai không chứa key/URL bucket catalog-files (ảnh biến thể, file in)")]
+    public async Task ac246_3_public_product_has_no_catalog_files_key()
+    {
+        var product = await NewProduct("pub-3");
+        await Ready(product, "PUB-3");
+        await Publish(product);
+        var raw = await Client().GetStringAsync("/products/pub-3", Ct);
+        Assert.DoesNotContain("lamp/1.webp", raw);                          // khoá ảnh biến thể ở catalog-files (VariantData)
+        Assert.DoesNotContain("catalog-files", raw);
+        Assert.DoesNotContain("quarantine/", raw);
+    }
+
+    [Fact(DisplayName = "ac246_4: chi tiết sản phẩm công khai chỉ có trường hiển thị — không giá vốn, nguồn quyền, ghi chú, trạng thái/version; biến thể vô hiệu bị ẩn; bản dịch theo locale có fallback")]
+    public async Task ac246_4_public_product_dto_has_no_internal_data()
+    {
+        var product = await NewProduct("pub-4");
+        var variant = await Ready(product, "PUB-4");
+        Assert.Equal(HttpStatusCode.NoContent, (await Client(Pricer).PutAsJsonAsync($"/admin/products/{product}/variants/{variant}/cost", new
+        {
+            material = 30_000, machine = 20_000, labor = 15_000, parts = 5_000, postProcessing = 4_000, waste = 3_000, packaging = 2_000,
+            (await Product(product)).Version,
+        }, Ct)).StatusCode);
+        await Publish(product);
+
+        var vi = JsonDocument.Parse(await Client().GetStringAsync("/products/pub-4", Ct)).RootElement;
+        Assert.Equal(["alternates", "attributes", "categoryId", "description", "id", "locale", "media", "name", "seoDescription", "seoTitle", "slug", "taxonIds", "variants"], Props(vi));
+        var v = Assert.Single(vi.GetProperty("variants").EnumerateArray());
+        Assert.Equal(["id", "options", "price", "sku"], Props(v));
+        Assert.Equal((100_000L, "PUB-4"), (v.GetProperty("price").GetInt64(), v.GetProperty("sku").GetString()));
+        Assert.Equal(["alt", "mediaId", "variantId"], Props(Assert.Single(vi.GetProperty("media").EnumerateArray())));
+        Assert.Equal(("vi", "Đèn ngủ", "Đèn ngủ gốm"), (vi.GetProperty("locale").GetString(), vi.GetProperty("name").GetString(), vi.GetProperty("seoTitle").GetString()));
+        Assert.Equal(["en:pub-4-en", "vi:pub-4"], vi.GetProperty("alternates").EnumerateArray().Select(a => $"{a.GetProperty("locale")}:{a.GetProperty("slug")}"));
+
+        var en = JsonDocument.Parse(await Client().GetStringAsync("/products/pub-4-en?locale=en", Ct)).RootElement;
+        Assert.Equal(("en", "Night lamp", "pub-4-en"), (en.GetProperty("locale").GetString(), en.GetProperty("name").GetString(), en.GetProperty("slug").GetString()));
+        Assert.Equal("Ảnh", en.GetProperty("media")[0].GetProperty("alt").GetString());          // alt chưa có en → fallback vi
+        var raw = await Client().GetStringAsync("/products/pub-4", Ct);
+        foreach (var secret in new[] { "material", "cost", "\"status\"", "version", "supplyMethod", "trackingMode", "license", "evidence", "note" })
+            Assert.DoesNotContain(secret, raw, StringComparison.OrdinalIgnoreCase);
+
+        await Scalar($"WITH x AS (UPDATE product_variant SET active = false WHERE id = '{variant}' RETURNING 1) SELECT count(*) FROM x");
+        Assert.Empty(JsonDocument.Parse(await Client().GetStringAsync("/products/pub-4", Ct)).RootElement.GetProperty("variants").EnumerateArray());
+    }
+
+    record SlugRedirectBody(string Locale, string Slug);
+
+    [Fact(DisplayName = "Slug cũ → slug mới: sản phẩm published, danh mục, bộ sưu tập trả slug hiện hành để shop redirect 301; slug hiện hành hoặc không có thì 404; sản phẩm chưa published 404")]
+    public async Task slug_redirect_old_to_new()
+    {
+        var type = await NewProductType("pub-r-type");
+        var category = await Create("pub-r-cat");
+        var product = await (await Client(Editor).PostAsJsonAsync("/admin/products", ProductBody(type, category, "pub-r"), Ct)).Content.ReadFromJsonAsync<Guid>(Ct);
+        Assert.Equal(HttpStatusCode.NoContent, (await Client(Editor).PutAsJsonAsync($"/admin/products/{product}",
+            ProductBody(type, category, "pub-r2", version: (await Product(product)).Version), Ct)).StatusCode);
+        var anonymous = Client();
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync("/slug-redirects/product/pub-r", Ct)).StatusCode); // nháp
+        await Publish(product);
+
+        Assert.Equal(new SlugRedirectBody("vi", "pub-r2"), await anonymous.GetFromJsonAsync<SlugRedirectBody>("/slug-redirects/product/pub-r", Ct));
+        Assert.Equal(new SlugRedirectBody("en", "pub-r2-en"), await anonymous.GetFromJsonAsync<SlugRedirectBody>("/slug-redirects/product/pub-r-en?locale=en", Ct));
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync("/products/pub-r", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync("/slug-redirects/product/pub-r2", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync("/slug-redirects/product/khong-co", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await anonymous.GetAsync("/slug-redirects/bucket/pub-r", Ct)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await Client(Manager).PutAsJsonAsync($"/admin/categories/{category}",
+            new { sortOrder = 0, translations = Texts("pub-r-cat2"), version = (await Admin(category)).Version }, Ct)).StatusCode);
+        Assert.Equal(new SlugRedirectBody("vi", "pub-r-cat2"), await anonymous.GetFromJsonAsync<SlugRedirectBody>("/slug-redirects/category/pub-r-cat", Ct));
+        await Create("pub-r-cat");                                             // 235.5: slug cũ được danh mục khác dùng lại → ưu tiên slug hiện hành, không redirect
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync("/slug-redirects/category/pub-r-cat", Ct)).StatusCode);
+
+        var collection = await CreateTaxon("collections", "pub-r-col");
+        Assert.Equal(HttpStatusCode.NoContent, (await Client(Curator).PutAsJsonAsync($"/admin/collections/{collection}",
+            new { sortOrder = 0, translations = Texts("pub-r-col2"), version = await TaxonVersion("collections", collection) }, Ct)).StatusCode);
+        Assert.Equal(new SlugRedirectBody("vi", "pub-r-col2"), await anonymous.GetFromJsonAsync<SlugRedirectBody>("/slug-redirects/collection/pub-r-col", Ct));
+        Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync("/slug-redirects/tag/pub-r-col", Ct)).StatusCode);
+    }
 }
