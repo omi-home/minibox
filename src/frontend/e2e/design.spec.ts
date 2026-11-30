@@ -40,10 +40,12 @@ for (const [app, base] of Object.entries(APPS)) {
       await expect(table).toBeVisible({ visible: !mobile });
       if (mobile) await expect(cards.getByRole("listitem")).toHaveCount(4);
       await settle(page);
-      // Ảnh chuẩn (e2e/design.spec.ts-snapshots) chụp trên Linux như CI; máy Windows/macOS render font khác nên chỉ so trên Linux. Che ảnh sản phẩm mẫu vì tải từ Unsplash.
-      // Đổi giao diện có chủ đích: `pnpm exec playwright test --update-snapshots` trong container Playwright rồi commit ảnh mới.
+      // Ảnh chuẩn (e2e/design.spec.ts-snapshots) chụp trên Linux như CI; máy Windows/macOS render font khác nên chỉ so trên Linux.
+      // Che khung chứa ảnh sản phẩm mẫu (tải lazy từ Unsplash), không che thẻ img: ảnh chưa tải thì img rộng 0 nên mask không che gì (#572).
+      // Đổi giao diện có chủ đích (kể cả ở packages/ui): `pnpm exec playwright test e2e/design.spec.ts --update-snapshots` trong container
+      // mcr.microsoft.com/playwright cùng phiên bản rồi commit ảnh mới — ngưỡng 1% không đủ che ảnh chuẩn đã cũ.
       if (process.platform === "linux")
-        await expect(page).toHaveScreenshot(`${app}-${bp.name}.png`, { fullPage: true, animations: "disabled", mask: [page.locator("img")], maxDiffPixelRatio: 0.01 });
+        await expect(page).toHaveScreenshot(`${app}-${bp.name}.png`, { fullPage: true, animations: "disabled", mask: [page.locator("img").locator("xpath=..")], maxDiffPixelRatio: 0.01 });
     });
   }
 
