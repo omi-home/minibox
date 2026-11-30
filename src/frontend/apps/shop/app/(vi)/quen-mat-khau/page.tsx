@@ -1,18 +1,14 @@
-import { ForgotPasswordForm } from "../../auth-forms";
-import { AuthPage, authMetadata } from "../../auth-page";
+import { AuthPage, type AuthSearchParams, authMetadata, tokenOf } from "../../auth-page";
 
-/** Metadata trang quên mật khẩu (không lập chỉ mục). */
-export const generateMetadata = () => authMetadata("auth.forgot.title");
+/** Metadata bản tiếng Việt của trang (không lập chỉ mục, không gửi Referer). */
+export const generateMetadata = () => authMetadata("quen-mat-khau", "vi");
 
 /**
- * Trang quên mật khẩu: gửi link đặt lại qua email.
+ * Trang xác thực `/quen-mat-khau` bản tiếng Việt ở gốc; bản ngôn ngữ khác ở `/<locale>/quen-mat-khau` (app/[locale]/[...slug]).
  *
- * @returns Trang quên mật khẩu.
+ * @param props - `searchParams.token` là token của link trong email (nếu có).
+ * @returns Trang xác thực.
  */
-const ForgotPasswordPage = () => (
-  <AuthPage title="auth.forgot.title" description="auth.forgot.description">
-    <ForgotPasswordForm />
-  </AuthPage>
-);
+const ForgotPasswordPage = async ({ searchParams }: { searchParams: AuthSearchParams }) => <AuthPage slug="quen-mat-khau" locale="vi" token={await tokenOf(searchParams)} />;
 
 export default ForgotPasswordPage;

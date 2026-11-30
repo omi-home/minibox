@@ -1,18 +1,14 @@
-import { RegisterForm } from "../../auth-forms";
-import { AuthPage, authMetadata } from "../../auth-page";
+import { AuthPage, type AuthSearchParams, authMetadata, tokenOf } from "../../auth-page";
 
-/** Metadata trang đăng ký (không lập chỉ mục). */
-export const generateMetadata = () => authMetadata("auth.register.title");
+/** Metadata bản tiếng Việt của trang (không lập chỉ mục, không gửi Referer). */
+export const generateMetadata = () => authMetadata("dang-ky", "vi");
 
 /**
- * Trang đăng ký tài khoản khách.
+ * Trang xác thực `/dang-ky` bản tiếng Việt ở gốc; bản ngôn ngữ khác ở `/<locale>/dang-ky` (app/[locale]/[...slug]).
  *
- * @returns Trang đăng ký.
+ * @param props - `searchParams.token` là token của link trong email (nếu có).
+ * @returns Trang xác thực.
  */
-const RegisterPage = () => (
-  <AuthPage title="auth.register.title" description="auth.register.description">
-    <RegisterForm />
-  </AuthPage>
-);
+const RegisterPage = async ({ searchParams }: { searchParams: AuthSearchParams }) => <AuthPage slug="dang-ky" locale="vi" token={await tokenOf(searchParams)} />;
 
 export default RegisterPage;

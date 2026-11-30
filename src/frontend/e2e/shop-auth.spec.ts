@@ -16,7 +16,7 @@ const mail = async (to: string) => {
 const login = async (page: Page, identifier: string, password = PASSWORD) => {
   await page.goto(`${SHOP}/dang-nhap`);
   await page.getByLabel("Email hoặc tên đăng nhập").fill(identifier);
-  await page.getByLabel("Mật khẩu").fill(password);
+  await page.getByLabel(/^Mật khẩu/).fill(password);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
 };
 
@@ -26,10 +26,10 @@ test("ac247_1 ac247_2 khách đăng ký → nhận mã qua email → xác minh �
   await page.getByRole("link", { name: "Tạo tài khoản" }).click();
   await expect(page).toHaveURL(/\/dang-ky$/);
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Mật khẩu").fill("ngan-qua"); // 8 ký tự: trình duyệt chặn trước (minLength), không gọi BFF
+  await page.getByLabel(/^Mật khẩu/).fill("ngan-qua"); // 8 ký tự: trình duyệt chặn trước (minLength), không gọi BFF
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
   await expect(page).toHaveURL(/\/dang-ky$/);
-  await page.getByLabel("Mật khẩu").fill(PASSWORD);
+  await page.getByLabel(/^Mật khẩu/).fill(PASSWORD);
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
 
   await expect(page).toHaveURL(/\/xac-minh-email$/); // email không nằm trên URL
@@ -44,7 +44,7 @@ test("ac247_1 ac247_2 khách đăng ký → nhận mã qua email → xác minh �
 
   await page.getByRole("link", { name: "Đăng nhập" }).click();
   await page.getByLabel("Email hoặc tên đăng nhập").fill(email);
-  await page.getByLabel("Mật khẩu").fill(PASSWORD);
+  await page.getByLabel(/^Mật khẩu/).fill(PASSWORD);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
   await expect(page).toHaveURL(`${SHOP}/`);
   const cookies = await context.cookies(SHOP);
@@ -58,7 +58,7 @@ test("ac247_2 mở link xác minh trong email: tự xác minh, token bị xoá k
   const email = `link-${Date.now()}@minibox.vn`;
   await page.goto(`${SHOP}/dang-ky`);
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Mật khẩu").fill(PASSWORD);
+  await page.getByLabel(/^Mật khẩu/).fill(PASSWORD);
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
   await expect(page).toHaveURL(/\/xac-minh-email$/);
 
@@ -74,7 +74,7 @@ test("ac247_5 quên mật khẩu → link trong email → đặt mật khẩu m�
   const email = `quen-${Date.now()}@minibox.vn`;
   await page.goto(`${SHOP}/dang-ky`);
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Mật khẩu").fill(PASSWORD);
+  await page.getByLabel(/^Mật khẩu/).fill(PASSWORD);
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
   await expect(page).toHaveURL(/\/xac-minh-email$/);
 
@@ -87,7 +87,7 @@ test("ac247_5 quên mật khẩu → link trong email → đặt mật khẩu m�
 
   await page.goto((await mail(email)).match(/Link: (\S+)/)![1]!);
   await expect(page).toHaveURL(`${SHOP}/dat-lai-mat-khau`);
-  await page.getByLabel("Mật khẩu mới").fill("Mat-khau-moi-de-nho");
+  await page.getByLabel(/^Mật khẩu mới/).fill("Mat-khau-moi-de-nho");
   await page.getByRole("button", { name: "Đặt mật khẩu mới" }).click();
   await expect(page.getByText("Đã đặt mật khẩu mới")).toBeVisible();
 
@@ -146,3 +146,37 @@ for (const path of pages)
         expect(violations.filter((v) => v.impact === "critical" || v.impact === "serious").map((v) => `${size.width} ${colorScheme}: ${v.id} ${v.nodes.map((n) => n.target.join(" ") + " " + n.failureSummary).join("; ")}`)).toEqual([]);
       }
   });
+
+test("điểm nhấn đăng ký: hộp in thêm lớp theo từng ô điền; nút hiện mật khẩu đổi kiểu ô", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${SHOP}/dang-ky`);
+  const status = page.getByRole("status").filter({ hasText: "Đang in hộp của bạn" });
+  await expect(status).toHaveText(/: 0%/);
+  await page.getByLabel("Email").fill("in-thu@minibox.vn");
+  await expect(status).toHaveText(/: 40%/);
+  const password = page.getByLabel(/^Mật khẩu/);
+  await password.fill("Mat-khau-du");
+  await expect(status).toHaveText(/: 90%/);
+  await expect(password).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Hiện mật khẩu" }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Ẩn mật khẩu" }).click();
+  await expect(password).toHaveAttribute("type", "password");
+});
+
+test("đổi ngôn ngữ chuyển sang /<locale>/… (html lang đúng), đổi sáng/tối giữ sau khi tải lại", async ({ page, context }) => {
+  await page.goto(`${SHOP}/dang-nhap`);
+  await page.getByRole("button", { name: /^Ngôn ngữ và vùng/ }).click();
+  await page.getByRole("menuitemradio", { name: /English/ }).click();
+  await expect(page).toHaveURL(`${SHOP}/en/dang-nhap`);
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("link", { name: /Quên mật khẩu|Forgot/ })).toHaveAttribute("href", "/en/quen-mat-khau");
+
+  const toggle = page.getByRole("button", { name: /^Giao diện/ });
+  await toggle.click(); // system → light
+  await toggle.click(); // light → dark
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  expect((await context.cookies(SHOP)).find((c) => c.name === "minibox_theme")?.value).toBe("dark");
+});

@@ -1,22 +1,14 @@
-import { redirect } from "next/navigation";
-import { MfaForm } from "../../../auth-forms";
-import { AuthPage, authMetadata, currentSession } from "../../../auth-page";
+import { AuthPage, type AuthSearchParams, authMetadata, tokenOf } from "../../../auth-page";
 
-/** Metadata trang xác thực hai lớp (không lập chỉ mục). */
-export const generateMetadata = () => authMetadata("auth.mfa.title");
+/** Metadata bản tiếng Việt của trang (không lập chỉ mục, không gửi Referer). */
+export const generateMetadata = () => authMetadata("dang-nhap/xac-thuc", "vi");
 
 /**
- * Bước nhập mã MFA khi đăng nhập; chỉ vào được khi phiên đang chờ MFA (vừa qua mật khẩu).
+ * Trang xác thực `/dang-nhap/xac-thuc` bản tiếng Việt ở gốc; bản ngôn ngữ khác ở `/<locale>/dang-nhap/xac-thuc` (app/[locale]/[...slug]).
  *
- * @returns Trang nhập mã.
+ * @param props - `searchParams.token` là token của link trong email (nếu có).
+ * @returns Trang xác thực.
  */
-const MfaPage = async () => {
-  if (!(await currentSession())?.mfaRequired) redirect("/dang-nhap");
-  return (
-    <AuthPage title="auth.mfa.title" description="auth.mfa.description">
-      <MfaForm />
-    </AuthPage>
-  );
-};
+const MfaPage = async ({ searchParams }: { searchParams: AuthSearchParams }) => <AuthPage slug="dang-nhap/xac-thuc" locale="vi" token={await tokenOf(searchParams)} />;
 
 export default MfaPage;

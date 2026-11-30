@@ -1,22 +1,14 @@
-import { VerifyEmailForm } from "../../auth-forms";
-import { AuthPage, authMetadata } from "../../auth-page";
+import { AuthPage, type AuthSearchParams, authMetadata, tokenOf } from "../../auth-page";
 
-/** Metadata trang xác minh email (không lập chỉ mục, không gửi Referer kèm token). */
-export const generateMetadata = () => authMetadata("auth.verify.title");
+/** Metadata bản tiếng Việt của trang (không lập chỉ mục, không gửi Referer). */
+export const generateMetadata = () => authMetadata("xac-minh-email", "vi");
 
 /**
- * Trang xác minh email: link trong email (`?token=`) hoặc nhập mã 6 số.
+ * Trang xác thực `/xac-minh-email` bản tiếng Việt ở gốc; bản ngôn ngữ khác ở `/<locale>/xac-minh-email` (app/[locale]/[...slug]).
  *
- * @param props - `searchParams.token` là token của link trong email.
- * @returns Trang xác minh email.
+ * @param props - `searchParams.token` là token của link trong email (nếu có).
+ * @returns Trang xác thực.
  */
-const VerifyEmailPage = async ({ searchParams }: { searchParams: Promise<{ token?: string | string[] }> }) => {
-  const { token } = await searchParams;
-  return (
-    <AuthPage title="auth.verify.title" description="auth.verify.description">
-      <VerifyEmailForm token={typeof token === "string" ? token : undefined} />
-    </AuthPage>
-  );
-};
+const VerifyEmailPage = async ({ searchParams }: { searchParams: AuthSearchParams }) => <AuthPage slug="xac-minh-email" locale="vi" token={await tokenOf(searchParams)} />;
 
 export default VerifyEmailPage;

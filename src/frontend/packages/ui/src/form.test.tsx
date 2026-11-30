@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, test } from "vitest";
-import { Checkbox, Input, QuantityInput, RadioGroup, Select, Switch, Textarea } from ".";
+import { Checkbox, Input, PasswordInput, QuantityInput, RadioGroup, Select, Switch, Textarea } from ".";
 
 afterEach(cleanup);
 
@@ -100,4 +100,19 @@ test("ac231_2 nhóm radio dạng thẻ: có tên nhóm, chọn một", () => {
   fireEvent.click(fast);
   expect(fast.getAttribute("aria-checked")).toBe("true");
   expect(screen.getByRole("radio", { name: /Tiêu chuẩn/ }).getAttribute("aria-checked")).toBe("false");
+});
+
+test("ô mật khẩu: nút hiện/ẩn đổi type, có aria-pressed và nhãn đã dịch, không gửi form", () => {
+  render(
+    <form>
+      <PasswordInput label="Mật khẩu" showLabel="Show password" hideLabel="Hide password" />
+    </form>,
+  );
+  const input = screen.getByLabelText("Mật khẩu");
+  expect(input.getAttribute("type")).toBe("password");
+  const toggle = screen.getByRole("button", { name: "Show password" });
+  expect(toggle.getAttribute("type")).toBe("button");
+  fireEvent.click(toggle);
+  expect(input.getAttribute("type")).toBe("text");
+  expect(screen.getByRole("button", { name: "Hide password" }).getAttribute("aria-pressed")).toBe("true");
 });

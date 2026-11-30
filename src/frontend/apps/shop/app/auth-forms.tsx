@@ -1,9 +1,16 @@
 "use client";
-import { Alert, Box, BrandScene, Button, CubeLoader, Input, Logo } from "@minibox/ui";
+import { Alert, Box, BrandScene, Button, CubeLoader, Input, Logo, PasswordInput, RegionMenu, type ThemeMode, ThemeToggle } from "@minibox/ui";
+import GB from "country-flag-icons/react/3x2/GB";
+import VN from "country-flag-icons/react/3x2/VN";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { type AuthTextKey, useAuthText } from "./auth-text";
+import { type AuthTextKey, pathFor, useAuthText } from "./auth-text";
+import { PrintBadge, PrintProvider, PrintStage, usePrint } from "./print-box";
+
+// Cùng tên cookie với lib/i18n.ts (file đó chỉ chạy ở server).
+const THEME_COOKIE = "minibox_theme";
+const LOCALE_COOKIE = "minibox_locale";
 
 /** Khoá sessionStorage giữ email vừa đăng ký để điền sẵn ở trang xác minh (không đưa email lên URL). */
 const VERIFY_EMAIL = "minibox_verify_email";
@@ -50,11 +57,20 @@ const useSubmit = (handler: (form: FormData) => Promise<string | undefined>) => 
   return { busy, ready: hydrated, error, submit };
 };
 
-const TextLink = ({ href, children }: { href: string; children: ReactNode }) => (
-  <Link href={href} className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline">
-    {children}
-  </Link>
-);
+/** Nhãn đã dịch cho nút hiện/ẩn mật khẩu. */
+const useEye = () => {
+  const t = useAuthText();
+  return { showLabel: t("auth.password.show"), hideLabel: t("auth.password.hide") };
+};
+
+const TextLink = ({ href, children }: { href: string; children: ReactNode }) => {
+  const t = useAuthText();
+  return (
+    <Link href={t.path(href)} className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline">
+      {children}
+    </Link>
+  );
+};
 
 /** Dòng gợi ý chuyển màn (ví dụ "Chưa có tài khoản? Tạo tài khoản"). */
 const Switch = ({ question, href, label }: { question: AuthTextKey; href: string; label: AuthTextKey }) => {
@@ -66,28 +82,101 @@ const Switch = ({ question, href, label }: { question: AuthTextKey; href: string
   );
 };
 
+/** Lựa chọn hiển thị đọc ở server: giao diện từ cookie, các ngôn ngữ đang bật. */
+export type AuthPreferences = { theme: ThemeMode; locales: { code: string; name: string }[] };
+
+const FLAGS: Record<string, ReactNode> = { vi: <VN title="" />, en: <GB title="" /> };
+
+const remember = (name: string, value: string) => {
+  document.cookie = `${name}=${value}; Path=/; Max-Age=31536000; SameSite=Lax`;
+};
+
 /**
- * Khung màn xác thực của khách: cảnh nền rừng thông, thẻ bề mặt ở giữa (chữ không nằm trực tiếp trên cảnh), logo về trang chủ.
+ * Nút đổi giao diện và chọn ngôn ngữ ở góc màn xác thực. Đổi ngôn ngữ chuyển sang cùng trang dưới tiền tố `/<locale>` (một URL
+ * một ngôn ngữ, spec §6.6) và ghi cookie gợi ý.
+ */
+const AuthToolbar = ({ theme: initialTheme, locales }: AuthPreferences) => {
+  const t = useAuthText();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [theme, setTheme] = useState(initialTheme);
+  const bare = t.locale === "vi" ? pathname : pathname.slice(t.locale.length + 1) || "/";
+  return (
+    <div className="flex items-center gap-1 rounded-lg border border-border bg-surface/90 p-1 shadow-box-1 backdrop-blur-sm">
+      <ThemeToggle
+        plain
+        className="flex size-11"
+        value={theme}
+        onChange={(mode) => {
+          setTheme(mode);
+          remember(THEME_COOKIE, mode);
+          if (mode === "system") delete document.documentElement.dataset.theme;
+          else document.documentElement.dataset.theme = mode;
+        }}
+      />
+      <RegionMenu
+        plain
+        className="flex h-11"
+        locale={{
+          value: t.locale,
+          options: locales.map((l) => ({ code: l.code, label: l.name, flag: FLAGS[l.code] })),
+          onChange: (code) => {
+            remember(LOCALE_COOKIE, code);
+            router.push(pathFor(code, bare) + window.location.search);
+          },
+        }}
+      />
+    </div>
+  );
+};
+
+/**
+ * Khung màn xác thực của khách: cảnh nền rừng thông; từ 1024px bên trái là sân khấu "hộp của bạn" in 3D (điểm nhấn của shop),
+ * bên phải là thẻ form. Mobile một cột, hộp in nhỏ cạnh logo.
  *
- * @param props - `title`, `description` là key chuỗi của tiêu đề (h1) và câu dẫn; `children` là nội dung.
+ * @param props - `title`, `description` là key chuỗi tiêu đề (h1) và câu dẫn; `stage` là tiêu đề/câu dẫn của sân khấu và
+ * trạng thái hộp ban đầu; `preferences` cho nút giao diện/ngôn ngữ; `children` là form.
  * @returns Trang xác thực.
  */
-export const AuthCard = ({ title, description, children }: { title: AuthTextKey; description: AuthTextKey; children: ReactNode }) => {
+export const AuthCard = ({
+  title,
+  description,
+  stage,
+  preferences,
+  children,
+}: {
+  title: AuthTextKey;
+  description: AuthTextKey;
+  stage: { title: AuthTextKey; lead: AuthTextKey; progress: number; open?: boolean };
+  preferences: AuthPreferences;
+  children: ReactNode;
+}) => {
   const t = useAuthText();
   return (
-    <div className="relative flex min-h-dvh flex-col items-center justify-center px-4 py-10 sm:px-8">
-      <BrandScene />
-      <Box depth={2} className="relative w-full max-w-md animate-rise space-y-7 p-6 sm:p-8">
-        <Link href="/" className="inline-flex rounded-box text-2xl">
-          <Logo title={t("auth.home")} />
-        </Link>
-        <header className="space-y-1.5">
-          <h1 className="font-display text-2xl font-bold tracking-tight">{t(title)}</h1>
-          <p className="text-sm text-muted">{t(description)}</p>
-        </header>
-        {children}
-      </Box>
-    </div>
+    <PrintProvider initial={{ progress: stage.progress, open: stage.open ?? false }}>
+      <div className="relative grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <BrandScene />
+        <PrintStage title={stage.title} lead={stage.lead} />
+        <main className="relative flex flex-col items-center justify-center px-4 pt-20 pb-10 sm:px-8">
+          <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
+            <AuthToolbar {...preferences} />
+          </div>
+          <Box depth={2} className="w-full max-w-md animate-rise space-y-7 p-6 sm:p-8">
+            <div className="flex items-center justify-between gap-4">
+              <Link href={t.path("/")} className="inline-flex rounded-box text-2xl">
+                <Logo title={t("auth.home")} />
+              </Link>
+              <PrintBadge />
+            </div>
+            <header className="space-y-1.5">
+              <h1 className="font-display text-2xl font-bold tracking-tight">{t(title)}</h1>
+              <p className="text-sm text-muted">{t(description)}</p>
+            </header>
+            {children}
+          </Box>
+        </main>
+      </div>
+    </PrintProvider>
   );
 };
 
@@ -98,7 +187,17 @@ export const AuthCard = ({ title, description, children }: { title: AuthTextKey;
  */
 export const RegisterForm = () => {
   const t = useAuthText();
+  const eye = useEye();
   const router = useRouter();
+  const print = usePrint();
+  // Mỗi trường hợp lệ in thêm lớp: email 40%, mật khẩu đủ 10 ký tự 50%, tên đăng nhập (không bắt buộc) 10%.
+  const track = (e: FormEvent<HTMLFormElement>) => {
+    const f = e.currentTarget.elements as unknown as Record<"email" | "username" | "password", HTMLInputElement>;
+    const email = f.email.value && f.email.validity.valid ? 0.4 : f.email.value ? 0.1 : 0;
+    const password = Math.min(f.password.value.length / 10, 1) * 0.5;
+    const username = f.username.value.length >= 3 && f.username.validity.valid ? 0.1 : 0;
+    print.set({ progress: Math.min(email + password + username, 0.9) });
+  };
   const { busy, ready, error, submit } = useSubmit(async (form) => {
     const email = String(form.get("email") ?? "").trim();
     const { ok, data } = await postJson("register", { email, username: form.get("username"), password: form.get("password") });
@@ -108,17 +207,20 @@ export const RegisterForm = () => {
     } catch {
       // Trình duyệt chặn storage: khách tự nhập lại email ở trang xác minh.
     }
-    router.push("/xac-minh-email");
+    print.set({ progress: 1 });
+    // Cho khách thấy hộp in xong (giảm chuyển động thì đi ngay).
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) await new Promise((r) => setTimeout(r, 700));
+    router.push(t.path("/xac-minh-email"));
   });
   return (
     <div className="space-y-6">
-      <form method="post" onSubmit={submit} className="space-y-5">
+      <form method="post" onSubmit={submit} onInput={track} className="space-y-5">
         <Input label={t("auth.register.email")} name="email" type="email" autoComplete="email" autoFocus required />
         <Input label={t("auth.register.username")} name="username" autoComplete="username" hint={t("auth.register.usernameHint")} minLength={3} maxLength={50} />
-        <Input
+        <PasswordInput
+          {...eye}
           label={t("auth.register.password")}
           name="password"
-          type="password"
           autoComplete="new-password"
           hint={t("auth.register.passwordHint")}
           minLength={10}
@@ -142,11 +244,12 @@ export const RegisterForm = () => {
  */
 export const LoginForm = () => {
   const t = useAuthText();
+  const eye = useEye();
   const router = useRouter();
   const { busy, ready, error, submit } = useSubmit(async (form) => {
     const { ok, data } = await postJson<{ mfaRequired?: boolean }>("login", { identifier: form.get("identifier"), password: form.get("password") });
     if (!ok) return data.code;
-    router.replace(data.mfaRequired ? "/dang-nhap/xac-thuc" : "/");
+    router.replace(t.path(data.mfaRequired ? "/dang-nhap/xac-thuc" : "/"));
     router.refresh();
   });
   return (
@@ -154,7 +257,7 @@ export const LoginForm = () => {
       <form method="post" onSubmit={submit} className="space-y-5">
         <Input label={t("auth.login.identifier")} name="identifier" autoComplete="username" autoFocus required />
         <div className="space-y-1">
-          <Input label={t("auth.login.password")} name="password" type="password" autoComplete="current-password" required error={error} />
+          <PasswordInput {...eye} label={t("auth.login.password")} name="password" autoComplete="current-password" required error={error} />
           <div className="flex justify-end text-sm">
             <TextLink href="/quen-mat-khau">{t("auth.login.forgot")}</TextLink>
           </div>
@@ -179,7 +282,7 @@ export const MfaForm = () => {
   const { busy, ready, error, submit } = useSubmit(async (form) => {
     const { ok, data } = await postJson("mfa", { code: form.get("code") });
     if (!ok) return data.code;
-    router.replace("/");
+    router.replace(t.path("/"));
     router.refresh();
   });
   return (
@@ -216,7 +319,7 @@ const Done = ({ title, hint, href, label, tone = "success" }: { title: AuthTextK
         {t(hint)}
       </Alert>
       <Button asChild className="w-full">
-        <Link href={href}>{t(label)}</Link>
+        <Link href={t.path(href)}>{t(label)}</Link>
       </Button>
     </div>
   );
@@ -230,9 +333,15 @@ const Done = ({ title, hint, href, label, tone = "success" }: { title: AuthTextK
  */
 export const VerifyEmailForm = ({ token }: { token?: string }) => {
   const t = useAuthText();
+  const print = usePrint();
   useStripToken();
   const emailRef = useRef<HTMLInputElement>(null);
-  const [done, setDone] = useState(false);
+  const [done, setDoneState] = useState(false);
+  // Xác minh xong = mở nắp hộp, quyền lợi tài khoản bay ra.
+  const setDone = (value: boolean) => {
+    setDoneState(value);
+    print.set({ open: value });
+  };
   const [linkError, setLinkError] = useState<string>();
   const [resent, setResent] = useState<"busy" | "sent" | string>();
   useEffect(() => {
@@ -341,6 +450,7 @@ export const ForgotPasswordForm = () => {
  */
 export const ResetPasswordForm = ({ token }: { token?: string }) => {
   const t = useAuthText();
+  const eye = useEye();
   useStripToken();
   const [done, setDone] = useState(false);
   const { busy, ready, error, submit } = useSubmit(async (form) => {
@@ -352,10 +462,10 @@ export const ResetPasswordForm = ({ token }: { token?: string }) => {
   if (!token) return <Done title="auth.reset.missing" hint="auth.reset.missingHint" href="/quen-mat-khau" label="auth.reset.again" tone="warning" />;
   return (
     <form method="post" onSubmit={submit} className="space-y-5">
-      <Input
+      <PasswordInput
+        {...eye}
         label={t("auth.reset.password")}
         name="password"
-        type="password"
         autoComplete="new-password"
         hint={t("auth.register.passwordHint")}
         minLength={10}

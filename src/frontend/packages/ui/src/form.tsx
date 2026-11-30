@@ -4,7 +4,7 @@
  * gợi ý và lỗi ở dưới gắn bằng aria-describedby, lỗi có icon (không chỉ dựa vào màu), trường bắt buộc có dấu `*`.
  * Select là control NATIVE (danh sách ngắn, mobile hiện bảng chọn của hệ điều hành); danh sách dài cần tìm kiếm dùng Combobox.
  */
-import { CaretUpDownIcon, CheckIcon, MagnifyingGlassIcon, MinusIcon, PlusIcon, XIcon } from "@phosphor-icons/react";
+import { CaretUpDownIcon, CheckIcon, EyeIcon, EyeSlashIcon, MagnifyingGlassIcon, MinusIcon, PlusIcon, XIcon } from "@phosphor-icons/react";
 import { Command } from "cmdk";
 import { Checkbox as RCheckbox, Popover, RadioGroup as RRadioGroup, Switch as RSwitch } from "radix-ui";
 import { useId, useState, type ComponentProps, type ReactNode } from "react";
@@ -39,6 +39,44 @@ export const Input = ({ label, hint, error, id, required, className, ...props }:
     </Field>
   );
 }
+
+/** Thuộc tính của {@link PasswordInput}: như {@link InputProps} (trừ `type`), kèm nhãn đọc của nút hiện/ẩn (đã dịch). */
+export type PasswordInputProps = Omit<InputProps, "type"> & {
+  /** Nhãn nút khi đang ẩn; mặc định "Hiện mật khẩu". */
+  showLabel?: string;
+  /** Nhãn nút khi đang hiện; mặc định "Ẩn mật khẩu". */
+  hideLabel?: string;
+};
+
+/**
+ * Ô mật khẩu có nút hình mắt để hiện/ẩn chữ đã gõ (giảm gõ sai trên mobile). Nút là `button` riêng, có `aria-pressed`, không
+ * gửi form; vùng chạm bằng chiều cao control.
+ *
+ * @param props - {@link PasswordInputProps}.
+ * @returns Field có ô mật khẩu và nút hiện/ẩn.
+ */
+export const PasswordInput = ({ label, hint, error, id, required, className, showLabel = "Hiện mật khẩu", hideLabel = "Ẩn mật khẩu", ...props }: PasswordInputProps) => {
+  const [visible, setVisible] = useState(false);
+  return (
+    <Field label={label} hint={hint} error={error} id={id} required={required}>
+      {(a) => (
+        <div className="relative">
+          <input {...a} required={required} type={visible ? "text" : "password"} className={cx(surface, "h-(--control-h) pr-(--control-h)", className)} {...props} />
+          <button
+            type="button"
+            aria-pressed={visible}
+            aria-label={visible ? hideLabel : showLabel}
+            title={visible ? hideLabel : showLabel}
+            onClick={() => setVisible((v) => !v)}
+            className="absolute inset-y-0 right-0 flex w-(--control-h) items-center justify-center rounded-r-box text-muted transition-colors hover:text-foreground [&_svg]:size-5"
+          >
+            {visible ? <EyeSlashIcon aria-hidden /> : <EyeIcon aria-hidden />}
+          </button>
+        </div>
+      )}
+    </Field>
+  );
+};
 
 /** Thuộc tính của {@link Textarea}. */
 export type TextareaProps = ComponentProps<"textarea"> & FieldBase;

@@ -17,7 +17,7 @@ test("ac217_1 smoke: nhân viên đăng nhập admin → thiết lập MFA → b
   await page.goto(`${admin}/`);
   await expect(page).toHaveURL(/\/login$/);
   await page.getByLabel("Email hoặc tên đăng nhập").fill(env("SMOKE_EMAIL"));
-  await page.getByLabel("Mật khẩu").fill(env("SMOKE_PASSWORD"));
+  await page.getByLabel(/^Mật khẩu/).fill(env("SMOKE_PASSWORD"));
   await page.getByRole("button", { name: "Đăng nhập" }).click();
 
   await expect(page).toHaveURL(/\/mfa$/);
@@ -46,7 +46,7 @@ test("ac247_1 ac247_2 smoke: khách đăng ký shop → mã xác minh qua Mailpi
   const password = "Mot-cum-tu-de-nho-12";
   await page.goto(`${shop}/dang-ky`);
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Mật khẩu").fill(password);
+  await page.getByLabel(/^Mật khẩu/).fill(password);
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
   await expect(page).toHaveURL(/\/xac-minh-email$/);
 
@@ -64,7 +64,7 @@ test("ac247_1 ac247_2 smoke: khách đăng ký shop → mã xác minh qua Mailpi
 
   await page.getByRole("link", { name: "Đăng nhập" }).click();
   await page.getByLabel("Email hoặc tên đăng nhập").fill(email);
-  await page.getByLabel("Mật khẩu").fill(password);
+  await page.getByLabel(/^Mật khẩu/).fill(password);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
   await expect(page).toHaveURL(`${shop}/`);
   expect((await context.cookies(shop)).map((c) => c.name)).toContain("__Host-minibox_shop");

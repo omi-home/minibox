@@ -1,22 +1,14 @@
-import { ResetPasswordForm } from "../../auth-forms";
-import { AuthPage, authMetadata } from "../../auth-page";
+import { AuthPage, type AuthSearchParams, authMetadata, tokenOf } from "../../auth-page";
 
-/** Metadata trang đặt lại mật khẩu (không lập chỉ mục, không gửi Referer kèm token). */
-export const generateMetadata = () => authMetadata("auth.reset.title");
+/** Metadata bản tiếng Việt của trang (không lập chỉ mục, không gửi Referer). */
+export const generateMetadata = () => authMetadata("dat-lai-mat-khau", "vi");
 
 /**
- * Trang đặt mật khẩu mới từ link trong email (`?token=`).
+ * Trang xác thực `/dat-lai-mat-khau` bản tiếng Việt ở gốc; bản ngôn ngữ khác ở `/<locale>/dat-lai-mat-khau` (app/[locale]/[...slug]).
  *
- * @param props - `searchParams.token` là token của link trong email.
- * @returns Trang đặt lại mật khẩu.
+ * @param props - `searchParams.token` là token của link trong email (nếu có).
+ * @returns Trang xác thực.
  */
-const ResetPasswordPage = async ({ searchParams }: { searchParams: Promise<{ token?: string | string[] }> }) => {
-  const { token } = await searchParams;
-  return (
-    <AuthPage title="auth.reset.title" description="auth.reset.description">
-      <ResetPasswordForm token={typeof token === "string" ? token : undefined} />
-    </AuthPage>
-  );
-};
+const ResetPasswordPage = async ({ searchParams }: { searchParams: AuthSearchParams }) => <AuthPage slug="dat-lai-mat-khau" locale="vi" token={await tokenOf(searchParams)} />;
 
 export default ResetPasswordPage;

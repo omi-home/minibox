@@ -1,25 +1,73 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { signedIn } from "../lib/identity";
-import { authMessages } from "../lib/i18n";
+import { authMessages, localization, THEME_COOKIE, themeOf } from "../lib/i18n";
+import { localePath } from "../lib/seo";
 import { SESSION_COOKIE, type Session, unsealSession } from "../lib/session";
-import { AuthCard } from "./auth-forms";
 import { AUTH_TEXT, type AuthTextKey } from "./auth-copy";
+import { AuthCard, ForgotPasswordForm, LoginForm, MfaForm, RegisterForm, ResetPasswordForm, VerifyEmailForm } from "./auth-forms";
 import { AuthTextProvider } from "./auth-text";
+
+type Stage = { title: AuthTextKey; lead: AuthTextKey; progress: number; open?: boolean };
+type Route = { title: AuthTextKey; description: AuthTextKey; stage: Stage; form: (token?: string) => ReactNode; pendingMfaOnly?: boolean };
+
+const login: Stage = { title: "auth.stage.login.title", lead: "auth.stage.login.lead", progress: 1, open: true };
+const recover: Stage = { title: "auth.stage.recover.title", lead: "auth.stage.recover.lead", progress: 1 };
+
+/** Các trang xác thực theo đường dẫn (không tiền tố locale): tiêu đề, câu dẫn, sân khấu hộp in và form. */
+const ROUTES = {
+  "dang-ky": {
+    title: "auth.register.title",
+    description: "auth.register.description",
+    stage: { title: "auth.stage.register.title", lead: "auth.stage.register.lead", progress: 0 },
+    form: () => <RegisterForm />,
+  },
+  "dang-nhap": { title: "auth.login.title", description: "auth.login.description", stage: login, form: () => <LoginForm /> },
+  "dang-nhap/xac-thuc": { title: "auth.mfa.title", description: "auth.mfa.description", stage: login, form: () => <MfaForm />, pendingMfaOnly: true },
+  "xac-minh-email": {
+    title: "auth.verify.title",
+    description: "auth.verify.description",
+    stage: { title: "auth.stage.verify.title", lead: "auth.stage.verify.lead", progress: 1 },
+    form: (token) => <VerifyEmailForm token={token} />,
+  },
+  "quen-mat-khau": { title: "auth.forgot.title", description: "auth.forgot.description", stage: recover, form: () => <ForgotPasswordForm /> },
+  "dat-lai-mat-khau": { title: "auth.reset.title", description: "auth.reset.description", stage: recover, form: (token) => <ResetPasswordForm token={token} /> },
+} satisfies Record<string, Route>;
+
+/** Đường dẫn trang xác thực (không tiền tố locale). */
+export type AuthSlug = keyof typeof ROUTES;
+
+const route = (slug: string): Route => (Object.hasOwn(ROUTES, slug) ? ROUTES[slug as AuthSlug] : notFound());
+
+/**
+ * Locale của trang có tiền tố `/<locale>`: chỉ locale đang bật và khác `vi` (bản `vi` ở gốc), không thì 404.
+ *
+ * @param prefix - Tiền tố trên URL.
+ * @returns Mã locale.
+ */
+export const prefixedLocale = async (prefix: string): Promise<string> => {
+  const codes = (await localization().locales()).map((l) => l.code);
+  if (prefix === "vi" || !codes.includes(prefix)) notFound();
+  return prefix;
+};
 
 /**
  * Metadata của trang xác thực: không lập chỉ mục; `no-referrer` để token trong link email không lọt qua header Referer.
  *
- * @param title - Key chuỗi tiêu đề trang.
+ * @param slug - Đường dẫn trang.
+ * @param locale - Locale của trang.
  * @returns Metadata.
  */
-export const authMetadata = async (title: AuthTextKey): Promise<Metadata> => ({
-  title: `${(await authMessages("vi"))[title] ?? AUTH_TEXT[title]} · Minibox`,
-  robots: { index: false, follow: false },
-  referrer: "no-referrer",
-});
+export const authMetadata = async (slug: string, locale: string): Promise<Metadata> => {
+  const { title } = route(slug);
+  return {
+    title: `${(await authMessages(locale))[title] ?? AUTH_TEXT[title]} · Minibox`,
+    robots: { index: false, follow: false },
+    referrer: "no-referrer",
+  };
+};
 
 /**
  * Phiên khách đọc từ cookie ở Server Component.
@@ -29,20 +77,42 @@ export const authMetadata = async (title: AuthTextKey): Promise<Metadata> => ({
 export const currentSession = async (): Promise<Session | undefined> => unsealSession((await cookies()).get(SESSION_COOKIE)?.value);
 
 /**
- * Khung trang xác thực ở server: nạp chuỗi `auth.*` (tiếng Việt, trang ở gốc), bọc {@link AuthCard}; khách đã đăng nhập đủ
- * thì về trang chủ.
+ * Render trang xác thực ở server: nạp chuỗi `auth.*` của locale, lựa chọn giao diện và các ngôn ngữ đang bật; khách đã đăng
+ * nhập đủ thì về trang chủ; trang nhập mã MFA chỉ vào được khi phiên đang chờ MFA.
  *
- * @param props - `title`, `description` là key chuỗi tiêu đề và câu dẫn; `children` là form.
+ * @param props - `slug` là đường dẫn trang; `locale` theo URL; `token` lấy từ `?token=` của link trong email.
  * @returns Trang xác thực.
- * @remarks ponytail: chỉ có bản `vi` ở gốc; thêm `/<locale>/…` khi khu tài khoản có route theo locale.
  */
-export const AuthPage = async ({ title, description, children }: { title: AuthTextKey; description: AuthTextKey; children: ReactNode }) => {
-  if (signedIn(await currentSession())) redirect("/");
+export const AuthPage = async ({ slug, locale, token }: { slug: string; locale: string; token?: string }) => {
+  const r = route(slug);
+  const session = await currentSession();
+  if (signedIn(session)) redirect(localePath(locale, "/"));
+  if (r.pendingMfaOnly && !session?.mfaRequired) redirect(localePath(locale, "/dang-nhap"));
+  const [jar, messages, locales] = await Promise.all([cookies(), authMessages(locale), localization().locales()]);
   return (
-    <AuthTextProvider messages={await authMessages("vi")}>
-      <AuthCard title={title} description={description}>
-        {children}
+    <AuthTextProvider messages={messages} locale={locale}>
+      <AuthCard
+        title={r.title}
+        description={r.description}
+        stage={r.stage}
+        preferences={{ theme: themeOf(jar.get(THEME_COOKIE)?.value), locales: locales.map(({ code, name }) => ({ code, name })) }}
+      >
+        {r.form(token)}
       </AuthCard>
     </AuthTextProvider>
   );
+};
+
+/** Tham số trang xác thực: `searchParams.token` là token của link trong email. */
+export type AuthSearchParams = Promise<{ token?: string | string[] }>;
+
+/**
+ * Lấy token của link trong email từ `searchParams` (bỏ qua khi lặp tham số).
+ *
+ * @param searchParams - Tham số truy vấn của trang.
+ * @returns Token hoặc `undefined`.
+ */
+export const tokenOf = async (searchParams: AuthSearchParams): Promise<string | undefined> => {
+  const { token } = await searchParams;
+  return typeof token === "string" ? token : undefined;
 };
