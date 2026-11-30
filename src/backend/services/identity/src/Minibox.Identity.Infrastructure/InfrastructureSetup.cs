@@ -39,7 +39,7 @@ public static class InfrastructureSetup
             JwtAccessTokenIssuer.IssuerFrom(sp.GetRequiredService<IConfiguration>())));
 
     /// <summary>Đăng ký cổng email theo <c>Email:Provider</c>: <c>smtp</c> (mặc định; <c>Email:Smtp:Host</c>/<c>Port</c>, mặc định
-    /// localhost:1025 = Mailpit dev; <c>Email:From</c>) hoặc <c>fake</c> (test); và trang xác minh <c>Auth:EmailVerificationUrl</c>.</summary>
+    /// localhost:1025 = Mailpit dev; <c>Email:From</c>) hoặc <c>fake</c> (test); trang xác minh <c>Auth:EmailVerificationUrl</c> và trang đặt lại mật khẩu <c>Auth:PasswordResetUrl</c>.</summary>
     /// <param name="services">DI container.</param>
     /// <param name="configuration">Cấu hình.</param>
     /// <param name="production">Môi trường production: từ chối fake (spec §7.3).</param>
@@ -49,6 +49,8 @@ public static class InfrastructureSetup
     {
         services.AddSingleton(new EmailVerificationPage(
             (configuration["Auth:EmailVerificationUrl"] ?? "http://localhost:3000/xac-minh-email").TrimEnd('?')));
+        services.AddSingleton(new PasswordResetPage(
+            (configuration["Auth:PasswordResetUrl"] ?? "http://localhost:3000/dat-lai-mat-khau").TrimEnd('?')));
         return (configuration["Email:Provider"] ?? "smtp") switch
         {
             "smtp" => services.AddSingleton<IEmailSender>(new SmtpEmailSender(configuration["Email:Smtp:Host"] ?? "localhost",

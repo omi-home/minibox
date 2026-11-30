@@ -33,6 +33,16 @@ public sealed record EmailVerificationPage(string BaseUrl)
     public string Link(string token) => $"{BaseUrl}?token={token}";
 }
 
+/// <summary>Địa chỉ trang đặt lại mật khẩu của shop (cấu hình <c>Auth:PasswordResetUrl</c>); link gửi khách = địa chỉ + <c>?token=</c>.</summary>
+/// <param name="BaseUrl">URL tuyệt đối của trang đặt lại mật khẩu, không có query.</param>
+public sealed record PasswordResetPage(string BaseUrl)
+{
+    /// <summary>Dựng link đặt lại mật khẩu cho token.</summary>
+    /// <param name="token">Token base64url (không cần escape).</param>
+    /// <returns>Link đầy đủ.</returns>
+    public string Link(string token) => $"{BaseUrl}?token={token}";
+}
+
 /// <summary>Đọc quyền hiệu lực của tài khoản cho claim <c>perms</c> của access token (spec §3.6).</summary>
 public interface IPermissionReadService
 {
