@@ -44,6 +44,6 @@ public sealed class RefreshSessionHandler(IRefreshTokenRepository tokens, IAccou
         var (next, nextValue) = rotated.Value;
         await tokens.UpdateAsync(current, current.Version, cancellationToken);
         await tokens.AddAsync(next, cancellationToken);
-        return await sessions.TokensAsync(next, nextValue, account.Kind, cancellationToken);
+        return await sessions.TokensAsync(next, nextValue, account, cancellationToken);
     }
 }

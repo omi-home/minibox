@@ -11,8 +11,10 @@ namespace Minibox.Identity.Application.Features.Sessions;
 /// <param name="RefreshToken">Refresh token mới (token cũ đã hết hiệu lực).</param>
 /// <param name="RefreshTokenExpiresAt">Hạn refresh token.</param>
 /// <param name="AuthMethods">Phương thức đã xác thực của phiên (<c>pwd</c>, <c>mfa</c>).</param>
+/// <param name="MfaRequired">Phiên chưa có <c>mfa</c> mà tài khoản cần MFA (nhân viên, hoặc khách đã bật): BFF chỉ cho đi tiếp tới
+/// màn hình nhập mã (<c>/auth/mfa/verify</c>) hoặc đăng ký MFA, không coi là đã đăng nhập.</param>
 public sealed record TokenResponse(string AccessToken, DateTimeOffset AccessTokenExpiresAt, string RefreshToken, DateTimeOffset RefreshTokenExpiresAt,
-    IReadOnlyList<string> AuthMethods);
+    IReadOnlyList<string> AuthMethods, bool MfaRequired);
 
 /// <summary>Mở phiên (refresh token) và cấp access token với quyền hiện hành, trong transaction của command đang chạy.</summary>
 /// <param name="tokens">Repository refresh token.</param>
@@ -30,20 +32,22 @@ public sealed class SessionIssuer(IRefreshTokenRepository tokens, IPermissionRea
     {
         var (token, value) = RefreshToken.Open(account.Id, account.Kind, amr, time.GetUtcNow());
         await tokens.AddAsync(token, cancellationToken);
-        return await TokensAsync(token, value, account.Kind, cancellationToken);
+        return await TokensAsync(token, value, account, cancellationToken);
     }
 
     /// <summary>Cấp access token cho refresh token vừa mở hoặc vừa xoay.</summary>
     /// <param name="token">Refresh token mới.</param>
     /// <param name="value">Giá trị thô của <paramref name="token"/>.</param>
-    /// <param name="kind">Loại tài khoản.</param>
+    /// <param name="account">Tài khoản của phiên (loại, trạng thái MFA).</param>
     /// <param name="cancellationToken">Huỷ thao tác.</param>
     /// <returns>Cặp token.</returns>
-    public async Task<TokenResponse> TokensAsync(RefreshToken token, string value, AccountKind kind, CancellationToken cancellationToken)
+    public async Task<TokenResponse> TokensAsync(RefreshToken token, string value, Account account, CancellationToken cancellationToken)
     {
-        var access = issuer.Issue(new AccessTokenRequest(token.AccountId.ToString(), kind.ToCode(),
+        var access = issuer.Issue(new AccessTokenRequest(token.AccountId.ToString(), account.Kind.ToCode(),
             await permissions.ForAccountAsync(token.AccountId, cancellationToken), token.AuthTime, token.Amr));
-        return new TokenResponse(access.Token, access.ExpiresAt, value, token.ExpiresAt, token.Amr);
+        // ponytail: khách đã bật MFA mà phiên chỉ pwd chỉ bị chặn ở BFF (token không rời BFF); thêm claim + MfaPolicy nếu có client khác BFF.
+        var mfaRequired = (account.Kind == AccountKind.Staff || account.HasMfa) && !token.Amr.Contains("mfa");
+        return new TokenResponse(access.Token, access.ExpiresAt, value, token.ExpiresAt, token.Amr, mfaRequired);
     }
 }
 

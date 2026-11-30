@@ -407,6 +407,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/mfa/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/refresh": {
         parameters: {
             query?: never;
@@ -680,6 +713,7 @@ export interface components {
             /** Format: date-time */
             refreshTokenExpiresAt: string;
             authMethods: string[];
+            mfaRequired: boolean;
         };
         VerifyEmailRequest: {
             email: null | string;

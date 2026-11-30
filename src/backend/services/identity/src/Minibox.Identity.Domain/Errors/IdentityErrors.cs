@@ -70,6 +70,9 @@ public static class IdentityErrors
     /// <summary>Đăng ký lại trong khi MFA đã bật.</summary>
     public static readonly Error MfaAlreadyEnrolled = Error.Failure("Identity.MfaAlreadyEnrolled", "Tài khoản đã bật xác thực hai lớp.");
 
+    /// <summary>Nhân viên tự tắt MFA (bắt buộc với nhân viên, spec §3.5).</summary>
+    public static readonly Error MfaRequiredForStaff = Error.Forbidden("Identity.MfaRequiredForStaff", "Nhân viên bắt buộc dùng xác thực hai lớp.");
+
     /// <summary>Refresh token không hợp lệ, hết hạn, đã thu hồi hoặc bị dùng lại (không phân biệt để không lộ trạng thái).</summary>
     public static readonly Error InvalidRefreshToken = Error.Unauthorized("Identity.InvalidRefreshToken", "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.");
 
