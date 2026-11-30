@@ -246,15 +246,26 @@ src/backend/services/<svc>/
 
 ### 5.3 Building blocks (`src/backend/pkg/`)
 
-- `apperr`: `Error{Code, Kind, Detail}` (Kind: validation, not_found, conflict, forbidden, unauthorized, step_up_required…) và ánh xạ sang RFC 9457.
-- `money`, `quantity`: VND `int64`, phân bổ phần dư lớn nhất (tính trung gian không tràn), đơn vị chuẩn hoá.
-- `uow`: `Do(ctx, func(ctx, tx) error)` mở transaction pgx; trong transaction ghi dữ liệu, outbox (integration event), audit; commit một lần.
+`pkg` chỉ chứa hạ tầng dùng chung, không nghiệp vụ. Chia hai nhóm theo chiều phụ thuộc (archtest kiểm, §5.1):
+
+| Nhóm | Gói | Ai được import |
+|---|---|---|
+| Thuần (stdlib, không I/O, không thư viện ngoài) | `apperr`, `money`, `quantity`, `currentuser`, `authz` | mọi tầng, kể cả `domain` (`currentuser`, `authz` chỉ từ `app` trở ra) |
+| Hạ tầng (pgx, HTTP, OTel, JWT) | `uow`, `audit`, `idempotency`, `authn`, `httpx`, `otelx`, `migrate`, `outbox`, `inbox` | `store`, `api`, `consumer`, `cmd`; `app` chỉ dùng `uow.Do` và `audit.Write` (chữ ký không lộ pgx) |
+
+- `apperr`: `Error{Code, Kind, Detail, Details}`; Kind: validation, unauthorized, step_up_required, forbidden, not_found, conflict, failure. Không biết HTTP.
+- `money`: `VND` (`int64` đồng), `Allocate` phân bổ phần dư lớn nhất, trung gian số nguyên lớn nên không tràn. `quantity`: số lượng không âm theo phần nghìn, đơn vị chuẩn hoá (trim, viết thường).
+- `currentuser`: `User{ID, Kind, Permissions, AuthenticatedAt, AuthenticationMethods}` và `With`/`From` trên ctx; không phụ thuộc cách xác thực.
+- `authn`: adapter JWT ES256 qua JWKS (kiểm `alg`/`iss`/`aud`/`exp`, xoay khoá), middleware ghi `currentuser.User` vào ctx; kiểu thư viện JWT không ra khỏi gói.
+- `authz`: hàm kiểm trên ctx trả `*apperr.Error`: `Authenticated` (kèm luật MFA: chỉ `customer` được miễn), `Permission(perm)`, `RecentMFA(maxAge)` (step-up), `Ensure(ctx, perm, scope)` trong handler `app`. Trên route bọc bằng `httpx.Guard(...)`.
+- `httpx`: ánh xạ `apperr` → ProblemDetails RFC 9457 (`type = urn:minibox:error:<code>`, trường `code`), `WriteProblem`, `Guard`, `Recover`, health `/health/live|ready`.
+- `uow`: `UnitOfWork.Do(ctx, func(ctx) error)` mở transaction pgx, commit một lần; `store` lấy transaction bằng `uow.Tx(ctx)`; `Do` lồng dùng chung transaction ngoài.
+- `audit`: `Write(ctx, Entry)` vào `audit_log` trong `uow.Do`; actor = `currentuser` ID, chỉ là `system` khi ctx qua `audit.AsSystem` (job nền).
+- `idempotency`: middleware `Idempotency-Key` (giữ chỗ trong cùng transaction với dữ liệu; trùng song song chờ rồi nhận kết quả lần đầu; cùng khoá khác nội dung → 409; route không bọc là opt-out).
 - `outbox`, `inbox`: bảng + relay (`FOR UPDATE SKIP LOCKED`, publisher confirm) và khử trùng phía nhận (§2.1).
-- `authn` (kiểm JWT ES256 qua JWKS, kiểm `alg`/`iss`/`aud`), `authz` (`Require(perm)` middleware, `Ensure(ctx, perm, scope)` trong handler), `currentuser`.
-- `idempotency`: middleware `Idempotency-Key` (giữ chỗ trong cùng transaction với dữ liệu; trùng song song chờ rồi nhận kết quả lần đầu; cùng khoá khác nội dung → 409; opt-out tường minh theo route).
-- `migrate` (§4.4), `otelx` (trace/metric/log JSON có che dữ liệu nhạy cảm), `httpx` (server, health `/health/live|ready`, ProblemDetails), `clock`.
+- `migrate` (§4.4), `otelx` (trace OTLP/HTTP, log JSON `slog` có `trace_id` và che dữ liệu nhạy cảm).
 - Đa ngôn ngữ (§6.6): helper xác định locale, query bản dịch có fallback, bản sao danh sách locale nhận qua `localization.LocaleChanged`.
-- `pkg` chỉ chứa hạ tầng, không nghiệp vụ.
+- `pkg/internal/pgtest`: PostgreSQL tạm (testcontainers-go) cho test tích hợp của `pkg`.
 
 ### 5.4 Pattern
 
