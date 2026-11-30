@@ -67,6 +67,7 @@ test("ac247_2 mở link xác minh trong email: tự xác minh, token bị xoá k
   await expect(page).toHaveURL(`${SHOP}/xac-minh-email`);
   await expect(page.locator('meta[name="referrer"]')).toHaveAttribute("content", "no-referrer");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  await expect(page).toHaveTitle("Xác minh email · Minibox");
 });
 
 test("ac247_5 quên mật khẩu → link trong email → đặt mật khẩu mới (token xoá khỏi URL) → đăng nhập bằng mật khẩu mới", async ({ page }) => {
