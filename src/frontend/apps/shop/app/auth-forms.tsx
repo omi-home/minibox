@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { type AuthTextKey, pathFor, useAuthText } from "./auth-text";
-import { PERK_COUNT, PerkGrid, PrintBadge, PrintProvider, PrintStage, useFlyOut, usePrint } from "./print-box";
+import { PERK_COUNT, PrintProvider, PrintStage, useFlyOut, usePrint } from "./print-box";
 
 // Cùng tên cookie với lib/i18n.ts (file đó chỉ chạy ở server).
 const THEME_COOKIE = "minibox_theme";
@@ -143,23 +143,20 @@ const AuthLayout = ({ title, description, stage, preferences, children }: AuthCa
   return (
     <div ref={root} className="intro relative grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <BrandScene />
+      <div className="absolute top-4 right-4 z-sticky sm:top-6 sm:right-6">
+        <AuthToolbar {...preferences} />
+      </div>
       <PrintStage title={stage.title} lead={stage.lead} />
-      <main className="relative flex flex-col items-center justify-center px-4 pt-20 pb-10 sm:px-8">
-        <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
-          <AuthToolbar {...preferences} />
-        </div>
+      <main className="relative flex flex-col items-center justify-center px-4 pt-4 pb-10 sm:px-8 lg:pt-20">
+
         <Box depth={2} className="w-full max-w-md animate-rise space-y-7 p-6 sm:p-8" data-fly-card>
-          <div className="flex items-center justify-between gap-4">
-            <Link href={t.path("/")} className="inline-flex rounded-box text-2xl">
-              <Logo title={t("auth.home")} />
-            </Link>
-            <PrintBadge />
-          </div>
+          <Link href={t.path("/")} className="inline-flex rounded-box text-2xl">
+            <Logo title={t("auth.home")} />
+          </Link>
           <header className="space-y-1.5">
             <h1 className="font-display text-2xl font-bold tracking-tight">{t(title)}</h1>
             <p className="text-sm text-muted">{t(description)}</p>
           </header>
-          <PerkGrid />
           {children}
         </Box>
       </main>
