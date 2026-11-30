@@ -58,3 +58,11 @@ test("ac208_3 mobile: tab Menu mở sheet menu đầy đủ; laptop: Ctrl+K tìm
   await page.getByRole("combobox").fill("phan quyen");
   await expect(page.getByRole("option")).toHaveText(["Vai trò và phân quyền"]);
 });
+
+test("#587 đường dẫn admin tiếng Anh mở được; đường dẫn tiếng Việt cũ trả 404 (không redirect)", async ({ page }) => {
+  await signIn(page);
+  await page.goto(`${APPS.admin}/settings/roles`);
+  await expect(page.getByRole("heading", { level: 1, name: "Vai trò và phân quyền" })).toBeVisible();
+  for (const old of ["/bao-cao", "/kho", "/cai-dat/phan-quyen", "/cai-dat/ngon-ngu", "/cai-dat/ban-dich", "/ky-thuat/loi"])
+    expect((await page.request.get(`${APPS.admin}${old}`, { maxRedirects: 0 })).status(), old).toBe(404);
+});

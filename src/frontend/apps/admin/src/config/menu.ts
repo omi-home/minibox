@@ -74,19 +74,19 @@ const TECH = "Kỹ thuật và tích hợp";
 
 /** Menu đầy đủ theo thứ tự hiển thị; mã quyền lấy từ seed `identity.permission`. */
 export const MENU: MenuItem[] = [
-  { group: BUSINESS, label: "Báo cáo", href: "/bao-cao", perms: ["report.dashboard.read"] },
-  { group: BUSINESS, label: "Đơn hàng", href: "/don-hang", perms: ["order.order.create", "order.order.confirm"] },
-  { group: BUSINESS, label: "Khách hàng", href: "/khach-hang", perms: ["customer.pii.read"] },
+  { group: BUSINESS, label: "Báo cáo", href: "/reports", perms: ["report.dashboard.read"] },
+  { group: BUSINESS, label: "Đơn hàng", href: "/orders", perms: ["order.order.create", "order.order.confirm"] },
+  { group: BUSINESS, label: "Khách hàng", href: "/customers", perms: ["customer.pii.read"] },
   {
     group: BUSINESS,
     label: "Sản xuất",
-    href: "/san-xuat",
+    href: "/production",
     perms: ["production.capacity.approve", "production.machine.manage", "production.batch.manage", "production.progress.update"],
   },
   {
     group: BUSINESS,
     label: "Kho",
-    href: "/kho",
+    href: "/inventory",
     perms: [
       "inventory.receipt.create",
       "inventory.issue.create",
@@ -99,17 +99,17 @@ export const MENU: MenuItem[] = [
     ],
   },
   { group: BUSINESS, label: "QC", href: "/qc", perms: ["qc.checklist.perform", "qc.defect.classify"] },
-  { group: BUSINESS, label: "Hỗ trợ và bảo hành", short: "Hỗ trợ", href: "/ho-tro", perms: ["support.ticket.resolve", "warranty.claim.process"] },
+  { group: BUSINESS, label: "Hỗ trợ và bảo hành", short: "Hỗ trợ", href: "/support", perms: ["support.ticket.resolve", "warranty.claim.process"] },
   {
     group: BUSINESS,
     label: "Mua hàng",
-    href: "/mua-hang",
+    href: "/purchasing",
     perms: ["purchasing.supplier.manage", "purchasing.order.create", "purchasing.receipt.create", "purchasing.return.create"],
   },
   {
     group: BUSINESS,
     label: "Tài chính",
-    href: "/tai-chinh",
+    href: "/finance",
     perms: [
       "finance.payment.confirm",
       "finance.expense.create",
@@ -120,28 +120,28 @@ export const MENU: MenuItem[] = [
       "finance.invoice.issue",
     ],
   },
-  { group: BUSINESS, label: "Sản phẩm", href: "/san-pham", perms: ["catalog.product.manage"] },
+  { group: BUSINESS, label: "Sản phẩm", href: "/products", perms: ["catalog.product.manage"] },
   {
     group: BUSINESS,
     label: "Nội dung",
-    href: "/noi-dung",
+    href: "/content",
     perms: ["content.post.manage", "content.post.publish", "content.media.manage", "content.comment.moderate"],
   },
-  { group: SETTINGS, label: "Vai trò và phân quyền", short: "Phân quyền", href: "/cai-dat/phan-quyen", perms: ["identity.role.manage", "identity.assignment.manage"] },
-  { group: SETTINGS, label: "Cấu hình hệ thống", short: "Hệ thống", href: "/cai-dat/he-thong", perms: ["config.setting.manage"] },
-  { group: SETTINGS, label: "Cấu hình tài chính", short: "Cấu hình", href: "/cai-dat/tai-chinh", perms: ["finance.setting.manage"] },
+  { group: SETTINGS, label: "Vai trò và phân quyền", short: "Phân quyền", href: "/settings/roles", perms: ["identity.role.manage", "identity.assignment.manage"] },
+  { group: SETTINGS, label: "Cấu hình hệ thống", short: "Hệ thống", href: "/settings/system", perms: ["config.setting.manage"] },
+  { group: SETTINGS, label: "Cấu hình tài chính", short: "Cấu hình", href: "/settings/finance", perms: ["finance.setting.manage"] },
   {
     group: SETTINGS,
     label: "Bản dịch giao diện",
     short: "Bản dịch",
-    href: "/cai-dat/ban-dich",
+    href: "/settings/translations",
     perms: ["localization.message.manage", "localization.message.publish"],
   },
-  { group: SETTINGS, label: "Ngôn ngữ", href: "/cai-dat/ngon-ngu", perms: ["localization.locale.manage"] },
-  { group: TECH, label: "Tích hợp", href: "/ky-thuat/tich-hop", perms: ["integration.connector.manage", "integration.sync.run"] },
-  { group: TECH, label: "Tác vụ nền", href: "/ky-thuat/tac-vu", perms: ["ops.job.manage"] },
-  { group: TECH, label: "Lỗi hệ thống", short: "Lỗi", href: "/ky-thuat/loi", perms: ["ops.error.read"] },
-  { group: TECH, label: "Nhật ký audit", short: "Audit", href: "/ky-thuat/audit", perms: ["audit.log.read"] },
+  { group: SETTINGS, label: "Ngôn ngữ", href: "/settings/languages", perms: ["localization.locale.manage"] },
+  { group: TECH, label: "Tích hợp", href: "/tech/integrations", perms: ["integration.connector.manage", "integration.sync.run"] },
+  { group: TECH, label: "Tác vụ nền", href: "/tech/jobs", perms: ["ops.job.manage"] },
+  { group: TECH, label: "Lỗi hệ thống", short: "Lỗi", href: "/tech/errors", perms: ["ops.error.read"] },
+  { group: TECH, label: "Nhật ký audit", short: "Audit", href: "/tech/audit", perms: ["audit.log.read"] },
 ];
 
 /**

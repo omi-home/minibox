@@ -110,7 +110,7 @@ export const Locales = ({ locales, missing }: LocalesProps) => {
               missing === undefined ? (
                 <span className="text-muted">Không rõ</span>
               ) : missing[l.code] ? (
-                <Link href={`/cai-dat/ban-dich?missing=${encodeURIComponent(l.code)}`} className="underline-offset-2 hover:underline">
+                <Link href={`/settings/translations?missing=${encodeURIComponent(l.code)}`} className="underline-offset-2 hover:underline">
                   <Badge tone="warning">Thiếu {missing[l.code]}</Badge>
                 </Link>
               ) : (
