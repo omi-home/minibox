@@ -25,6 +25,20 @@ test("ac217_1 CI chạy trên mọi PR: đủ nhóm test chuẩn (gồm Testcont
   }
 });
 
+test("#598 job go chạy ma trận ubuntu/windows, ghim Go theo src/backend/go.mod, chạy nhóm go của test.mjs", () => {
+  const go = jobs.go;
+  assert.ok(go, "thiếu job go");
+  assert.ok(go.includes("\n    needs: changes\n"));
+  assert.ok(go.includes("\n    if: needs.changes.outputs.go == 'true'\n"));
+  assert.ok(jobs.changes.includes("\n      go: ${{ steps.c.outputs.go }}"));
+  assert.match(go, /os: \[ubuntu-latest, windows-latest\]/);
+  assert.match(go, /runs-on: \$\{\{ matrix\.os \}\}/);
+  assert.match(go, /fail-fast: false/);
+  assert.match(go, /go-version-file: src\/backend\/go\.mod/);
+  assert.match(go, /timeout-minutes: 15/);
+  assert.ok(go.includes("run: node scripts/test.mjs go\n"));
+});
+
 test("#539 job nặng chạy song song: chỉ phụ thuộc job changes, không nối tiếp nhau", () => {
   for (const job of [...HEAVY, "images"]) assert.ok(jobs[job].includes("\n    needs: changes\n"), job);
   assert.doesNotMatch(jobs.changes, /needs:/);
@@ -46,9 +60,9 @@ test("#539 push chỉ main (PR đã chạy CI, merge squash vào develop); giữ
   assert.ok(ci.includes("\npermissions:\n  contents: read\n"));
 });
 
-test("#539 test.mjs không tham số vẫn chạy đủ backend/frontend/scripts", async () => {
+test("#539 test.mjs không tham số vẫn chạy đủ backend/go/frontend/scripts", async () => {
   const { testSteps, groups } = await import("./test.mjs");
-  assert.deepEqual(testSteps(), [...new Set([...groups.scripts, ...groups.backend, ...groups.frontend])]);
+  assert.deepEqual(testSteps(), [...new Set([...groups.scripts, ...groups.backend, ...groups.go, ...groups.frontend])]);
 });
 
 test("ac217_1 CI ghim toolchain theo repo và cache NuGet/pnpm", () => {

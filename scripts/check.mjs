@@ -7,6 +7,9 @@ import { basename, join } from "node:path";
 import { backend, isMain, root, runAll } from "./run.mjs";
 import { step, testSteps } from "./test.mjs";
 
+// File Go (kể cả nằm trong thư mục service .NET lúc chuyển, CR #595) → go vet + go test cả module (nhanh, không chia theo gói).
+const goFile = /^src\/backend\/(.*\.go|go\.(mod|sum)|go\.Dockerfile)$/;
+
 const ignored = [/^docs\//, /\.md$/i, /^\.github\/ISSUE_TEMPLATE\//];
 
 const scriptTestFiles = () =>
@@ -24,7 +27,7 @@ const serviceTests = (svc) => {
 
 /** Phân loại file đổi (đường dẫn tương đối root, dấu /) thành phần cần test. */
 export function select(files) {
-  const sel = { all: false, dotnet: new Set(), contracts: false, frontend: false, deploy: false, workflow: false, scripts: new Set() };
+  const sel = { all: false, go: false, dotnet: new Set(), contracts: false, frontend: false, deploy: false, workflow: false, scripts: new Set() };
   const tests = scriptTestFiles();
   const referencing = (f) => tests.filter((t) => readFileSync(join(root, t), "utf8").includes(basename(f)));
   const addDotnet = (projects) => (projects ? projects.forEach((p) => sel.dotnet.add(p)) : sel.dotnet.add("*"));
@@ -32,7 +35,10 @@ export function select(files) {
   for (const f of files) {
     if (ignored.some((r) => r.test(f))) continue;
     let m;
-    if ((m = f.match(/^src\/backend\/services\/([^/]+)\//))) {
+    if (goFile.test(f)) {
+      sel.go = true;
+      if (!f.endsWith(".go")) referencing(f).forEach((t) => sel.scripts.add(t)); // go.mod, go.Dockerfile có test tĩnh
+    } else if ((m = f.match(/^src\/backend\/services\/([^/]+)\//))) {
       addDotnet(serviceTests(m[1]));
       sel.contracts = true;
     } else if (f.startsWith("src/backend/")) {
@@ -76,6 +82,7 @@ export function checkSteps(sel) {
     if (!sel.dotnet.size) steps.push({ cmd: "dotnet", args: ["build", "Minibox.slnx"], cwd: backend });
     steps.push(step.install, step.contracts);
   }
+  if (sel.go) steps.push(step.govet, step.gotest);
   if (sel.frontend) steps.push(step.install, step.lint, step.typecheck, step.test);
   if (sel.scripts.has("*")) steps.push(step.scripts);
   else if (sel.scripts.size) steps.push({ cmd: "node", args: ["--test", ...[...sel.scripts].sort()], cwd: root });
@@ -84,11 +91,12 @@ export function checkSteps(sel) {
 
 /** Output job `changes` của CI: job nặng nào cần chạy. */
 export function ciOutputs(sel) {
-  if (sel.all || sel.workflow) return { backend: true, frontend: true, scripts: true, e2e: true, images: true };
+  if (sel.all || sel.workflow) return { backend: true, go: true, frontend: true, scripts: true, e2e: true, images: true };
   const backendJob = sel.dotnet.size > 0 || sel.contracts;
   const frontendJob = sel.frontend;
   return {
     backend: backendJob,
+    go: sel.go,
     frontend: frontendJob,
     scripts: sel.scripts.size > 0,
     e2e: frontendJob,

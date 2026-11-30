@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       backend: ${{ steps.c.outputs.backend }}
+      go: ${{ steps.c.outputs.go }}
       frontend: ${{ steps.c.outputs.frontend }}
       scripts: ${{ steps.c.outputs.scripts }}
       e2e: ${{ steps.c.outputs.e2e }}
@@ -61,6 +62,26 @@ jobs:
           cache: pnpm
           cache-dependency-path: src/frontend/pnpm-lock.yaml
       - run: node scripts/test.mjs backend
+  go:
+    # Backend Go (CR #595): go vet + go test trên Linux và Windows (máy dev Windows, deploy Linux).
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: src/backend/go.mod
+          cache-dependency-path: src/backend/go.mod
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - run: node scripts/test.mjs go
   frontend:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'

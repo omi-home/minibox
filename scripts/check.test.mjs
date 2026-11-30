@@ -9,7 +9,7 @@ const cmds = (steps) => steps.map((s) => [s.cmd, ...s.args].join(" "));
 test("#539 chỉ docs/*.md/ISSUE_TEMPLATE → không chạy gì, CI bỏ qua mọi job nặng", () => {
   const sel = select(["docs/technical-spec.md", "README.md", "src/frontend/README.md", ".github/ISSUE_TEMPLATE/bug.yml"]);
   assert.deepEqual(checkSteps(sel), []);
-  assert.deepEqual(ciOutputs(sel), { backend: false, frontend: false, scripts: false, e2e: false, images: false });
+  assert.deepEqual(ciOutputs(sel), { backend: false, go: false, frontend: false, scripts: false, e2e: false, images: false });
 });
 
 test("#539 sửa một service backend → dotnet test đúng project test của service đó + test hợp đồng", () => {
@@ -19,7 +19,7 @@ test("#539 sửa một service backend → dotnet test đúng project test của
   assert.ok(!all.some((c) => /localization|--solution/.test(c)), all.join("\n"));
   assert.ok(all.includes("node --test contracts/tests/*.test.mjs"));
   assert.ok(!all.some((c) => /pnpm (lint|typecheck|test|build)$/.test(c)));
-  assert.deepEqual(ciOutputs(sel), { backend: true, frontend: false, scripts: false, e2e: false, images: true });
+  assert.deepEqual(ciOutputs(sel), { backend: true, go: false, frontend: false, scripts: false, e2e: false, images: true });
 });
 
 test("#539 building-blocks/props backend → dotnet test cả solution", () => {
@@ -39,7 +39,7 @@ test("#539 migration database/schemas/<svc> → test service đó + database/tes
 test("#539 frontend đổi → pnpm install/lint/typecheck/test, không dotnet; CI chạy frontend + e2e + images", () => {
   const sel = select(["src/frontend/apps/admin/src/app/(dashboard)/page.tsx"]);
   assert.deepEqual(cmds(checkSteps(sel)), ["pnpm install --frozen-lockfile", "pnpm lint", "pnpm typecheck", "pnpm test"]);
-  assert.deepEqual(ciOutputs(sel), { backend: false, frontend: true, scripts: false, e2e: true, images: true });
+  assert.deepEqual(ciOutputs(sel), { backend: false, go: false, frontend: true, scripts: false, e2e: true, images: true });
 });
 
 test("#539 script đổi → chỉ node --test các test file nhắc tới nó", () => {
@@ -58,7 +58,7 @@ test("#539 script đổi → chỉ node --test các test file nhắc tới nó",
 test("#539 deploy/** → test compose (qua dev.mjs) và CI chạy images", () => {
   const sel = select(["deploy/ci/compose.yaml"]);
   assert.match(cmds(checkSteps(sel))[0], /scripts\/compose\.test\.mjs.*scripts\/ci\.test\.mjs|scripts\/ci\.test\.mjs.*scripts\/compose\.test\.mjs/);
-  assert.deepEqual(ciOutputs(sel), { backend: false, frontend: false, scripts: true, e2e: false, images: true });
+  assert.deepEqual(ciOutputs(sel), { backend: false, go: false, frontend: false, scripts: true, e2e: false, images: true });
 });
 
 test("#539 hợp đồng/client TS đổi → build backend + pnpm install + test hợp đồng", () => {
@@ -74,7 +74,7 @@ test("#539 hợp đồng/client TS đổi → build backend + pnpm install + tes
 test("#539 file không phân loại được → chạy toàn bộ như scripts/test.mjs", () => {
   const sel = select([".nvmrc"]);
   assert.deepEqual(cmds(checkSteps(sel)), cmds(testSteps()));
-  assert.deepEqual(ciOutputs(sel), { backend: true, frontend: true, scripts: true, e2e: true, images: true });
+  assert.deepEqual(ciOutputs(sel), { backend: true, go: true, frontend: true, scripts: true, e2e: true, images: true });
 });
 
 test("#539 test.mjs: không tham số = đủ nhóm scripts/backend/frontend như cũ; có tham số = đúng nhóm", () => {
@@ -83,12 +83,31 @@ test("#539 test.mjs: không tham số = đủ nhóm scripts/backend/frontend nh�
     "dotnet test --solution Minibox.slnx",
     "pnpm install --frozen-lockfile",
     "node --test contracts/tests/*.test.mjs",
+    "go vet ./...",
+    "go test ./...",
     "pnpm lint",
     "pnpm typecheck",
     "pnpm test",
     "pnpm build",
   ]);
   assert.deepEqual(cmds(testSteps(["e2e"])), ["pnpm install --frozen-lockfile", "node scripts/e2e.mjs"]);
-  assert.deepEqual(Object.keys(groups).sort(), ["backend", "e2e", "frontend", "scripts"]);
+  assert.deepEqual(Object.keys(groups).sort(), ["backend", "e2e", "frontend", "go", "scripts"]);
+  assert.deepEqual(cmds(testSteps(["go"])), ["go vet ./...", "go test ./..."]);
   assert.throws(() => testSteps(["nope"]), /nope/);
+});
+
+test("#598 file Go (kể cả trong thư mục service .NET) → go vet + go test cả module, không dotnet; CI chạy job go", () => {
+  for (const f of ["src/backend/services/identity/internal/app/command/login.go", "src/backend/go.mod", "src/backend/pkg/money/money_test.go"]) {
+    const sel = select([f]);
+    const all = cmds(checkSteps(sel));
+    assert.ok(all.includes("go vet ./...") && all.includes("go test ./..."), `${f}: ${all.join(" | ")}`);
+    assert.ok(!all.some((c) => c.startsWith("dotnet")), `${f}: ${all.join(" | ")}`);
+    assert.deepEqual(ciOutputs(sel), { backend: false, go: true, frontend: false, scripts: f.endsWith("go.mod"), e2e: false, images: false }, f);
+  }
+});
+
+test("#598 go.Dockerfile → test tĩnh của Dockerfile Go, CI chạy job go", () => {
+  const sel = select(["src/backend/go.Dockerfile"]);
+  assert.ok(cmds(checkSteps(sel)).some((c) => c.startsWith("node --test") && c.includes("scripts/backend-go.test.mjs")));
+  assert.equal(ciOutputs(sel).go, true);
 });
