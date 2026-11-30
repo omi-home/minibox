@@ -9,6 +9,10 @@ namespace Minibox.Identity.Domain.Aggregates.Accounts;
 /// <remarks>Không mang email/username: payload vào audit_log và message liên service không chứa PII.</remarks>
 public sealed record AccountRegistered(Guid AccountId, AccountKind Kind) : IDomainEvent;
 
+/// <summary>Email của tài khoản vừa được xác minh (audit).</summary>
+/// <param name="AccountId">Id tài khoản.</param>
+public sealed record EmailVerified(Guid AccountId) : IDomainEvent;
+
 /// <summary>Đăng nhập sai mật khẩu vào tài khoản có thật (chỉ audit, không phát ra ngoài).</summary>
 /// <param name="AccountId">Id tài khoản.</param>
 public sealed record LoginFailed(Guid AccountId) : IDomainEvent;

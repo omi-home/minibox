@@ -1,4 +1,5 @@
 using System.Net.Mail;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Minibox.BuildingBlocks.Domain;
 using Minibox.Identity.Domain.Aggregates.Roles;
@@ -53,6 +54,9 @@ public sealed partial class Account : AggregateRoot<Guid>
 
     /// <summary>Mã khôi phục của lần bật MFA gần nhất (chỉ bản băm).</summary>
     public IReadOnlyList<RecoveryCode> RecoveryCodes => _recoveryCodes;
+
+    /// <summary>Mã/link xác minh email đang chờ, hoặc <c>null</c>.</summary>
+    public EmailVerification? EmailVerification { get; private set; }
 
     /// <summary>Phân công vai trò theo phạm vi.</summary>
     public IReadOnlyList<RoleAssignment> Assignments => _assignments;
@@ -122,6 +126,54 @@ public sealed partial class Account : AggregateRoot<Guid>
         Locale = locale;
         TimeZone = timeZone;
         Raise(new AccountPreferencesChanged(Id, locale, timeZone));
+        return Result.Success();
+    }
+
+    /// <summary>Cấp mã 6 chữ số + token link xác minh email mới, thay cặp cũ (gửi lại); hết hạn sau <see cref="EmailVerification.Lifetime"/>.</summary>
+    /// <param name="now">Thời điểm cấp.</param>
+    /// <returns>Mã và token thô để gửi email; lỗi <see cref="IdentityErrors.EmailVerificationUnavailable"/> khi tài khoản không có email
+    /// hoặc đã xác minh.</returns>
+    public Result<EmailVerificationSecret> IssueEmailVerification(DateTimeOffset now)
+    {
+        if (Email is null || EmailVerifiedAt is not null)
+            return IdentityErrors.EmailVerificationUnavailable;
+        var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6", System.Globalization.CultureInfo.InvariantCulture);
+        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var expiresAt = now + Accounts.EmailVerification.Lifetime;
+        var (codeHash, tokenHash) = (Accounts.EmailVerification.HashCode(Id, code), Accounts.EmailVerification.HashToken(token));
+        if (EmailVerification is null)
+            EmailVerification = new EmailVerification(codeHash, tokenHash, expiresAt);
+        else
+            EmailVerification.Reset(codeHash, tokenHash, expiresAt);
+        return new EmailVerificationSecret(code, token, expiresAt);
+    }
+
+    /// <summary>Xác minh email bằng mã 6 chữ số hoặc token của link đang chờ.</summary>
+    /// <param name="code">Mã người dùng nhập; bỏ qua khi có <paramref name="token"/>.</param>
+    /// <param name="token">Token trong link.</param>
+    /// <param name="now">Thời điểm kiểm.</param>
+    /// <returns>Thành công (đặt <see cref="EmailVerifiedAt"/>, xoá mã, kèm <see cref="EmailVerified"/>), hoặc thành công không đổi gì khi đã
+    /// xác minh từ trước; lỗi <see cref="IdentityErrors.InvalidEmailVerification"/> khi sai, hết hạn hoặc không có mã chờ.</returns>
+    /// <remarks>Sai thì tăng bộ đếm, tới <see cref="EmailVerification.MaxFailedAttempts"/> thì huỷ mã: người gọi phải commit dù trả lỗi.</remarks>
+    public Result VerifyEmail(string? code, string? token, DateTimeOffset now)
+    {
+        if (EmailVerifiedAt is not null)
+            return Result.Success();
+        if (EmailVerification is not { } pending || pending.ExpiresAt <= now)
+            return IdentityErrors.InvalidEmailVerification;
+        var match = token is { Length: > 0 }
+            ? CryptographicOperations.FixedTimeEquals(Accounts.EmailVerification.HashToken(token), pending.TokenHash)
+            : code is { Length: > 0 } && CryptographicOperations.FixedTimeEquals(Accounts.EmailVerification.HashCode(Id, code), pending.CodeHash);
+        if (!match)
+        {
+            pending.Fail();
+            if (pending.FailedAttempts >= Accounts.EmailVerification.MaxFailedAttempts)
+                EmailVerification = null;
+            return IdentityErrors.InvalidEmailVerification;
+        }
+        EmailVerifiedAt = now;
+        EmailVerification = null;
+        Raise(new EmailVerified(Id));
         return Result.Success();
     }
 

@@ -10,6 +10,7 @@ using Minibox.Identity.Application.Features.Accounts.Commands.RegisterCustomer;
 using Minibox.Identity.Application.Features.Sessions;
 using Minibox.Identity.Application.Features.Sessions.Commands.Login;
 using Minibox.Identity.Domain.Errors;
+using Minibox.Identity.Infrastructure.Integrations.Email;
 using Minibox.Identity.Infrastructure.Messaging;
 using RabbitMQ.Client;
 
@@ -36,8 +37,8 @@ public sealed class RegisterTests : IAsyncLifetime
     Task<Result> Register(string? email, string? username, string password = Password, string ip = "10.0.0.1") =>
         IdentityHost.Send<Result>(_api, new RegisterCustomer(email, username, password, ip));
 
-    [Fact(DisplayName = "Đăng ký qua API tạo tài khoản customer chưa xác minh, mật khẩu băm Argon2id, đăng nhập được bằng email hoặc username")]
-    public async Task register_creates_unverified_customer()
+    [Fact(DisplayName = "ac247_1 Đăng ký qua API tạo tài khoản customer chưa xác minh (mật khẩu băm Argon2id, đăng nhập được bằng email hoặc username) và gửi mã + link xác minh tới email")]
+    public async Task ac247_1_register_creates_unverified_customer_and_sends_code()
     {
         var client = _api.CreateClient();
         client.DefaultRequestHeaders.Add("Idempotency-Key", Guid.NewGuid().ToString());
@@ -50,6 +51,22 @@ public sealed class RegisterTests : IAsyncLifetime
                 + " || '|' || split_part(password_hash, '$', 2) FROM account WHERE email = 'lan@minibox.vn'"));
         Assert.True((await IdentityHost.Send<Result<TokenResponse>>(_api, new Login("lan.nguyen", Password, "10.0.0.1"))).IsSuccess);
         Assert.True((await IdentityHost.Send<Result<TokenResponse>>(_api, new Login("LAN@minibox.vn", Password, "10.0.0.1"))).IsSuccess);
+
+        var mail = Assert.Single(_api.Services.GetRequiredService<FakeEmailSender>().Sent);
+        Assert.Equal("lan@minibox.vn", mail.To);
+        Assert.Matches(@"Mã xác minh email của bạn: \d{6}", mail.Body);
+        Assert.Contains("/xac-minh-email?token=", mail.Body);
+        Assert.Equal(1L, await _host.Scalar<long>("SELECT count(*) FROM email_verification v JOIN account a ON a.id = v.account_id"
+            + " WHERE a.email = 'lan@minibox.vn' AND v.expires_at = '2026-11-30 03:10:00+00'"));
+    }
+
+    [Fact(DisplayName = "Đăng ký chỉ bằng username hoặc trùng tài khoản đã có không gửi email")]
+    public async Task register_without_new_email_sends_nothing()
+    {
+        Assert.True((await Register(null, "chi.username")).IsSuccess);
+        Assert.True((await Register("lan@minibox.vn", null)).IsSuccess);
+        Assert.True((await Register("lan@minibox.vn", null, ip: "10.0.0.2")).IsSuccess);
+        Assert.Equal(["lan@minibox.vn"], _api.Services.GetRequiredService<FakeEmailSender>().Sent.Select(m => m.To));
     }
 
     [Fact(DisplayName = "Mật khẩu ngắn/phổ biến, email/username sai dạng (kể cả username dạng số điện thoại) hoặc thiếu cả hai bị 400 và không ghi gì")]

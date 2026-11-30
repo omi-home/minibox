@@ -1,6 +1,8 @@
 using Mediator;
 using Minibox.BuildingBlocks.Web;
 using Minibox.Identity.Application.Features.Accounts.Commands.RegisterCustomer;
+using Minibox.Identity.Application.Features.Accounts.Commands.ResendEmailVerification;
+using Minibox.Identity.Application.Features.Accounts.Commands.VerifyEmail;
 using Minibox.Identity.Application.Features.Mfa.Commands.BeginMfaEnrollment;
 using Minibox.Identity.Application.Features.Mfa.Commands.ConfirmMfaEnrollment;
 using Minibox.Identity.Application.Features.Mfa.Commands.VerifyMfa;
@@ -24,6 +26,17 @@ public sealed record LoginRequest(string Identifier, string Password, string Ip)
 /// <param name="Ip">IP người dùng do BFF chuyển tiếp.</param>
 public sealed record RegisterRequest(string? Email, string? Username, string Password, string Ip);
 
+/// <summary>Thân request xác minh email: <c>token</c> của link, hoặc <c>email</c> + <c>code</c>.</summary>
+/// <param name="Email">Email đã đăng ký (khi nhập mã).</param>
+/// <param name="Code">Mã 6 chữ số.</param>
+/// <param name="Token">Token trong link.</param>
+public sealed record VerifyEmailRequest(string? Email, string? Code, string? Token);
+
+/// <summary>Thân request gửi lại mã xác minh email.</summary>
+/// <param name="Email">Email đã đăng ký.</param>
+/// <param name="Ip">IP người dùng do BFF chuyển tiếp.</param>
+public sealed record ResendEmailVerificationRequest(string Email, string Ip);
+
 /// <summary>Thân request xác minh MFA (sau mật khẩu hoặc khi xác thực lại).</summary>
 /// <param name="Code">Mã TOTP 6 chữ số hoặc mã khôi phục.</param>
 /// <param name="RefreshToken">Refresh token của phiên hiện tại (không bắt buộc), bị thu hồi khi xác minh thành công.</param>
@@ -41,7 +54,7 @@ public sealed record RefreshRequest(string RefreshToken);
 /// POST vẫn cần <c>Idempotency-Key</c> như mọi API ghi.</summary>
 public static class AuthEndpoints
 {
-    /// <summary>Map <c>/auth/register</c>, <c>/auth/login</c>, <c>/auth/mfa/*</c>, <c>/auth/refresh</c>, <c>/auth/logout</c>.</summary>
+    /// <summary>Map <c>/auth/register</c>, <c>/auth/email/*</c>, <c>/auth/login</c>, <c>/auth/mfa/*</c>, <c>/auth/refresh</c>, <c>/auth/logout</c>.</summary>
     /// <param name="endpoints">Bộ định tuyến.</param>
     /// <returns><paramref name="endpoints"/> để gọi tiếp.</returns>
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder endpoints)
@@ -50,6 +63,11 @@ public static class AuthEndpoints
         // Đăng ký khách: 204 cả khi email/username đã có (không tiết lộ tài khoản tồn tại).
         auth.MapPost("register", async (RegisterRequest body, ISender sender, CancellationToken ct) =>
             (await sender.Send(new RegisterCustomer(body.Email, body.Username, body.Password, body.Ip), ct)).ToHttpResult()).Produces(StatusCodes.Status204NoContent);
+        // Xác minh email (spec §3.4): 204; gửi lại trả 204 cả khi email không có tài khoản hoặc đã xác minh.
+        auth.MapPost("email/verify", async (VerifyEmailRequest body, ISender sender, CancellationToken ct) =>
+            (await sender.Send(new VerifyEmail(body.Email, body.Code, body.Token), ct)).ToHttpResult()).Produces(StatusCodes.Status204NoContent);
+        auth.MapPost("email/resend", async (ResendEmailVerificationRequest body, ISender sender, CancellationToken ct) =>
+            (await sender.Send(new ResendEmailVerification(body.Email, body.Ip), ct)).ToHttpResult()).Produces(StatusCodes.Status204NoContent);
         auth.MapPost("login", async (LoginRequest body, ISender sender, CancellationToken ct) =>
             (await sender.Send(new Login(body.Identifier, body.Password, body.Ip), ct)).ToHttpResult()).Produces<TokenResponse>();
         // Yếu tố thứ hai và xác thực lại: tài khoản lấy từ access token (sub), không từ body; phiên cũ (chỉ pwd) bị thu hồi.

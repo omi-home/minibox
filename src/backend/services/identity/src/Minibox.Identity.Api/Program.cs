@@ -47,6 +47,7 @@ builder.Services
     .AddSingleton(_ => NpgsqlDataSource.Create(appConnection))
     .AddIdentityApplication()
     .AddIdentityInfrastructure(appConnection)
+    .AddIdentityEmail(builder.Configuration, builder.Environment.IsProduction())
     .AddMediator(options =>
     {
         options.ServiceLifetime = ServiceLifetime.Scoped;
