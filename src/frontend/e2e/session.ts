@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { SESSION_COOKIE, sealSession } from "../apps/admin/lib/session";
+import { SESSION_COOKIE, sealSession } from "../apps/admin/src/lib/session";
 import { E2E_ADMIN_SESSION_KEY } from "../playwright.config";
 
 // sealSession đọc khóa lúc gọi; cùng khóa với admin `next dev` trong webServer.

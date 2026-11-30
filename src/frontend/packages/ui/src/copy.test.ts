@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Giọng văn và kỷ luật token (spec #448 §5, §8): quét mã giao diện của packages/ui và apps/*/app.
+// Giọng văn và kỷ luật token (spec #448 §5, §8): quét mã giao diện của packages/ui và apps/*/src.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
@@ -16,7 +16,7 @@ const tsx = (dir: string): string[] =>
   });
 
 const uiFiles = tsx(join(frontend, "packages/ui/src"));
-const appFiles = ["shop", "admin"].flatMap((a) => tsx(join(frontend, "apps", a, "app")));
+const appFiles = ["shop", "admin"].flatMap((a) => tsx(join(frontend, "apps", a, "src")));
 /** Nội dung file đã bỏ comment (comment được phép dùng gạch dài, mã màu khi giải thích). */
 const code = (p: string) => readFileSync(p, "utf8").replace(/\/\*[\s\S]*?\*\/|\{\/\*[\s\S]*?\*\/\}|(^|[^:])\/\/.*$/gm, "$1");
 

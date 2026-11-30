@@ -37,7 +37,7 @@ test("#539 migration database/schemas/<svc> → test service đó + database/tes
 });
 
 test("#539 frontend đổi → pnpm install/lint/typecheck/test, không dotnet; CI chạy frontend + e2e + images", () => {
-  const sel = select(["src/frontend/apps/admin/app/page.tsx"]);
+  const sel = select(["src/frontend/apps/admin/src/app/(dashboard)/page.tsx"]);
   assert.deepEqual(cmds(checkSteps(sel)), ["pnpm install --frozen-lockfile", "pnpm lint", "pnpm typecheck", "pnpm test"]);
   assert.deepEqual(ciOutputs(sel), { backend: false, frontend: true, scripts: false, e2e: true, images: true });
 });
