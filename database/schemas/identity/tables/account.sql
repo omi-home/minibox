@@ -12,7 +12,7 @@ CREATE TABLE account (
   created_at    timestamptz NOT NULL DEFAULT now(),
   version       bigint      NOT NULL DEFAULT 0,
   locale        text        CHECK (locale ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$'),
-  email_verified_at timestamptz,                -- NULL = chưa xác minh email (#510/#511)
   time_zone     text        NOT NULL DEFAULT 'Asia/Ho_Chi_Minh' CHECK (time_zone ~ '^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$' AND length(time_zone) <= 64),
+  email_verified_at timestamptz,                -- NULL = chưa xác minh email (#510/#511)
   CHECK (email IS NOT NULL OR username IS NOT NULL)
 );
