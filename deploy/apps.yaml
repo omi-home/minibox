@@ -41,6 +41,9 @@ services:
     image: ghcr.io/omi-home/minibox/backend-identity:${MINIBOX_TAG:-latest}
     environment:
       Jwt__Issuer: http://backend-identity:8080
+      # Cổng email (spec §7.3): SMTP tới Mailpit cho tới khi chọn provider thật (OPEN-04).
+      Email__Smtp__Host: infra-mailpit
+      Email__Smtp__Port: "1025"
       OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4317
 
   backend-localization:

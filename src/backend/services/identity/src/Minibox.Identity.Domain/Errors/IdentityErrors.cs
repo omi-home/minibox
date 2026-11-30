@@ -32,6 +32,18 @@ public static class IdentityErrors
     /// <summary>Đăng ký quá nhiều lần từ một IP; khóa tạm tăng dần.</summary>
     public static readonly Error RegisterThrottled = Error.Failure("Identity.RegisterThrottled", "Đăng ký quá nhiều lần, vui lòng thử lại sau.");
 
+    /// <summary>Mã/link xác minh email sai, hết hạn, đã bị huỷ (nhập sai nhiều lần) hoặc không có (cùng lỗi để không lộ trạng thái).</summary>
+    public static readonly Error InvalidEmailVerification =
+        Error.Validation("Identity.InvalidEmailVerification", "Mã xác minh không đúng hoặc đã hết hạn, hãy yêu cầu gửi lại.");
+
+    /// <summary>Tài khoản không có email hoặc email đã xác minh nên không cấp mã.</summary>
+    public static readonly Error EmailVerificationUnavailable =
+        Error.Failure("Identity.EmailVerificationUnavailable", "Tài khoản không có email cần xác minh.");
+
+    /// <summary>Yêu cầu gửi lại mã xác minh quá nhiều lần (theo email hoặc IP); khóa tạm tăng dần.</summary>
+    public static readonly Error EmailVerificationThrottled =
+        Error.Failure("Identity.EmailVerificationThrottled", "Gửi lại mã quá nhiều lần, vui lòng thử lại sau.");
+
     /// <summary>Đăng nhập bằng số điện thoại đang tắt (cờ <c>Auth:PhoneLogin</c>, chờ OPEN-07).</summary>
     public static readonly Error PhoneLoginDisabled = Error.Validation("Identity.PhoneLoginDisabled", "Chưa hỗ trợ đăng nhập bằng số điện thoại, hãy dùng email hoặc tên đăng nhập.");
 

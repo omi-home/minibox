@@ -24,12 +24,15 @@ public sealed class RegisterCustomerValidator : AbstractValidator<RegisterCustom
         RuleFor(x => x.Ip).NotEmpty().Must(ip => System.Net.IPAddress.TryParse(ip, out _)).WithMessage("IP không hợp lệ.");
 }
 
-/// <summary>Tạo tài khoản <c>customer</c> chưa xác minh; Unit of Work ghi audit và phát <c>identity.AccountRegistered.v1</c> qua outbox.</summary>
+/// <summary>Tạo tài khoản <c>customer</c> chưa xác minh và gửi mã/link xác minh tới email (nếu có); Unit of Work ghi audit và phát
+/// <c>identity.AccountRegistered.v1</c> qua outbox.</summary>
 /// <param name="accounts">Repository tài khoản.</param>
 /// <param name="throttles">Bộ đếm theo IP.</param>
 /// <param name="hasher">Băm Argon2id.</param>
+/// <param name="mail">Cấp và gửi mã xác minh email.</param>
 /// <param name="time">Đồng hồ.</param>
-public sealed class RegisterCustomerHandler(IAccountRepository accounts, ILoginThrottleRepository throttles, IPasswordHasher hasher, TimeProvider time)
+public sealed class RegisterCustomerHandler(IAccountRepository accounts, ILoginThrottleRepository throttles, IPasswordHasher hasher,
+    EmailVerificationMail mail, TimeProvider time)
     : ICommandHandler<RegisterCustomer>
 {
     /// <summary>Số lượt đăng ký mỗi IP trong <see cref="LoginThrottle.Window"/> trước khi bị khóa tạm (tăng dần).</summary>
@@ -61,7 +64,10 @@ public sealed class RegisterCustomerHandler(IAccountRepository accounts, ILoginT
         if ((account.Email is { } email && await accounts.FindByLoginAsync(email, cancellationToken) is not null)
             || (account.Username is { } username && await accounts.FindByLoginAsync(username, cancellationToken) is not null))
             return Result.Success();
+        var secret = mail.Issue(account);
         await accounts.AddAsync(account, cancellationToken);
+        if (secret is not null)
+            await mail.SendAsync(account.Email!, secret, cancellationToken);
         return Result.Success();
     }
 }

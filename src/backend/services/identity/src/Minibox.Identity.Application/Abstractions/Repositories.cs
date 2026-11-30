@@ -14,6 +14,12 @@ public interface IAccountRepository : IRepository<Account, Guid>
     /// <param name="cancellationToken">Huỷ thao tác.</param>
     /// <returns>Tài khoản, hoặc <c>null</c>.</returns>
     Task<Account?> FindByLoginAsync(string login, CancellationToken cancellationToken = default);
+
+    /// <summary>Tìm id tài khoản có link xác minh email đang chờ khớp bản băm token.</summary>
+    /// <param name="tokenHash">SHA-256 của token (<see cref="EmailVerification.HashToken"/>).</param>
+    /// <param name="cancellationToken">Huỷ thao tác.</param>
+    /// <returns>Id tài khoản, hoặc <c>null</c>.</returns>
+    Task<Guid?> FindIdByEmailVerificationTokenAsync(byte[] tokenHash, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Repository của <see cref="LoginThrottle"/>.</summary>

@@ -6,6 +6,33 @@ namespace Minibox.Identity.Application.Abstractions;
 /// <param name="PhoneLogin">Cho đăng nhập bằng số điện thoại; mặc định tắt đến khi OPEN-07 được quyết định (spec §3.1).</param>
 public sealed record LoginFeatures(bool PhoneLogin = false);
 
+/// <summary>Một email văn bản thuần.</summary>
+/// <param name="To">Địa chỉ người nhận.</param>
+/// <param name="Subject">Tiêu đề.</param>
+/// <param name="Body">Nội dung văn bản thuần.</param>
+public sealed record EmailMessage(string To, string Subject, string Body);
+
+/// <summary>Cổng gửi email (spec §7.3, provider chờ OPEN-04): dev/staging dùng SMTP + Mailpit, test dùng fake.</summary>
+public interface IEmailSender
+{
+    /// <summary>Gửi email.</summary>
+    /// <param name="message">Email cần gửi.</param>
+    /// <param name="cancellationToken">Huỷ thao tác.</param>
+    /// <returns>Task hoàn tất khi máy chủ mail đã nhận.</returns>
+    /// <remarks>Lỗi gửi ném exception: lệnh đang chạy rollback, khách thử lại.</remarks>
+    Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Địa chỉ trang xác minh email của shop (cấu hình <c>Auth:EmailVerificationUrl</c>); link gửi khách = địa chỉ + <c>?token=</c>.</summary>
+/// <param name="BaseUrl">URL tuyệt đối của trang xác minh, không có query.</param>
+public sealed record EmailVerificationPage(string BaseUrl)
+{
+    /// <summary>Dựng link xác minh cho token.</summary>
+    /// <param name="token">Token base64url (không cần escape).</param>
+    /// <returns>Link đầy đủ.</returns>
+    public string Link(string token) => $"{BaseUrl}?token={token}";
+}
+
 /// <summary>Đọc quyền hiệu lực của tài khoản cho claim <c>perms</c> của access token (spec §3.6).</summary>
 public interface IPermissionReadService
 {

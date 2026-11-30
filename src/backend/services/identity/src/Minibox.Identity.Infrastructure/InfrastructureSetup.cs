@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Minibox.BuildingBlocks.Application;
 using Minibox.BuildingBlocks.Infrastructure.Persistence;
 using Minibox.Identity.Application.Abstractions;
+using Minibox.Identity.Infrastructure.Integrations.Email;
 using Minibox.Identity.Infrastructure.Messaging;
 using Minibox.Identity.Infrastructure.Persistence;
 using Minibox.Identity.Infrastructure.Security;
@@ -36,4 +37,26 @@ public static class InfrastructureSetup
         .AddSingleton<ISigningKeys>(sp => sp.GetRequiredService<SigningKeyRing>())
         .AddSingleton<IAccessTokenIssuer>(sp => new JwtAccessTokenIssuer(sp.GetRequiredService<SigningKeyRing>(), sp.GetRequiredService<TimeProvider>(),
             JwtAccessTokenIssuer.IssuerFrom(sp.GetRequiredService<IConfiguration>())));
+
+    /// <summary>Đăng ký cổng email theo <c>Email:Provider</c>: <c>smtp</c> (mặc định; <c>Email:Smtp:Host</c>/<c>Port</c>, mặc định
+    /// localhost:1025 = Mailpit dev; <c>Email:From</c>) hoặc <c>fake</c> (test); và trang xác minh <c>Auth:EmailVerificationUrl</c>.</summary>
+    /// <param name="services">DI container.</param>
+    /// <param name="configuration">Cấu hình.</param>
+    /// <param name="production">Môi trường production: từ chối fake (spec §7.3).</param>
+    /// <returns><paramref name="services"/>.</returns>
+    /// <exception cref="InvalidOperationException">Provider lạ, hoặc <c>fake</c> ở production.</exception>
+    public static IServiceCollection AddIdentityEmail(this IServiceCollection services, IConfiguration configuration, bool production)
+    {
+        services.AddSingleton(new EmailVerificationPage(
+            (configuration["Auth:EmailVerificationUrl"] ?? "http://localhost:3000/xac-minh-email").TrimEnd('?')));
+        return (configuration["Email:Provider"] ?? "smtp") switch
+        {
+            "smtp" => services.AddSingleton<IEmailSender>(new SmtpEmailSender(configuration["Email:Smtp:Host"] ?? "localhost",
+                int.TryParse(configuration["Email:Smtp:Port"], out var port) ? port : 1025,
+                configuration["Email:From"] ?? "Minibox <no-reply@minibox.local>")),
+            "fake" when production => throw new InvalidOperationException("Email:Provider=fake bị cấm ở production (spec §7.3)."),
+            "fake" => services.AddSingleton<FakeEmailSender>().AddSingleton<IEmailSender>(sp => sp.GetRequiredService<FakeEmailSender>()),
+            var other => throw new InvalidOperationException($"Email:Provider không hỗ trợ: {other}"),
+        };
+    }
 }
