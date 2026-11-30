@@ -58,6 +58,12 @@ public interface ICurrentUser
 {
     /// <summary>Claim <c>sub</c>; <c>null</c> với khách chưa đăng nhập.</summary>
     string? UserId { get; }
+
+    /// <summary>Claim <c>auth_time</c>: thời điểm người gọi xác thực; <c>null</c> khi chưa đăng nhập hoặc token không có.</summary>
+    DateTimeOffset? AuthTime => null;
+
+    /// <summary>Claim <c>amr</c>: phương thức đã xác thực của phiên (<c>pwd</c>, <c>mfa</c>, <c>google</c>…); rỗng khi chưa đăng nhập.</summary>
+    IReadOnlyList<string> AuthMethods => [];
 }
 
 /// <summary>Quyết định người gọi hiện tại có quyền trong phạm vi hay không (claim <c>perms</c>).</summary>

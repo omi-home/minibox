@@ -73,6 +73,11 @@ public static class WebSetup
     sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentUser
     {
         public string? UserId => accessor.HttpContext?.User.FindFirstValue("sub");
+
+        public DateTimeOffset? AuthTime =>
+            long.TryParse(accessor.HttpContext?.User.FindFirstValue("auth_time"), out var seconds) ? DateTimeOffset.FromUnixTimeSeconds(seconds) : null;
+
+        public IReadOnlyList<string> AuthMethods => [.. accessor.HttpContext?.User.FindAll("amr").Select(c => c.Value) ?? []];
     }
 
     sealed class NpgsqlHealthCheck(NpgsqlDataSource dataSource) : IHealthCheck

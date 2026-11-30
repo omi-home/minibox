@@ -13,6 +13,7 @@ using Minibox.Identity.Application.Features.Sessions;
 using Minibox.Identity.Application.Features.Sessions.Commands.Login;
 using Minibox.Identity.Application.Features.Sessions.Commands.Logout;
 using Minibox.Identity.Application.Features.Sessions.Commands.RefreshSession;
+using Minibox.Identity.Application.Features.Sessions.Commands.SocialLink;
 using Minibox.Identity.Application.Features.Sessions.Commands.SocialLogin;
 
 namespace Minibox.Identity.Api.Endpoints.Auth;
@@ -29,6 +30,15 @@ public sealed record LoginRequest(string Identifier, string Password, string Ip)
 /// <param name="CodeVerifier">PKCE code verifier BFF giữ từ lúc bắt đầu.</param>
 /// <param name="RedirectUri">Redirect URI đã dùng khi xin code.</param>
 public sealed record SocialLoginRequest(string Provider, string Code, string CodeVerifier, string RedirectUri);
+
+/// <summary>Thân request thao tác trên yêu cầu liên kết danh tính (gửi mã, liên kết sau khi đăng nhập tài khoản cũ).</summary>
+/// <param name="LinkToken">Link token trong <c>details[0]</c> của lỗi <c>Identity.SocialEmailTaken</c>.</param>
+public sealed record SocialLinkRequest(string LinkToken);
+
+/// <summary>Thân request liên kết bằng mã gửi tới email của tài khoản có sẵn.</summary>
+/// <param name="LinkToken">Link token của yêu cầu.</param>
+/// <param name="Code">Mã 6 chữ số trong email.</param>
+public sealed record SocialLinkVerifyRequest(string LinkToken, string Code);
 
 /// <summary>Thân request đăng ký tài khoản khách.</summary>
 /// <param name="Email">Email; cần ít nhất một trong email/username.</param>
@@ -75,7 +85,7 @@ public sealed record RefreshRequest(string RefreshToken);
 /// POST vẫn cần <c>Idempotency-Key</c> như mọi API ghi.</summary>
 public static class AuthEndpoints
 {
-    /// <summary>Map <c>/auth/register</c>, <c>/auth/email/*</c>, <c>/auth/password/*</c>, <c>/auth/login</c>, <c>/auth/mfa/*</c>, <c>/auth/refresh</c>, <c>/auth/logout</c>.</summary>
+    /// <summary>Map <c>/auth/register</c>, <c>/auth/email/*</c>, <c>/auth/password/*</c>, <c>/auth/login</c>, <c>/auth/social/*</c>, <c>/auth/mfa/*</c>, <c>/auth/refresh</c>, <c>/auth/logout</c>.</summary>
     /// <param name="endpoints">Bộ định tuyến.</param>
     /// <returns><paramref name="endpoints"/> để gọi tiếp.</returns>
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder endpoints)
@@ -96,9 +106,19 @@ public static class AuthEndpoints
             (await sender.Send(new ResetPassword(body.Token, body.Password), ct)).ToHttpResult()).Produces(StatusCodes.Status204NoContent);
         auth.MapPost("login", async (LoginRequest body, ISender sender, CancellationToken ct) =>
             (await sender.Send(new Login(body.Identifier, body.Password, body.Ip), ct)).ToHttpResult()).Produces<TokenResponse>();
-        // Google/Facebook (spec §3.3): email mới tạo tài khoản; email đã có tài khoản trả 409, không tự gộp.
+        // Google/Facebook (spec §3.3): email mới tạo tài khoản; email đã có tài khoản trả 409 kèm link token (details[0]), không tự gộp.
         auth.MapPost("social/login", async (SocialLoginRequest body, ISender sender, CancellationToken ct) =>
             (await sender.Send(new SocialLogin(body.Provider, body.Code, body.CodeVerifier, body.RedirectUri), ct)).ToHttpResult()).Produces<TokenResponse>();
+        // Xác minh để liên kết: mã gửi tới email của tài khoản có sẵn, hoặc phiên vừa đăng nhập của chính tài khoản đó.
+        auth.MapPost("social/link/code", async (SocialLinkRequest body, ISender sender, CancellationToken ct) =>
+            (await sender.Send(new RequestSocialLinkCode(body.LinkToken), ct)).ToHttpResult()).Produces(StatusCodes.Status204NoContent);
+        auth.MapPost("social/link/verify", async (SocialLinkVerifyRequest body, ISender sender, CancellationToken ct) =>
+            (await sender.Send(new VerifySocialLink(body.LinkToken, body.Code), ct)).ToHttpResult()).Produces<TokenResponse>();
+        auth.MapPost("social/link", async (SocialLinkRequest body, ISender sender, CancellationToken ct) =>
+            (await sender.Send(new LinkSocialLogin(body.LinkToken), ct)).ToHttpResult()).RequireAuthorization().Produces(StatusCodes.Status204NoContent);
+        // Gỡ liên kết: phiên phải xác thực trong 5 phút (kèm mfa nếu đã bật), không thì 401 step_up_required; phải còn một cách đăng nhập.
+        auth.MapDelete("social/{provider}", async (string provider, ISender sender, CancellationToken ct) =>
+            (await sender.Send(new UnlinkSocialLogin(provider), ct)).ToHttpResult()).RequireAuthorization().Produces(StatusCodes.Status204NoContent);
         // Yếu tố thứ hai và xác thực lại: tài khoản lấy từ access token (sub), không từ body; phiên cũ (chỉ pwd) bị thu hồi.
         auth.MapPost("mfa/verify", [AllowWithoutMfa] async (MfaVerifyRequest body, ISender sender, CancellationToken ct) =>
             (await sender.Send(new VerifyMfa(body.Code, body.RefreshToken), ct)).ToHttpResult()).RequireAuthorization().Produces<TokenResponse>();

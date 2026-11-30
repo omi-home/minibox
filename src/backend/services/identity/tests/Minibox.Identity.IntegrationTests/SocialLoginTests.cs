@@ -1,11 +1,15 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Minibox.Identity.Application.Abstractions;
 using Minibox.Identity.Application.Features.Sessions;
 using Minibox.Identity.Infrastructure;
+using Minibox.Identity.Infrastructure.Integrations.Email;
 using Minibox.Identity.Infrastructure.Integrations.Social;
 
 namespace Minibox.Identity.IntegrationTests;
@@ -55,15 +59,135 @@ public sealed class SocialLoginTests : IAsyncLifetime
         Assert.Equal(1L, await _host.Scalar<long>("SELECT count(*) FROM external_login WHERE provider = 'facebook' AND subject = 'fb-9'"));
     }
 
-    [Fact(DisplayName = "Email provider trả về trùng tài khoản có sẵn: 409, không tạo tài khoản, không tự liên kết")]
-    public async Task social_email_of_existing_account_is_not_merged()
+    async Task<HttpResponseMessage> Send(HttpMethod method, string path, object? body = null, string? bearer = null)
     {
-        await _host.Exec("INSERT INTO account (id, kind, email, password_hash) VALUES (gen_random_uuid(), 'customer', 'an@minibox.vn', 'x')");
-        var response = await Login("google", FakeExternalIdentityProvider.Code("g-an", "AN@minibox.vn", Verifier));
+        var client = _api.CreateClient();
+        client.DefaultRequestHeaders.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        if (bearer is not null)
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
+        return await client.SendAsync(new HttpRequestMessage(method, path) { Content = body is null ? null : JsonContent.Create(body) }, Ct);
+    }
+
+    Task<HttpResponseMessage> Post(string path, object? body, string? bearer = null) => Send(HttpMethod.Post, path, body, bearer);
+
+    /// <summary>Tài khoản mật khẩu có sẵn.</summary>
+    async Task<Guid> ExistingAccount(string email = "an@minibox.vn")
+    {
+        var id = Guid.CreateVersion7();
+        await _host.Exec($"INSERT INTO account (id, kind, email, password_hash, email_verified_at) VALUES ('{id}', 'customer', '{email}', 'x', now())");
+        return id;
+    }
+
+    /// <summary>Đăng nhập Google với email trùng: trả 409 kèm link token ở <c>details[0]</c>.</summary>
+    async Task<string> LinkToken(string subject = "g-an", string email = "AN@minibox.vn")
+    {
+        var response = await Login("google", FakeExternalIdentityProvider.Code(subject, email, Verifier));
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Contains("Identity.SocialEmailTaken", await response.Content.ReadAsStringAsync(Ct));
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal("Identity.SocialEmailTaken", problem.GetProperty("code").GetString());
+        return problem.GetProperty("details")[0].GetString()!;
+    }
+
+    string Bearer(Guid accountId, TimeSpan authAge, params string[] amr) =>
+        _api.Services.GetRequiredService<IAccessTokenIssuer>()
+            .Issue(new AccessTokenRequest(accountId.ToString(), "customer", new Dictionary<string, IReadOnlyCollection<string>>(), DateTimeOffset.UtcNow - authAge,
+                amr.Length == 0 ? ["pwd"] : amr)).Token;
+
+    string LastCode(string email) =>
+        Regex.Match(_api.Services.GetRequiredService<FakeEmailSender>().Sent.Last(m => m.To == email).Body, @"\b\d{6}\b").Value;
+
+    [Fact(DisplayName = "ac248_2 Email provider trả về trùng tài khoản có sẵn: 409 kèm link token, không tạo tài khoản, không tự liên kết")]
+    public async Task ac248_2_social_email_of_existing_account_is_not_merged()
+    {
+        await ExistingAccount();
+        var token = await LinkToken();
+        Assert.True(token.Length >= 43);
         Assert.Equal(0L, await _host.Scalar<long>("SELECT count(*) FROM external_login"));
         Assert.Equal(1L, await _host.Scalar<long>("SELECT count(*) FROM account"));
+        // Chưa xác minh: đăng nhập lại vẫn 409, mã sai không liên kết.
+        await LinkToken();
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post("/auth/social/link/verify", new { linkToken = token, code = "000000" })).StatusCode);
+        Assert.Equal(0L, await _host.Scalar<long>("SELECT count(*) FROM external_login"));
+    }
+
+    [Fact(DisplayName = "ac248_3 Sau xác minh bằng mã gửi email của tài khoản cũ: liên kết, mở phiên tài khoản cũ; tài khoản có cả mật khẩu và Google")]
+    public async Task ac248_3_link_after_email_code()
+    {
+        var id = await ExistingAccount();
+        var token = await LinkToken();
+        Assert.Equal(HttpStatusCode.NoContent, (await Post("/auth/social/link/code", new { linkToken = token })).StatusCode);
+        var code = LastCode("an@minibox.vn");
+        Assert.Equal(6, code.Length);
+
+        var response = await Post("/auth/social/link/verify", new { linkToken = token, code });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(["google"], (await response.Content.ReadFromJsonAsync<TokenResponse>(Ct))!.AuthMethods);
+        Assert.Equal($"{id}|pwd|google:g-an", await _host.Scalar<string>(
+            "SELECT a.id || '|' || CASE WHEN a.password_hash IS NULL THEN 'nopwd' ELSE 'pwd' END || '|' || l.provider || ':' || l.subject"
+            + " FROM account a JOIN external_login l ON l.account_id = a.id"));
+        Assert.Equal(1L, await _host.Scalar<long>("SELECT count(*) FROM audit_log WHERE action = 'ExternalLoginLinked'"));
+        // Lần sau đăng nhập Google vào thẳng tài khoản cũ; token đã dùng hết hiệu lực.
+        Assert.Equal(HttpStatusCode.OK, (await Login("google", FakeExternalIdentityProvider.Code("g-an", "an@minibox.vn", Verifier))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post("/auth/social/link/verify", new { linkToken = token, code })).StatusCode);
+        Assert.Equal(1L, await _host.Scalar<long>("SELECT count(*) FROM account"));
+    }
+
+    [Fact(DisplayName = "ac248_3 Liên kết bằng cách đăng nhập tài khoản cũ: phiên mới của đúng tài khoản liên kết được; tài khoản khác, phiên cũ, chưa đăng nhập bị từ chối")]
+    public async Task ac248_3_link_after_signing_in_existing_account()
+    {
+        var id = await ExistingAccount();
+        var other = await ExistingAccount("binh@minibox.vn");
+        var token = await LinkToken();
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post("/auth/social/link", new { linkToken = token }, Bearer(other, TimeSpan.Zero))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Post("/auth/social/link", new { linkToken = token }, Bearer(id, TimeSpan.FromMinutes(10)))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Post("/auth/social/link", new { linkToken = token })).StatusCode);
+        Assert.Equal(0L, await _host.Scalar<long>("SELECT count(*) FROM external_login"));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await Post("/auth/social/link", new { linkToken = token }, Bearer(id, TimeSpan.Zero))).StatusCode);
+        Assert.Equal(id, await _host.Scalar<Guid>("SELECT account_id FROM external_login WHERE provider = 'google' AND subject = 'g-an'"));
+    }
+
+    [Fact(DisplayName = "ac248_3 Mã email sai 5 lần thì huỷ yêu cầu liên kết; gửi mã quá 5 lần mỗi yêu cầu bị từ chối")]
+    public async Task ac248_3_link_code_attempts_are_limited()
+    {
+        await ExistingAccount();
+        var token = await LinkToken();
+        Assert.Equal(HttpStatusCode.NoContent, (await Post("/auth/social/link/code", new { linkToken = token })).StatusCode);
+        var code = LastCode("an@minibox.vn");
+        var wrong = code == "000000" ? "111111" : "000000";
+        for (var i = 0; i < 5; i++)
+            Assert.Equal(HttpStatusCode.BadRequest, (await Post("/auth/social/link/verify", new { linkToken = token, code = wrong })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post("/auth/social/link/verify", new { linkToken = token, code })).StatusCode);
+
+        var again = await LinkToken();
+        for (var i = 0; i < 5; i++)
+            Assert.Equal(HttpStatusCode.NoContent, (await Post("/auth/social/link/code", new { linkToken = again })).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Post("/auth/social/link/code", new { linkToken = again })).StatusCode);
+        Assert.Equal(0L, await _host.Scalar<long>("SELECT count(*) FROM external_login"));
+    }
+
+    [Fact(DisplayName = "ac248_4 Gỡ liên kết cần xác thực lại (phiên quá 5 phút 401 step_up_required) và phải còn ít nhất một cách đăng nhập")]
+    public async Task ac248_4_unlink_requires_reauthentication()
+    {
+        var login = await Login("google", FakeExternalIdentityProvider.Code("g-1", "lan@gmail.com", Verifier));
+        var id = await _host.Scalar<Guid>("SELECT id FROM account WHERE email = 'lan@gmail.com'");
+        await _host.Exec($"INSERT INTO external_login (provider, subject, account_id) VALUES ('facebook', 'fb-1', '{id}')");
+
+        var stale = await Send(HttpMethod.Delete, "/auth/social/google", bearer: Bearer(id, TimeSpan.FromMinutes(10), "google"));
+        Assert.Equal(HttpStatusCode.Unauthorized, stale.StatusCode);
+        Assert.Contains("step_up_required", await stale.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(HttpMethod.Delete, "/auth/social/google")).StatusCode);
+
+        var fresh = (await login.Content.ReadFromJsonAsync<TokenResponse>(Ct))!.AccessToken;
+        Assert.Equal(HttpStatusCode.NoContent, (await Send(HttpMethod.Delete, "/auth/social/google", bearer: fresh)).StatusCode);
+        Assert.Equal(["facebook"], await _host.Strings("SELECT provider FROM external_login"));
+        Assert.Equal(1L, await _host.Scalar<long>("SELECT count(*) FROM audit_log WHERE action = 'ExternalLoginUnlinked'"));
+
+        var last = await Send(HttpMethod.Delete, "/auth/social/facebook", bearer: fresh);
+        Assert.Equal(HttpStatusCode.Conflict, last.StatusCode);
+        Assert.Contains("Identity.LastLoginMethod", await last.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Delete, "/auth/social/google", bearer: fresh)).StatusCode);
     }
 
     [Fact(DisplayName = "Từ chối: sai PKCE verifier (401), email chưa xác minh/không có (400), provider chưa bật (404), verifier sai dạng (400)")]

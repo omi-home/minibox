@@ -38,6 +38,20 @@ public sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
             v.Property(x => x.ExpiresAt).HasColumnName("expires_at");
             v.Property(x => x.FailedAttempts).HasColumnName("failed_attempts");
         });
+        builder.OwnsOne(x => x.ExternalLinkRequest, r =>
+        {
+            r.ToTable("external_link_request");
+            r.WithOwner().HasForeignKey("AccountId");
+            r.HasKey("AccountId");
+            r.Property<Guid>("AccountId").HasColumnName("account_id");
+            r.Property(x => x.Provider).HasColumnName("provider");
+            r.Property(x => x.Subject).HasColumnName("subject");
+            r.Property(x => x.TokenHash).HasColumnName("token_hash");
+            r.Property(x => x.CodeHash).HasColumnName("code_hash");
+            r.Property(x => x.ExpiresAt).HasColumnName("expires_at");
+            r.Property(x => x.FailedAttempts).HasColumnName("failed_attempts");
+            r.Property(x => x.CodesSent).HasColumnName("codes_sent");
+        });
         builder.OwnsOne(x => x.PasswordReset, r =>
         {
             r.ToTable("password_reset");
