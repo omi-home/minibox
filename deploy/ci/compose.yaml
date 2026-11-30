@@ -36,8 +36,8 @@ services:
       ConnectionStrings__App: ${IDENTITY_APP_CONNECTION:-}
       ConnectionStrings__RabbitMq: *amqp
       Mfa__EncryptionKey: BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=
-      Auth__EmailVerificationUrl: http://localhost:${SMOKE_SHOP_PORT:-3200}/xac-minh-email
-      Auth__PasswordResetUrl: http://localhost:${SMOKE_SHOP_PORT:-3200}/dat-lai-mat-khau
+      Auth__EmailVerificationUrl: http://localhost:${SMOKE_SHOP_PORT:-3200}/verify-email
+      Auth__PasswordResetUrl: http://localhost:${SMOKE_SHOP_PORT:-3200}/reset-password
 
   backend-localization:
     extends: { file: apps.yaml, service: backend-localization }

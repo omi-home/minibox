@@ -19,23 +19,23 @@ const recover: Stage = { title: "auth.stage.recover.title", lead: "auth.stage.re
 
 /** Các trang xác thực theo đường dẫn (không tiền tố locale): tiêu đề, câu dẫn, sân khấu hộp in và form. */
 const ROUTES = {
-  "dang-ky": {
+  "register": {
     title: "auth.register.title",
     description: "auth.register.description",
     stage: { title: "auth.stage.register.title", lead: "auth.stage.register.lead", perks: 0 },
     form: (_, social) => <RegisterForm social={social} />,
   },
-  "dang-nhap": { title: "auth.login.title", description: "auth.login.description", stage: login, form: (_, social) => <LoginForm social={social} /> },
-  "dang-nhap/lien-ket": { title: "auth.link.title", description: "auth.link.description", stage: login, form: () => <LinkForm />, pendingLinkOnly: true },
-  "dang-nhap/xac-thuc": { title: "auth.mfa.title", description: "auth.mfa.description", stage: login, form: () => <MfaForm />, pendingMfaOnly: true },
-  "xac-minh-email": {
+  "login": { title: "auth.login.title", description: "auth.login.description", stage: login, form: (_, social) => <LoginForm social={social} /> },
+  "login/link": { title: "auth.link.title", description: "auth.link.description", stage: login, form: () => <LinkForm />, pendingLinkOnly: true },
+  "login/mfa": { title: "auth.mfa.title", description: "auth.mfa.description", stage: login, form: () => <MfaForm />, pendingMfaOnly: true },
+  "verify-email": {
     title: "auth.verify.title",
     description: "auth.verify.description",
     stage: { title: "auth.stage.verify.title", lead: "auth.stage.verify.lead", perks: 0 },
     form: (token) => <VerifyEmailForm token={token} />,
   },
-  "quen-mat-khau": { title: "auth.forgot.title", description: "auth.forgot.description", stage: recover, form: () => <ForgotPasswordForm /> },
-  "dat-lai-mat-khau": { title: "auth.reset.title", description: "auth.reset.description", stage: recover, form: (token) => <ResetPasswordForm token={token} /> },
+  "forgot-password": { title: "auth.forgot.title", description: "auth.forgot.description", stage: recover, form: () => <ForgotPasswordForm /> },
+  "reset-password": { title: "auth.reset.title", description: "auth.reset.description", stage: recover, form: (token) => <ResetPasswordForm token={token} /> },
 } satisfies Record<string, Route>;
 
 /** Đường dẫn trang xác thực (không tiền tố locale). */
@@ -89,9 +89,9 @@ export const AuthPage = async ({ slug, locale, token }: { slug: string; locale: 
   const r = route(slug);
   const session = await currentSession();
   if (signedIn(session)) redirect(localePath(locale, "/"));
-  if (r.pendingMfaOnly && !session?.mfaRequired) redirect(localePath(locale, "/dang-nhap"));
+  if (r.pendingMfaOnly && !session?.mfaRequired) redirect(localePath(locale, "/login"));
   const [jar, messages, locales] = await Promise.all([cookies(), authMessages(locale), localization().locales()]);
-  if (r.pendingLinkOnly && !unsealLink(jar.get(LINK_COOKIE)?.value)) redirect(localePath(locale, "/dang-nhap?loi=oauth_state"));
+  if (r.pendingLinkOnly && !unsealLink(jar.get(LINK_COOKIE)?.value)) redirect(localePath(locale, "/login?error=oauth_state"));
   return (
     <AuthTextProvider messages={messages} locale={locale}>
       <AuthCard

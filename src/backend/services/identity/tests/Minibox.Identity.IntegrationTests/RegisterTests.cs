@@ -55,7 +55,7 @@ public sealed class RegisterTests : IAsyncLifetime
         var mail = Assert.Single(_api.Services.GetRequiredService<FakeEmailSender>().Sent);
         Assert.Equal("lan@minibox.vn", mail.To);
         Assert.Matches(@"Mã xác minh email của bạn: \d{6}", mail.Body);
-        Assert.Contains("/xac-minh-email?token=", mail.Body);
+        Assert.Contains("/verify-email?token=", mail.Body);
         Assert.Equal(1L, await _host.Scalar<long>("SELECT count(*) FROM email_verification v JOIN account a ON a.id = v.account_id"
             + " WHERE a.email = 'lan@minibox.vn' AND v.expires_at = '2026-11-30 03:10:00+00'"));
     }

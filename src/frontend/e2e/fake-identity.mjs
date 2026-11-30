@@ -30,7 +30,7 @@ const sendVerification = (email) => {
   const token = randomBytes(16).toString("hex");
   verifyTokens.set(token, email);
   mails.set(email, { subject: "Mã xác minh Minibox", text: `Mã: ${a.code}
-Link: ${SHOP}/xac-minh-email?token=${token}` });
+Link: ${SHOP}/verify-email?token=${token}` });
 };
 const access = new Map(); // access token → tài khoản
 const refresh = new Map(); // refresh token → { a, amr }
@@ -82,7 +82,7 @@ const routes = {
     if (accounts[email]) {
       const token = randomBytes(16).toString("hex");
       resetTokens.set(token, email);
-      mails.set(email, { subject: "Đặt lại mật khẩu Minibox", text: `Link: ${SHOP}/dat-lai-mat-khau?token=${token}` });
+      mails.set(email, { subject: "Đặt lại mật khẩu Minibox", text: `Link: ${SHOP}/reset-password?token=${token}` });
     }
     return [204];
   },
