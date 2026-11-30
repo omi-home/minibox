@@ -1,5 +1,6 @@
 // Smoke e2e trên stack Compose (NFR #217, task #219): build image app như lúc deploy → bootstrap DB → `--migrate` từng backend
-// → tạo nhân viên thử → up --wait → Playwright (src/frontend/e2e/smoke: health mọi service, đăng nhập admin + MFA bằng identity thật)
+// → tạo nhân viên thử → up --wait → Playwright (src/frontend/e2e/smoke: health mọi service, đăng nhập admin + MFA bằng identity thật,
+// khách đăng ký shop → mã xác minh qua Mailpit → đăng nhập)
 // → down -v. Cần Docker. Chạy: `node scripts/smoke.mjs` (CI job `images`, sau khi image đã build nên dùng lại cache).
 import { spawnSync } from "node:child_process";
 import { argon2Sync, randomBytes, randomUUID } from "node:crypto";
@@ -10,6 +11,8 @@ import { frontend, isMain, root } from "./run.mjs";
 
 const ENV = "ci";
 const PORT = process.env.SMOKE_ADMIN_PORT ?? "3201";
+const SHOP_PORT = process.env.SMOKE_SHOP_PORT ?? "3200";
+const MAILPIT_PORT = process.env.SMOKE_MAILPIT_PORT ?? "8225";
 const BACKENDS = ["identity", "localization", "catalog", "content"];
 // ponytail: bỏ infra-clamav — lần đầu tải CSDL chữ ký mất ~6 phút (vượt ngân sách CI 15 phút) và chưa app nào dùng; thêm khi có service quét file.
 const SKIP = ["infra-clamav"];
@@ -38,7 +41,7 @@ export function smoke() {
   const secrets = join(root, "deploy", ENV, "secrets");
   const email = "smoke@minibox.vn";
   const password = randomBytes(18).toString("base64url");
-  let env = { MINIBOX_TAG: ENV, SMOKE_ADMIN_PORT: PORT };
+  let env = { MINIBOX_TAG: ENV, SMOKE_ADMIN_PORT: PORT, SMOKE_SHOP_PORT: SHOP_PORT, SMOKE_MAILPIT_PORT: MAILPIT_PORT };
   const run = (args, extra = {}) => sh("docker", [...dc, ...args], { env: { ...env, ...extra } });
   try {
     if (run(["build"]) || run(["up", "-d", "--wait", "database-postgres", "infra-rabbitmq"])) return 1;
@@ -61,7 +64,8 @@ export function smoke() {
     if (run(["up", "-d", "--wait", ...services])) return run(["logs", "--no-color", "--tail", "200"]), 1;
     const code = sh("pnpm", ["exec", "playwright", "test", "-c", "playwright.smoke.config.ts"], {
       cwd: frontend,
-      env: { SMOKE_PROJECT: `minibox-${ENV}`, SMOKE_SERVICES: services.join(","), SMOKE_ADMIN_URL: `http://localhost:${PORT}`, SMOKE_EMAIL: email, SMOKE_PASSWORD: password },
+      env: { SMOKE_PROJECT: `minibox-${ENV}`, SMOKE_SERVICES: services.join(","), SMOKE_ADMIN_URL: `http://localhost:${PORT}`, SMOKE_SHOP_URL: `http://localhost:${SHOP_PORT}`,
+        SMOKE_MAILPIT_URL: `http://localhost:${MAILPIT_PORT}`, SMOKE_EMAIL: email, SMOKE_PASSWORD: password },
     });
     if (code) run(["logs", "--no-color", "--tail", "200"]);
     return code;

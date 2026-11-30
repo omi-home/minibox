@@ -49,6 +49,17 @@ export async function suggestedLocale(urlLocale?: string): Promise<string> {
 }
 
 /**
+ * Chuỗi màn xác thực (`auth.*`, namespace `shop`) đã xuất bản của locale, để client dịch đăng ký, đăng nhập, xác minh email.
+ *
+ * @param locale - Locale của trang.
+ * @returns Bảng key → chuỗi; key thiếu thì client dùng bản tiếng Việt mặc định; localization lỗi thì bảng rỗng.
+ */
+export async function authMessages(locale: string): Promise<Record<string, string>> {
+  const all = await localization().messages(locale, "shop").catch(() => ({}) as Record<string, string>);
+  return Object.fromEntries(Object.entries(all).filter(([key]) => key.startsWith("auth.")));
+}
+
+/**
  * Hàm dịch cho một namespace theo locale của trang.
  *
  * @param locale - Locale của trang ({@link pageLocale}).

@@ -86,6 +86,7 @@ services:
     container_name: minibox-staging-frontend-shop
     networks: [default, edge, otel]
     secrets:
+      - { source: shop_session_key, target: SHOP_SESSION_KEY }
       - { source: frontend_rabbitmq_url, target: RABBITMQ_URL }
 
 volumes:
@@ -135,3 +136,5 @@ secrets:
     file: /srv/minibox/staging/secrets/identity_mfa.key
   admin_session_key:
     file: /srv/minibox/staging/secrets/admin_session.key
+  shop_session_key:
+    file: /srv/minibox/staging/secrets/shop_session.key

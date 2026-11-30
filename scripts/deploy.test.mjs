@@ -48,6 +48,7 @@ for (const env of ENVS) {
       assert.deepEqual(c.services[name].secrets.map((x) => x.target).sort(),
         ["ConnectionStrings__App", "ConnectionStrings__RabbitMq", "Storage__AccessKey", "Storage__SecretKey"], name);
     assert.deepEqual(c.services["frontend-admin"].secrets.map((x) => x.target).sort(), ["ADMIN_SESSION_KEY", "RABBITMQ_URL"]);
+    assert.deepEqual(c.services["frontend-shop"].secrets.map((x) => x.target).sort(), ["RABBITMQ_URL", "SHOP_SESSION_KEY"]);
   });
 
   test(`ac220_4 ${env}: container runtime không nhận chuỗi migrator hay bí mật dạng biến môi trường (173.37)`, () => {

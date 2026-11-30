@@ -58,6 +58,7 @@ export function writeAppSecrets(dir, services, chown = chownSync) {
   for (const s of services.filter((x) => x.startsWith("backend-"))) put(`${s.slice(8)}_app.connection`, pgConnection(dir, s.slice(8), "app"), BACKEND_UID);
   keep("identity_mfa.key", BACKEND_UID);
   keep("admin_session.key", FRONTEND_UID);
+  keep("shop_session.key", FRONTEND_UID);
 }
 
 /** Digest (`image@sha256:…`) của image app đã pull cho tag, theo tên service. */

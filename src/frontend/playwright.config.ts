@@ -3,13 +3,16 @@ import { defineConfig, devices } from "@playwright/test";
 /** Khóa phiên admin chỉ dùng cho e2e (base64 32 byte), để test tự niêm phong cookie phiên; không dùng ở môi trường thật. */
 export const E2E_ADMIN_SESSION_KEY = Buffer.alloc(32, 7).toString("base64");
 
+/** Khóa phiên shop chỉ dùng cho e2e (base64 32 byte). */
+export const E2E_SHOP_SESSION_KEY = Buffer.alloc(32, 9).toString("base64");
+
 /** Cổng next dev của từng app khi chạy e2e. */
 export const APPS = { shop: "http://localhost:3100", admin: "http://localhost:3101" } as const;
 
 /** Stub service localization (e2e/localization-stub.mjs) mà BFF hai app gọi. */
 export const LOCALIZATION_STUB = "http://127.0.0.1:3102";
 
-/** Identity giả (e2e/fake-identity.mjs, dữ liệu trong bộ nhớ) mà BFF admin gọi khi đăng nhập/MFA. */
+/** Identity giả (e2e/fake-identity.mjs, dữ liệu trong bộ nhớ) mà BFF admin và shop gọi; hộp thư giả ở `GET /_mail?to=`. */
 export const IDENTITY_FAKE = "http://127.0.0.1:3103";
 
 // E2E (spec §9.3): mỗi app chạy next dev; test tự chọn app bằng URL tuyệt đối trong APPS.
@@ -36,7 +39,8 @@ export default defineConfig({
       env: {
         LOCALIZATION_URL: LOCALIZATION_STUB,
         LOCALIZATION_CACHE_TTL_MS: "1",
-        ...(app === "admin" ? { ADMIN_SESSION_KEY: E2E_ADMIN_SESSION_KEY, IDENTITY_URL: IDENTITY_FAKE, ADMIN_ORIGIN: url } : {}),
+        IDENTITY_URL: IDENTITY_FAKE,
+        ...(app === "admin" ? { ADMIN_SESSION_KEY: E2E_ADMIN_SESSION_KEY, ADMIN_ORIGIN: url } : { SHOP_SESSION_KEY: E2E_SHOP_SESSION_KEY, SHOP_ORIGIN: url }),
       },
     })),
   ],
