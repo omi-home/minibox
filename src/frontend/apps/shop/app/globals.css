@@ -10,15 +10,11 @@
   .print-lid {
     transform-box: fill-box;
     transform-origin: 50% 0%;
-    transition: transform 700ms var(--ease-out-box);
+    transition: transform 900ms var(--ease-out-box);
   }
   .print-lid-open {
     transform: translate(-1.5px, -3.5px) rotate(-16deg);
   }
-  .perk-0 { top: 0; left: -14%; }
-  .perk-1 { top: 8%; right: -16%; }
-  .perk-2 { top: 42%; left: -22%; }
-  .perk-3 { top: 54%; right: -20%; }
   @keyframes nozzle {
     from { transform: translateX(-5px); }
     to { transform: translateX(5px); }
@@ -31,5 +27,16 @@
   }
   @keyframes pop {
     from { opacity: 0; transform: translateY(64px) scale(0.6); }
+  }
+}
+@layer components {
+  /* Mở màn: nội dung thẻ form ẩn cho tới khi bay ra từ hộp (print-box.tsx useFlyOut gỡ class intro). */
+  .intro [data-fly-card] > :not(:first-child) {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .intro [data-fly-card] > * {
+      opacity: 1;
+    }
   }
 }

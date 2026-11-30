@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { type AuthTextKey, pathFor, useAuthText } from "./auth-text";
-import { PrintBadge, PrintProvider, PrintStage, usePrint } from "./print-box";
+import { PERK_COUNT, PerkGrid, PrintBadge, PrintProvider, PrintStage, useFlyOut, usePrint } from "./print-box";
 
 // Cùng tên cookie với lib/i18n.ts (file đó chỉ chạy ở server).
 const THEME_COOKIE = "minibox_theme";
@@ -130,55 +130,56 @@ const AuthToolbar = ({ theme: initialTheme, locales }: AuthPreferences) => {
   );
 };
 
-/**
- * Khung màn xác thực của khách: cảnh nền rừng thông; từ 1024px bên trái là sân khấu "hộp của bạn" in 3D (điểm nhấn của shop),
- * bên phải là thẻ form. Mobile một cột, hộp in nhỏ cạnh logo.
- *
- * @param props - `title`, `description` là key chuỗi tiêu đề (h1) và câu dẫn; `stage` là tiêu đề/câu dẫn của sân khấu và
- * trạng thái hộp ban đầu; `preferences` cho nút giao diện/ngôn ngữ; `children` là form.
- * @returns Trang xác thực.
- */
-export const AuthCard = ({
-  title,
-  description,
-  stage,
-  preferences,
-  children,
-}: {
-  title: AuthTextKey;
-  description: AuthTextKey;
-  stage: { title: AuthTextKey; lead: AuthTextKey; progress: number; open?: boolean };
-  preferences: AuthPreferences;
-  children: ReactNode;
-}) => {
+/** Sân khấu của một trang: tiêu đề, câu dẫn; `perks` là số ưu đãi mở khoá ban đầu (`undefined` = không hiện ưu đãi). */
+export type AuthStage = { title: AuthTextKey; lead: AuthTextKey; perks?: number };
+
+type AuthCardProps = { title: AuthTextKey; description: AuthTextKey; stage: AuthStage; preferences: AuthPreferences; children: ReactNode };
+
+/** Bố cục bên trong {@link PrintProvider}: chạy mở màn (hộp in, mở nắp, các phần bay vào thẻ). */
+const AuthLayout = ({ title, description, stage, preferences, children }: AuthCardProps) => {
   const t = useAuthText();
+  const root = useRef<HTMLDivElement>(null);
+  useFlyOut(root);
   return (
-    <PrintProvider initial={{ progress: stage.progress, open: stage.open ?? false }}>
-      <div className="relative grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <BrandScene />
-        <PrintStage title={stage.title} lead={stage.lead} />
-        <main className="relative flex flex-col items-center justify-center px-4 pt-20 pb-10 sm:px-8">
-          <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
-            <AuthToolbar {...preferences} />
+    <div ref={root} className="intro relative grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <BrandScene />
+      <PrintStage title={stage.title} lead={stage.lead} />
+      <main className="relative flex flex-col items-center justify-center px-4 pt-20 pb-10 sm:px-8">
+        <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
+          <AuthToolbar {...preferences} />
+        </div>
+        <Box depth={2} className="w-full max-w-md animate-rise space-y-7 p-6 sm:p-8" data-fly-card>
+          <div className="flex items-center justify-between gap-4">
+            <Link href={t.path("/")} className="inline-flex rounded-box text-2xl">
+              <Logo title={t("auth.home")} />
+            </Link>
+            <PrintBadge />
           </div>
-          <Box depth={2} className="w-full max-w-md animate-rise space-y-7 p-6 sm:p-8">
-            <div className="flex items-center justify-between gap-4">
-              <Link href={t.path("/")} className="inline-flex rounded-box text-2xl">
-                <Logo title={t("auth.home")} />
-              </Link>
-              <PrintBadge />
-            </div>
-            <header className="space-y-1.5">
-              <h1 className="font-display text-2xl font-bold tracking-tight">{t(title)}</h1>
-              <p className="text-sm text-muted">{t(description)}</p>
-            </header>
-            {children}
-          </Box>
-        </main>
-      </div>
-    </PrintProvider>
+          <header className="space-y-1.5">
+            <h1 className="font-display text-2xl font-bold tracking-tight">{t(title)}</h1>
+            <p className="text-sm text-muted">{t(description)}</p>
+          </header>
+          <PerkGrid />
+          {children}
+        </Box>
+      </main>
+    </div>
   );
 };
+
+/**
+ * Khung màn xác thực của khách: cảnh nền rừng thông; từ 1024px bên trái là sân khấu "hộp Minibox của bạn". Mở màn: hộp in từng
+ * lớp, nắp từ từ mở, rồi tiêu đề, ưu đãi, ô nhập, nút bay từ miệng hộp vào thẻ form. Mobile một cột, hộp nhỏ cạnh logo.
+ *
+ * @param props - `title`, `description` là key chuỗi tiêu đề (h1) và câu dẫn; `stage` là sân khấu và ưu đãi ban đầu;
+ * `preferences` cho nút giao diện/ngôn ngữ; `children` là form.
+ * @returns Trang xác thực.
+ */
+export const AuthCard = (props: AuthCardProps) => (
+  <PrintProvider unlocked={props.stage.perks}>
+    <AuthLayout {...props} />
+  </PrintProvider>
+);
 
 /**
  * Form đăng ký tài khoản khách: email, tên đăng nhập (không bắt buộc), mật khẩu; xong thì sang trang nhập mã xác minh.
@@ -190,13 +191,11 @@ export const RegisterForm = () => {
   const eye = useEye();
   const router = useRouter();
   const print = usePrint();
-  // Mỗi trường hợp lệ in thêm lớp: email 40%, mật khẩu đủ 10 ký tự 50%, tên đăng nhập (không bắt buộc) 10%.
+  // Mỗi bước điền mở khoá một ưu đãi: email hợp lệ, mật khẩu 6 ký tự, đủ 10 ký tự; ưu đãi cuối (Minixu) mở khi tạo tài khoản.
   const track = (e: FormEvent<HTMLFormElement>) => {
-    const f = e.currentTarget.elements as unknown as Record<"email" | "username" | "password", HTMLInputElement>;
-    const email = f.email.value && f.email.validity.valid ? 0.4 : f.email.value ? 0.1 : 0;
-    const password = Math.min(f.password.value.length / 10, 1) * 0.5;
-    const username = f.username.value.length >= 3 && f.username.validity.valid ? 0.1 : 0;
-    print.set({ progress: Math.min(email + password + username, 0.9) });
+    const f = e.currentTarget.elements as unknown as Record<"email" | "password", HTMLInputElement>;
+    const n = Number(!!f.email.value && f.email.validity.valid) + Number(f.password.value.length >= 6) + Number(f.password.value.length >= 10);
+    if (n !== print.state.unlocked) print.set({ unlocked: n });
   };
   const { busy, ready, error, submit } = useSubmit(async (form) => {
     const email = String(form.get("email") ?? "").trim();
@@ -207,13 +206,13 @@ export const RegisterForm = () => {
     } catch {
       // Trình duyệt chặn storage: khách tự nhập lại email ở trang xác minh.
     }
-    print.set({ progress: 1 });
-    // Cho khách thấy hộp in xong (giảm chuyển động thì đi ngay).
+    print.set({ unlocked: PERK_COUNT });
+    // Cho khách thấy ưu đãi cuối mở khoá (giảm chuyển động thì đi ngay).
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) await new Promise((r) => setTimeout(r, 700));
     router.push(t.path("/xac-minh-email"));
   });
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-fly-group>
       <form method="post" onSubmit={submit} onInput={track} className="space-y-5">
         <Input label={t("auth.register.email")} name="email" type="email" autoComplete="email" autoFocus required />
         <Input label={t("auth.register.username")} name="username" autoComplete="username" hint={t("auth.register.usernameHint")} minLength={3} maxLength={50} />
@@ -253,7 +252,7 @@ export const LoginForm = () => {
     router.refresh();
   });
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-fly-group>
       <form method="post" onSubmit={submit} className="space-y-5">
         <Input label={t("auth.login.identifier")} name="identifier" autoComplete="username" autoFocus required />
         <div className="space-y-1">
@@ -286,7 +285,7 @@ export const MfaForm = () => {
     router.refresh();
   });
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-fly-group>
       <form method="post" onSubmit={submit} className="space-y-5">
         <Input
           label={t("auth.mfa.code")}
@@ -314,7 +313,7 @@ export const MfaForm = () => {
 const Done = ({ title, hint, href, label, tone = "success" }: { title: AuthTextKey; hint: AuthTextKey; href: string; label: AuthTextKey; tone?: "success" | "warning" }) => {
   const t = useAuthText();
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-fly-group>
       <Alert tone={tone} title={t(title)}>
         {t(hint)}
       </Alert>
@@ -340,7 +339,7 @@ export const VerifyEmailForm = ({ token }: { token?: string }) => {
   // Xác minh xong = mở nắp hộp, quyền lợi tài khoản bay ra.
   const setDone = (value: boolean) => {
     setDoneState(value);
-    print.set({ open: value });
+    if (value) print.set({ unlocked: PERK_COUNT });
   };
   const [linkError, setLinkError] = useState<string>();
   const [resent, setResent] = useState<"busy" | "sent" | string>();
@@ -378,7 +377,7 @@ export const VerifyEmailForm = ({ token }: { token?: string }) => {
       </div>
     );
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-fly-group>
       {linkError && <Alert tone="danger" title={linkError} />}
       <form method="post" onSubmit={submit} className="space-y-5">
         <Input ref={emailRef} label={t("auth.verify.email")} name="email" type="email" autoComplete="email" required />
@@ -428,7 +427,7 @@ export const ForgotPasswordForm = () => {
   });
   if (sent) return <Done title="auth.forgot.sent" hint="auth.forgot.sentHint" href="/dang-nhap" label="auth.forgot.back" />;
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-fly-group>
       <form method="post" onSubmit={submit} className="space-y-5">
         <Input label={t("auth.forgot.email")} name="email" type="email" autoComplete="email" autoFocus required error={error} />
         <Button type="submit" loading={busy} disabled={!ready} className="w-full">

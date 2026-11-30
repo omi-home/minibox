@@ -134,6 +134,7 @@ const sizes = [
 for (const path of pages)
   test(`trang ${path}: 4 cỡ màn hình × sáng/tối không cuộn ngang, axe không lỗi critical/serious`, async ({ page }) => {
     await page.goto(`${SHOP}${path}`);
+    await expect(page.locator(".intro")).toHaveCount(0); // mở màn (hộp in, các phần bay vào thẻ) đã xong
     for (const size of sizes)
       for (const colorScheme of ["light", "dark"] as const) {
         await page.setViewportSize(size);
@@ -147,16 +148,20 @@ for (const path of pages)
       }
   });
 
-test("điểm nhấn đăng ký: hộp in thêm lớp theo từng ô điền; nút hiện mật khẩu đổi kiểu ô", async ({ page }) => {
+test("điểm nhấn đăng ký: mở màn hộp in rồi mở nắp, mỗi bước điền mở khoá một ưu đãi; nút hiện mật khẩu đổi kiểu ô", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${SHOP}/dang-ky`);
-  const status = page.getByRole("status").filter({ hasText: "Đang in hộp của bạn" });
-  await expect(status).toHaveText(/: 0%/);
+  await expect(page.getByRole("status").filter({ hasText: "Hộp đã mở" })).toBeVisible();
+  await expect(page.locator(".intro")).toHaveCount(0);
+  const count = page.getByRole("status").filter({ hasText: "đã mở khoá" });
+  await expect(count).toHaveText("0/4 đã mở khoá");
   await page.getByLabel("Email").fill("in-thu@minibox.vn");
-  await expect(status).toHaveText(/: 40%/);
+  await expect(count).toHaveText("1/4 đã mở khoá");
   const password = page.getByLabel(/^Mật khẩu/);
+  await password.fill("Mat-kh");
+  await expect(count).toHaveText("2/4 đã mở khoá");
   await password.fill("Mat-khau-du");
-  await expect(status).toHaveText(/: 90%/);
+  await expect(count).toHaveText("3/4 đã mở khoá");
   await expect(password).toHaveAttribute("type", "password");
   await page.getByRole("button", { name: "Hiện mật khẩu" }).click();
   await expect(password).toHaveAttribute("type", "text");

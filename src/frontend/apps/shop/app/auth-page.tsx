@@ -7,21 +7,21 @@ import { authMessages, localization, THEME_COOKIE, themeOf } from "../lib/i18n";
 import { localePath } from "../lib/seo";
 import { SESSION_COOKIE, type Session, unsealSession } from "../lib/session";
 import { AUTH_TEXT, type AuthTextKey } from "./auth-copy";
-import { AuthCard, ForgotPasswordForm, LoginForm, MfaForm, RegisterForm, ResetPasswordForm, VerifyEmailForm } from "./auth-forms";
+import { AuthCard, type AuthStage, ForgotPasswordForm, LoginForm, MfaForm, RegisterForm, ResetPasswordForm, VerifyEmailForm } from "./auth-forms";
 import { AuthTextProvider } from "./auth-text";
 
-type Stage = { title: AuthTextKey; lead: AuthTextKey; progress: number; open?: boolean };
+type Stage = AuthStage;
 type Route = { title: AuthTextKey; description: AuthTextKey; stage: Stage; form: (token?: string) => ReactNode; pendingMfaOnly?: boolean };
 
-const login: Stage = { title: "auth.stage.login.title", lead: "auth.stage.login.lead", progress: 1, open: true };
-const recover: Stage = { title: "auth.stage.recover.title", lead: "auth.stage.recover.lead", progress: 1 };
+const login: Stage = { title: "auth.stage.login.title", lead: "auth.stage.login.lead", perks: 4 };
+const recover: Stage = { title: "auth.stage.recover.title", lead: "auth.stage.recover.lead" };
 
 /** Các trang xác thực theo đường dẫn (không tiền tố locale): tiêu đề, câu dẫn, sân khấu hộp in và form. */
 const ROUTES = {
   "dang-ky": {
     title: "auth.register.title",
     description: "auth.register.description",
-    stage: { title: "auth.stage.register.title", lead: "auth.stage.register.lead", progress: 0 },
+    stage: { title: "auth.stage.register.title", lead: "auth.stage.register.lead", perks: 0 },
     form: () => <RegisterForm />,
   },
   "dang-nhap": { title: "auth.login.title", description: "auth.login.description", stage: login, form: () => <LoginForm /> },
@@ -29,7 +29,7 @@ const ROUTES = {
   "xac-minh-email": {
     title: "auth.verify.title",
     description: "auth.verify.description",
-    stage: { title: "auth.stage.verify.title", lead: "auth.stage.verify.lead", progress: 1 },
+    stage: { title: "auth.stage.verify.title", lead: "auth.stage.verify.lead", perks: 0 },
     form: (token) => <VerifyEmailForm token={token} />,
   },
   "quen-mat-khau": { title: "auth.forgot.title", description: "auth.forgot.description", stage: recover, form: () => <ForgotPasswordForm /> },
