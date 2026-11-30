@@ -82,7 +82,7 @@ public sealed partial class Account : AggregateRoot<Guid>
             return IdentityErrors.LoginRequired;
         if (email is not null && !(MailAddress.TryCreate(email, out var mail) && mail.Address == email))
             return IdentityErrors.InvalidEmail;
-        if (username is not null && !UsernamePattern().IsMatch(username))
+        if (username is not null && (!UsernamePattern().IsMatch(username) || IsPhoneLike(username)))
             return IdentityErrors.InvalidUsername;
         var account = new Account(Guid.CreateVersion7(), kind, email, username, passwordHash);
         account.Raise(new AccountRegistered(account.Id, kind));
@@ -93,6 +93,11 @@ public sealed partial class Account : AggregateRoot<Guid>
     /// <param name="identifier">Email hoặc username người dùng nhập.</param>
     /// <returns>Định danh đã chuẩn hoá; rỗng nếu không có.</returns>
     public static string NormalizeLogin(string? identifier) => (identifier ?? "").Trim().ToLowerInvariant();
+
+    /// <summary>Kiểm định danh đã chuẩn hoá có dạng số điện thoại (chữ số, có thể có +, khoảng trắng, chấm, gạch).</summary>
+    /// <param name="login">Định danh từ <see cref="NormalizeLogin"/>.</param>
+    /// <returns><c>true</c> nếu là số điện thoại; username dạng này bị từ chối khi đăng ký để không lẫn với đăng nhập bằng số điện thoại.</returns>
+    public static bool IsPhoneLike(string login) => PhonePattern().IsMatch(login);
 
     /// <summary>Thay bản băm mật khẩu bằng bản băm tham số mới (băm lại khi đăng nhập đúng).</summary>
     /// <param name="passwordHash">Bản băm mới của cùng mật khẩu.</param>
@@ -241,6 +246,9 @@ public sealed partial class Account : AggregateRoot<Guid>
 
     [GeneratedRegex("^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$")]
     private static partial Regex LocalePattern();
+
+    [GeneratedRegex(@"^\+?[0-9][0-9 .-]{7,19}$")]
+    private static partial Regex PhonePattern();
 
     [GeneratedRegex("^[a-z0-9._-]{3,50}$")]
     private static partial Regex UsernamePattern();

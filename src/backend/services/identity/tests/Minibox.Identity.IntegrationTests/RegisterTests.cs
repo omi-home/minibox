@@ -52,7 +52,7 @@ public sealed class RegisterTests : IAsyncLifetime
         Assert.True((await IdentityHost.Send<Result<TokenResponse>>(_api, new Login("LAN@minibox.vn", Password, "10.0.0.1"))).IsSuccess);
     }
 
-    [Fact(DisplayName = "Mật khẩu ngắn/phổ biến, email/username sai dạng hoặc thiếu cả hai bị 400 và không ghi gì")]
+    [Fact(DisplayName = "Mật khẩu ngắn/phổ biến, email/username sai dạng (kể cả username dạng số điện thoại) hoặc thiếu cả hai bị 400 và không ghi gì")]
     public async Task register_validates_input()
     {
         Assert.Equal(IdentityErrors.PasswordTooShort, (await Register("a@minibox.vn", null, "ngan-qua")).Error);
@@ -60,6 +60,8 @@ public sealed class RegisterTests : IAsyncLifetime
         Assert.Equal(IdentityErrors.InvalidEmail, (await Register("khong-phai-email", null)).Error);
         Assert.Equal(IdentityErrors.InvalidUsername, (await Register(null, "A B")).Error);
         Assert.Equal(IdentityErrors.LoginRequired, (await Register(null, null)).Error);
+        Assert.Equal(IdentityErrors.InvalidUsername, (await Register(null, "12345678")).Error);       // dạng số điện thoại: không đăng nhập được khi cờ tắt
+        Assert.Equal(IdentityErrors.InvalidUsername, (await Register(null, "0912.345.678")).Error);
         Assert.Equal(0L, await _host.Scalar<long>("SELECT count(*) FROM account"));
     }
 
