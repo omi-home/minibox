@@ -80,7 +80,7 @@ Quy tắc ranh giới:
 - **Lệnh/sự kiện qua RabbitMQ** bằng outbox/inbox tự viết trong `pkg/outbox`, `pkg/inbox` (CR #595). Bảng `outbox`/`inbox` nằm trong schema của service, tạo bằng migration, ghi cùng transaction pgx với dữ liệu nghiệp vụ (`uow.Do`). Relay đọc `outbox` bằng `SELECT … FOR UPDATE SKIP LOCKED` theo lô, publish bằng `amqp091-go` có publisher confirm, đánh dấu đã gửi sau khi broker xác nhận (at-least-once). Header message mang `message_id`, `traceparent`. Role runtime không có DDL.
 - Phía nhận khử trùng theo message id; mọi handler idempotent. Retry có backoff; quá số lần → dead-letter queue + cảnh báo + công cụ replay cho vai trò Kỹ thuật.
 - **Hợp đồng sự kiện**: JSON Schema có phiên bản trong `contracts/events/`; thay đổi phá vỡ phải tạo phiên bản mới (CI kiểm).
-- **Lịch sử (.NET, thay bởi CR #595):** spike #188/#429 chốt Wolverine + EF Core outbox cho bản .NET. Bảng `wolverine_*` được thay bằng bảng `outbox`/`inbox` qua migration ở task chuyển outbox; xả hết message tồn trước khi chuyển.
+- **Lịch sử (.NET, thay bởi CR #595):** spike #188/#429 chốt Wolverine + EF Core outbox cho bản .NET. Bảng `wolverine_*` được thay bằng bảng `outbox`/`inbox` theo mẫu `database/templates/outbox-inbox.sql`, áp vào schema của service ở chính task port service đó (bản .NET còn chạy cần bảng Wolverine); migration tự chặn nếu còn envelope chưa gửi/chưa xử lý hoặc dead letter.
 
 ### 2.2 Saga đặt hàng (`order` điều phối, trạng thái saga lưu trong schema `order`)
 
@@ -262,7 +262,8 @@ src/backend/services/<svc>/
 - `uow`: `UnitOfWork.Do(ctx, func(ctx) error)` mở transaction pgx, commit một lần; `store` lấy transaction bằng `uow.Tx(ctx)`; `Do` lồng dùng chung transaction ngoài.
 - `audit`: `Write(ctx, Entry)` vào `audit_log` trong `uow.Do`; actor = `currentuser` ID, chỉ là `system` khi ctx qua `audit.AsSystem` (job nền).
 - `idempotency`: middleware `Idempotency-Key` (giữ chỗ trong cùng transaction với dữ liệu; trùng song song chờ rồi nhận kết quả lần đầu; cùng khoá khác nội dung → 409; route không bọc là opt-out).
-- `outbox`, `inbox`: bảng + relay (`FOR UPDATE SKIP LOCKED`, publisher confirm) và khử trùng phía nhận (§2.1).
+- `outbox`: `Add(ctx, type, event)` ghi vào bảng `outbox` trong `uow.Do` (kèm `traceparent`); `Relay` đọc lô `FOR UPDATE SKIP LOCKED` theo thứ tự id, gửi qua `AMQPPublisher` (exchange fanout trùng tên sự kiện `<svc>.<Event>.v<n>`, `MessageId` = id, publisher confirm), lỗi thì backoff mũ tối đa 5 phút. `app` không import: định nghĩa port phát sự kiện, adapter ở `store` gọi `Add`.
+- `inbox`: `Consumer` (queue bền bind vào các exchange, prefetch 1) chạy handler trong `uow.Do` với `audit.AsSystem`, khử trùng bằng bảng `inbox` theo message id; lỗi thì thử lại backoff mũ, quá `MaxAttempts` (5) → `<queue>.dead-letter`. Bảng `outbox`/`inbox` lấy từ mẫu `database/templates/outbox-inbox.sql`.
 - `migrate` (§4.4), `otelx` (trace OTLP/HTTP, log JSON `slog` có `trace_id` và che dữ liệu nhạy cảm).
 - Đa ngôn ngữ (§6.6): helper xác định locale, query bản dịch có fallback, bản sao danh sách locale nhận qua `localization.LocaleChanged`.
 - `pkg/internal/pgtest`: PostgreSQL tạm (testcontainers-go) cho test tích hợp của `pkg`.
