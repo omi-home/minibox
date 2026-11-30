@@ -67,6 +67,12 @@ public sealed class LoginThrottle : AggregateRoot<string>
     public static string VerifyEmailKey(string normalizedEmail) =>
         "vmail:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(normalizedEmail)));
 
+    /// <summary>Khoá đếm lượt yêu cầu đặt lại mật khẩu theo email: lưu SHA-256, không lưu email thô.</summary>
+    /// <param name="normalizedEmail">Email đã chuẩn hoá.</param>
+    /// <returns><c>pwreset:</c> + hex SHA-256.</returns>
+    public static string PasswordResetKey(string normalizedEmail) =>
+        "pwreset:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(normalizedEmail)));
+
     /// <summary>Khoá cho mã MFA của tài khoản.</summary>
     /// <param name="accountId">Tài khoản.</param>
     /// <returns><c>mfa:</c> + id.</returns>

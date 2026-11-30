@@ -13,6 +13,10 @@ public sealed record AccountRegistered(Guid AccountId, AccountKind Kind) : IDoma
 /// <param name="AccountId">Id tài khoản.</param>
 public sealed record EmailVerified(Guid AccountId) : IDomainEvent;
 
+/// <summary>Mật khẩu vừa được đặt lại qua link email; mọi phiên của tài khoản bị thu hồi (audit).</summary>
+/// <param name="AccountId">Id tài khoản.</param>
+public sealed record PasswordResetCompleted(Guid AccountId) : IDomainEvent;
+
 /// <summary>Đăng nhập sai mật khẩu vào tài khoản có thật (chỉ audit, không phát ra ngoài).</summary>
 /// <param name="AccountId">Id tài khoản.</param>
 public sealed record LoginFailed(Guid AccountId) : IDomainEvent;

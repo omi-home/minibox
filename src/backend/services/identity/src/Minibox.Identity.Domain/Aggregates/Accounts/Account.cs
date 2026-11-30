@@ -58,6 +58,9 @@ public sealed partial class Account : AggregateRoot<Guid>
     /// <summary>Mã/link xác minh email đang chờ, hoặc <c>null</c>.</summary>
     public EmailVerification? EmailVerification { get; private set; }
 
+    /// <summary>Link đặt lại mật khẩu đang chờ, hoặc <c>null</c>.</summary>
+    public PasswordReset? PasswordReset { get; private set; }
+
     /// <summary>Phân công vai trò theo phạm vi.</summary>
     public IReadOnlyList<RoleAssignment> Assignments => _assignments;
 
@@ -138,7 +141,7 @@ public sealed partial class Account : AggregateRoot<Guid>
         if (Email is null || EmailVerifiedAt is not null)
             return IdentityErrors.EmailVerificationUnavailable;
         var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6", System.Globalization.CultureInfo.InvariantCulture);
-        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var token = NewToken();
         var expiresAt = now + Accounts.EmailVerification.Lifetime;
         var (codeHash, tokenHash) = (Accounts.EmailVerification.HashCode(Id, code), Accounts.EmailVerification.HashToken(token));
         if (EmailVerification is null)
@@ -174,6 +177,47 @@ public sealed partial class Account : AggregateRoot<Guid>
         EmailVerifiedAt = now;
         EmailVerification = null;
         Raise(new EmailVerified(Id));
+        return Result.Success();
+    }
+
+    /// <summary>Cấp link đặt lại mật khẩu mới, thay link cũ; hết hạn sau <see cref="Accounts.PasswordReset.Lifetime"/>.</summary>
+    /// <param name="now">Thời điểm cấp.</param>
+    /// <returns>Token thô để gửi email; <c>null</c> khi tài khoản không có email.</returns>
+    public PasswordResetSecret? IssuePasswordReset(DateTimeOffset now)
+    {
+        if (Email is null)
+            return null;
+        var token = NewToken();
+        var expiresAt = now + Accounts.PasswordReset.Lifetime;
+        if (PasswordReset is null)
+            PasswordReset = new PasswordReset(Accounts.PasswordReset.HashToken(token), expiresAt);
+        else
+            PasswordReset.Reset(Accounts.PasswordReset.HashToken(token), expiresAt);
+        return new PasswordResetSecret(token, expiresAt);
+    }
+
+    /// <summary>Đặt mật khẩu mới bằng token của link đặt lại đang chờ (dùng một lần).</summary>
+    /// <param name="token">Token trong link.</param>
+    /// <param name="passwordHash">Bản băm mật khẩu mới (đã qua <see cref="PasswordPolicy"/>).</param>
+    /// <param name="now">Thời điểm đặt lại.</param>
+    /// <returns>Thành công (thay mật khẩu, xoá link, kèm <see cref="PasswordResetCompleted"/>); lỗi
+    /// <see cref="IdentityErrors.InvalidPasswordReset"/> khi sai, hết hạn hoặc không có link chờ.</returns>
+    /// <remarks>Link tới được email chứng minh sở hữu email: tài khoản chưa xác minh thành đã xác minh (chặn chiếm trước tài khoản —
+    /// mật khẩu do người đăng ký trước đặt bị thay). Người gọi phải thu hồi mọi refresh token của tài khoản.</remarks>
+    public Result ResetPassword(string token, string passwordHash, DateTimeOffset now)
+    {
+        if (PasswordReset is not { } pending || pending.ExpiresAt <= now
+            || !CryptographicOperations.FixedTimeEquals(Accounts.PasswordReset.HashToken(token), pending.TokenHash))
+            return IdentityErrors.InvalidPasswordReset;
+        PasswordHash = passwordHash;
+        PasswordReset = null;
+        if (EmailVerifiedAt is null)
+        {
+            EmailVerifiedAt = now;
+            EmailVerification = null;
+            Raise(new EmailVerified(Id));
+        }
+        Raise(new PasswordResetCompleted(Id));
         return Result.Success();
     }
 
@@ -288,6 +332,8 @@ public sealed partial class Account : AggregateRoot<Guid>
         .. _assignments.Select(a => new AssignmentItem(roleCodes.GetValueOrDefault(a.RoleId, a.RoleId.ToString()), a.Scope))
             .OrderBy(i => i.Role, StringComparer.Ordinal).ThenBy(i => i.Scope, StringComparer.Ordinal),
     ];
+
+    static string NewToken() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
     static string? Normalize(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToLowerInvariant();
 

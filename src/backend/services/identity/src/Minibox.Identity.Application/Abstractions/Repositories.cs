@@ -20,6 +20,12 @@ public interface IAccountRepository : IRepository<Account, Guid>
     /// <param name="cancellationToken">Huỷ thao tác.</param>
     /// <returns>Id tài khoản, hoặc <c>null</c>.</returns>
     Task<Guid?> FindIdByEmailVerificationTokenAsync(byte[] tokenHash, CancellationToken cancellationToken = default);
+
+    /// <summary>Tìm id tài khoản có link đặt lại mật khẩu đang chờ khớp bản băm token.</summary>
+    /// <param name="tokenHash">SHA-256 của token (<see cref="PasswordReset.HashToken"/>).</param>
+    /// <param name="cancellationToken">Huỷ thao tác.</param>
+    /// <returns>Id tài khoản, hoặc <c>null</c>.</returns>
+    Task<Guid?> FindIdByPasswordResetTokenAsync(byte[] tokenHash, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Repository của <see cref="LoginThrottle"/>.</summary>
@@ -42,6 +48,13 @@ public interface IRefreshTokenRepository : IRepository<RefreshToken, byte[]>
     /// <param name="cancellationToken">Huỷ thao tác.</param>
     /// <returns>Task hoàn tất khi đã ghi trong transaction hiện tại.</returns>
     Task RevokeFamilyAsync(Guid familyId, DateTimeOffset now, CancellationToken cancellationToken = default);
+
+    /// <summary>Thu hồi mọi token chưa thu hồi của tài khoản, mọi phiên (cập nhật hàng loạt).</summary>
+    /// <param name="accountId">Tài khoản.</param>
+    /// <param name="now">Thời điểm thu hồi.</param>
+    /// <param name="cancellationToken">Huỷ thao tác.</param>
+    /// <returns>Task hoàn tất khi đã ghi trong transaction hiện tại.</returns>
+    Task RevokeAccountAsync(Guid accountId, DateTimeOffset now, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Đọc danh mục vai trò (chỉ đọc; vai trò do migration/seed quản).</summary>

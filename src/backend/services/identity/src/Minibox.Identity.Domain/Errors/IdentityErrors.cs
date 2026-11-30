@@ -44,6 +44,14 @@ public static class IdentityErrors
     public static readonly Error EmailVerificationThrottled =
         Error.Failure("Identity.EmailVerificationThrottled", "Gửi lại mã quá nhiều lần, vui lòng thử lại sau.");
 
+    /// <summary>Link đặt lại mật khẩu sai, hết hạn, đã dùng hoặc đã bị thay bằng link mới (cùng lỗi để không lộ trạng thái).</summary>
+    public static readonly Error InvalidPasswordReset =
+        Error.Validation("Identity.InvalidPasswordReset", "Link đặt lại mật khẩu không hợp lệ hoặc đã hết hạn, hãy yêu cầu link mới.");
+
+    /// <summary>Yêu cầu đặt lại mật khẩu quá nhiều lần (theo email hoặc IP); khóa tạm tăng dần.</summary>
+    public static readonly Error PasswordResetThrottled =
+        Error.Failure("Identity.PasswordResetThrottled", "Yêu cầu đặt lại mật khẩu quá nhiều lần, vui lòng thử lại sau.");
+
     /// <summary>Đăng nhập bằng số điện thoại đang tắt (cờ <c>Auth:PhoneLogin</c>, chờ OPEN-07).</summary>
     public static readonly Error PhoneLoginDisabled = Error.Validation("Identity.PhoneLoginDisabled", "Chưa hỗ trợ đăng nhập bằng số điện thoại, hãy dùng email hoặc tên đăng nhập.");
 

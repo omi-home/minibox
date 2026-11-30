@@ -8,7 +8,7 @@ using Minibox.Identity.Domain.Aggregates.Roles;
 
 namespace Minibox.Identity.Infrastructure.Persistence.Configurations;
 
-/// <summary>Mapping <see cref="Account"/> ↔ <c>account</c>, MFA ↔ <c>mfa_totp</c>, mã xác minh email ↔ <c>email_verification</c>, mã khôi phục ↔ <c>mfa_recovery_code</c>,
+/// <summary>Mapping <see cref="Account"/> ↔ <c>account</c>, MFA ↔ <c>mfa_totp</c>, mã xác minh email ↔ <c>email_verification</c>, link đặt lại mật khẩu ↔ <c>password_reset</c>, mã khôi phục ↔ <c>mfa_recovery_code</c>,
 /// phân công ↔ <c>role_assignment</c> (owned: nạp cùng tài khoản, ghi theo thay đổi của aggregate).</summary>
 public sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
 {
@@ -37,6 +37,15 @@ public sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
             v.Property(x => x.TokenHash).HasColumnName("token_hash");
             v.Property(x => x.ExpiresAt).HasColumnName("expires_at");
             v.Property(x => x.FailedAttempts).HasColumnName("failed_attempts");
+        });
+        builder.OwnsOne(x => x.PasswordReset, r =>
+        {
+            r.ToTable("password_reset");
+            r.WithOwner().HasForeignKey("AccountId");
+            r.HasKey("AccountId");
+            r.Property<Guid>("AccountId").HasColumnName("account_id");
+            r.Property(x => x.TokenHash).HasColumnName("token_hash");
+            r.Property(x => x.ExpiresAt).HasColumnName("expires_at");
         });
         builder.OwnsMany(x => x.RecoveryCodes, c =>
         {

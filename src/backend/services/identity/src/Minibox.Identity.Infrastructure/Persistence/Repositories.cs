@@ -20,6 +20,10 @@ public sealed class AccountRepository(IdentityDbContext db) : EfRepository<Accou
     /// <inheritdoc/>
     public Task<Guid?> FindIdByEmailVerificationTokenAsync(byte[] tokenHash, CancellationToken cancellationToken = default) =>
         Set.AsNoTracking().Where(a => a.EmailVerification!.TokenHash == tokenHash).Select(a => (Guid?)a.Id).FirstOrDefaultAsync(cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<Guid?> FindIdByPasswordResetTokenAsync(byte[] tokenHash, CancellationToken cancellationToken = default) =>
+        Set.AsNoTracking().Where(a => a.PasswordReset!.TokenHash == tokenHash).Select(a => (Guid?)a.Id).FirstOrDefaultAsync(cancellationToken);
 }
 
 /// <summary>Repository <see cref="LoginThrottle"/>; khoá tuần tự bằng <c>pg_advisory_xact_lock</c> (khoá cả khi chưa có dòng).</summary>
@@ -42,6 +46,10 @@ public sealed class RefreshTokenRepository(IdentityDbContext db) : EfRepository<
     /// <inheritdoc/>
     public Task RevokeFamilyAsync(Guid familyId, DateTimeOffset now, CancellationToken cancellationToken = default) =>
         Set.Where(t => t.FamilyId == familyId && t.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), cancellationToken);
+
+    /// <inheritdoc/>
+    public Task RevokeAccountAsync(Guid accountId, DateTimeOffset now, CancellationToken cancellationToken = default) =>
+        Set.Where(t => t.AccountId == accountId && t.RevokedAt == null).ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), cancellationToken);
 }
 
 /// <summary>Đọc danh mục vai trò (không theo dõi thay đổi).</summary>
