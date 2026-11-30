@@ -4,7 +4,8 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { POST } from "../app/api/auth/[action]/route";
 import { signedIn } from "./identity";
-import { type Session, SESSION_COOKIE, sealSession, unsealSession } from "./session";
+import { LINK_COOKIE, type SocialLink } from "./oauth";
+import { type Session, SESSION_COOKIE, seal, sealSession, unsealSession } from "./session";
 
 const ORIGIN = "https://minibox.test";
 
@@ -18,9 +19,13 @@ const tokens = (suffix: string, extra: Partial<Session> = {}): Session => ({
   ...extra,
 });
 
-const post = (action: string, init: { body?: unknown; origin?: string; session?: Session; xff?: string } = {}) => {
+const post = (action: string, init: { body?: unknown; origin?: string; session?: Session; xff?: string; link?: SocialLink } = {}) => {
   const headers = new Headers({ "content-type": "application/json", origin: init.origin ?? ORIGIN });
-  if (init.session) headers.set("cookie", `${SESSION_COOKIE}=${sealSession(init.session)}`);
+  const cookies = [
+    ...(init.session ? [`${SESSION_COOKIE}=${sealSession(init.session)}`] : []),
+    ...(init.link ? [`${LINK_COOKIE}=${seal(init.link, LINK_COOKIE)}`] : []),
+  ];
+  if (cookies.length) headers.set("cookie", cookies.join("; "));
   if (init.xff) headers.set("x-forwarded-for", init.xff);
   return POST(new NextRequest(`${ORIGIN}/api/auth/${action}`, { method: "POST", headers, body: JSON.stringify(init.body ?? {}) }), {
     params: Promise.resolve({ action }),
@@ -129,4 +134,59 @@ test("chống CSRF: sai Origin → 403; thao tác lạ (kể cả tên thuộc t
   expect((await post("constructor")).status).toBe(404);
   expect((await post("khong-co")).status).toBe(404);
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+const link: SocialLink = { token: "link-tok", provider: "google" };
+const linkCleared = (res: Response) => res.headers.getSetCookie().some((c) => c.startsWith(`${LINK_COOKIE}=;`) && /Max-Age=0/i.test(c));
+
+test("ac248_3 gửi mã liên kết: link token lấy từ cookie (không từ body); thiếu cookie → oauth_state, không gọi identity", async () => {
+  fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+  expect((await post("link-code", { body: { linkToken: "gia" }, link })).status).toBe(204);
+  expect(call(0).url).toBe("http://identity:8080/auth/social/link/code");
+  expect(await call(0).json()).toEqual({ linkToken: "link-tok" });
+
+  const missing = await post("link-code");
+  expect(missing.status).toBe(400);
+  expect(await missing.json()).toEqual({ code: "oauth_state" });
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+test("ac248_3 nhập đúng mã: identity liên kết và mở phiên tài khoản cũ, BFF ghi cookie phiên và xoá cookie liên kết", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json(tokens("l", { authMethods: ["google"] })));
+  const res = await post("link-verify", { body: { code: "123456" }, link });
+  expect(res.status).toBe(200);
+  expect(await call(0).json()).toEqual({ linkToken: "link-tok", code: "123456" });
+  expect(cookieSession(res)?.accessToken).toBe("access-l");
+  expect(linkCleared(res)).toBe(true);
+
+  fetchMock.mockResolvedValueOnce(Response.json({ code: "Identity.InvalidSocialLink" }, { status: 400 }));
+  const wrong = await post("link-verify", { body: { code: "000000" }, link });
+  expect(await wrong.json()).toEqual({ code: "Identity.InvalidSocialLink" });
+  expect(linkCleared(wrong)).toBe(false);
+});
+
+test("ac248_3 đăng nhập tài khoản cũ khi đang chờ liên kết: BFF gọi /auth/social/link bằng access token mới rồi xoá cookie liên kết", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json(tokens("p"))).mockResolvedValueOnce(new Response(null, { status: 204 }));
+  const res = await post("login", { body: { identifier: "an@minibox.vn", password: "Mat-khau-du-dai-1" }, link });
+  expect(await res.json()).toEqual({ mfaRequired: false, linked: true });
+  expect(call(1).url).toBe("http://identity:8080/auth/social/link");
+  expect(call(1).headers.get("authorization")).toBe("Bearer access-p");
+  expect(await call(1).json()).toEqual({ linkToken: "link-tok" });
+  expect(linkCleared(res)).toBe(true);
+  expect(cookieSession(res)?.accessToken).toBe("access-p");
+});
+
+test("ac248_3 tài khoản cũ đã bật MFA: chưa liên kết sau mật khẩu (giữ cookie), liên kết sau khi nhập mã MFA", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json(tokens("p", { mfaRequired: true })));
+  const first = await post("login", { body: { identifier: "an@minibox.vn", password: "Mat-khau-du-dai-1" }, link });
+  expect(await first.json()).toEqual({ mfaRequired: true });
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(linkCleared(first)).toBe(false);
+
+  fetchMock.mockResolvedValueOnce(Response.json(tokens("m", { authMethods: ["pwd", "mfa"] }))).mockResolvedValueOnce(new Response(null, { status: 204 }));
+  const mfa = await post("mfa", { body: { code: "123456" }, session: tokens("p", { mfaRequired: true }), link });
+  expect(await mfa.json()).toEqual({ mfaRequired: false, linked: true });
+  expect(call(2).headers.get("authorization")).toBe("Bearer access-m");
+  expect(linkCleared(mfa)).toBe(true);
+  expect(cookieSession(mfa)?.accessToken).toBe("access-m");
 });

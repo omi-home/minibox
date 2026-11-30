@@ -40,7 +40,7 @@ export default defineConfig({
         LOCALIZATION_URL: LOCALIZATION_STUB,
         LOCALIZATION_CACHE_TTL_MS: "1",
         IDENTITY_URL: IDENTITY_FAKE,
-        ...(app === "admin" ? { ADMIN_SESSION_KEY: E2E_ADMIN_SESSION_KEY, ADMIN_ORIGIN: url } : { SHOP_SESSION_KEY: E2E_SHOP_SESSION_KEY, SHOP_ORIGIN: url }),
+        ...(app === "admin" ? { ADMIN_SESSION_KEY: E2E_ADMIN_SESSION_KEY, ADMIN_ORIGIN: url } : { SHOP_SESSION_KEY: E2E_SHOP_SESSION_KEY, SHOP_ORIGIN: url, SHOP_OAUTH_FAKE: "1" }),
       },
     })),
   ],

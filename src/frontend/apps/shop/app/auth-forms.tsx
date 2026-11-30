@@ -84,6 +84,17 @@ const Switch = ({ question, href, label }: { question: AuthTextKey; href: string
   );
 };
 
+/** Vạch ngăn "hoặc" giữa hai cách làm. */
+const Or = () => {
+  const t = useAuthText();
+  return (
+    <div className="flex items-center gap-3 text-xs text-muted" aria-hidden>
+      <span className="h-px flex-1 bg-border" />
+      {t("auth.social.or")}
+      <span className="h-px flex-1 bg-border" />
+    </div>
+  );
+};
 
 /**
  * Nút "Tiếp tục với Google/Facebook" dưới form chính (nút phụ, spec §3.3): link thường tới BFF bắt đầu OAuth2 + PKCE, kèm locale để
@@ -94,11 +105,7 @@ const SocialButtons = ({ social = [] }: { social?: SocialProvider[] }) => {
   if (social.length === 0) return null;
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-3 text-xs text-muted" aria-hidden>
-        <span className="h-px flex-1 bg-border" />
-        {t("auth.social.or")}
-        <span className="h-px flex-1 bg-border" />
-      </div>
+      <Or />
       <div className="grid gap-2">
         {social.map((p) => {
           return (
@@ -359,6 +366,93 @@ export const MfaForm = () => {
       </form>
       <p className="text-center text-sm">
         <TextLink href="/dang-nhap">{t("auth.mfa.back")}</TextLink>
+      </p>
+    </div>
+  );
+};
+
+/**
+ * Liên kết Google/Facebook khi email provider trả về đã có tài khoản (spec §3.3, không tự gộp): khách chứng minh là chủ tài khoản
+ * bằng cách đăng nhập tài khoản đó (BFF tự liên kết sau khi đăng nhập đủ, kể cả bước MFA), hoặc nhập mã gửi tới email của tài khoản.
+ * Link token chỉ nằm trong cookie mã hóa của BFF.
+ *
+ * @returns Nội dung trang liên kết.
+ */
+export const LinkForm = () => {
+  const t = useAuthText();
+  const eye = useEye();
+  const router = useRouter();
+  const go = (mfaRequired?: boolean) => {
+    router.replace(t.path(mfaRequired ? "/dang-nhap/xac-thuc" : "/"));
+    router.refresh();
+  };
+  const login = useSubmit(async (form) => {
+    const { ok, data } = await postJson<{ mfaRequired?: boolean }>("login", { identifier: form.get("identifier"), password: form.get("password") });
+    if (!ok) return data.code;
+    go(data.mfaRequired);
+  });
+  const verify = useSubmit(async (form) => {
+    const { ok, data } = await postJson<{ mfaRequired?: boolean }>("link-verify", { code: form.get("code") });
+    if (!ok) return data.code;
+    go(data.mfaRequired);
+  });
+  const [sent, setSent] = useState<"busy" | "sent" | string>();
+  const send = async () => {
+    setSent("busy");
+    const { ok, data } = await postJson("link-code");
+    setSent(ok ? "sent" : t.error(data.code));
+  };
+  const codeSent = sent === "sent";
+  return (
+    <div className="space-y-6" data-fly-group>
+      <form method="post" onSubmit={login.submit} className="space-y-5">
+        <Input label={t("auth.login.identifier")} name="identifier" autoComplete="username" autoFocus required />
+        <div className="space-y-1">
+          <PasswordInput {...eye} label={t("auth.login.password")} name="password" autoComplete="current-password" required error={login.error} />
+          <div className="flex justify-end text-sm">
+            <TextLink href="/quen-mat-khau">{t("auth.login.forgot")}</TextLink>
+          </div>
+        </div>
+        <Button type="submit" loading={login.busy} disabled={!login.ready} className="w-full">
+          {t("auth.link.login")}
+        </Button>
+      </form>
+      <Or />
+      {codeSent ? (
+        <form method="post" onSubmit={verify.submit} className="space-y-5">
+          <Alert tone="success" title={t("auth.link.codeSent")} />
+          <Input
+            label={t("auth.link.code")}
+            name="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            placeholder="000000"
+            maxLength={6}
+            pattern="[0-9]{6}"
+            autoFocus
+            required
+            error={verify.error}
+            className="h-14 text-center font-mono text-2xl tracking-[0.3em] placeholder:text-muted/50"
+          />
+          <Button type="submit" variant="secondary" loading={verify.busy} disabled={!verify.ready} className="w-full">
+            {t("auth.link.verify")}
+          </Button>
+          <div className="text-center">
+            <Button variant="ghost" onClick={send}>
+              {t("auth.link.resend")}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <div className="space-y-2">
+          <Button variant="secondary" loading={sent === "busy"} onClick={send} className="w-full">
+            {t("auth.link.sendCode")}
+          </Button>
+          {sent && sent !== "busy" && <Alert tone="danger" title={sent} />}
+        </div>
+      )}
+      <p className="text-center text-sm">
+        <TextLink href="/dang-nhap">{t("auth.link.cancel")}</TextLink>
       </p>
     </div>
   );

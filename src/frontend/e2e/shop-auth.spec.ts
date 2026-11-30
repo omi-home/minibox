@@ -118,6 +118,61 @@ test("ac247_4 khách đã bật MFA: sau mật khẩu phải nhập mã mới v�
   await expect(page).toHaveURL(`${SHOP}/`);
 });
 
+/** Đăng nhập Google qua provider giả (SHOP_OAUTH_FAKE=1): trang provider hỏi email rồi chuyển về callback của shop. */
+const google = async (page: Page, email: string) => {
+  await page.goto(`${SHOP}/dang-nhap`);
+  await page.getByRole("link", { name: "Tiếp tục với Google" }).click();
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Đồng ý" }).click();
+};
+
+/** Tài khoản mật khẩu mới đã xác minh email. */
+const registered = async (page: Page) => {
+  const email = `lien-ket-${Date.now()}-${Math.floor(Math.random() * 1e6)}@minibox.vn`;
+  await page.request.post(`${SHOP}/api/auth/register`, { data: { email, password: PASSWORD }, headers: { origin: SHOP } });
+  const code = /Mã: (\d{6})/.exec(await mail(email))![1];
+  await page.request.post(`${SHOP}/api/auth/verify-email`, { data: { email, code }, headers: { origin: SHOP } });
+  return email;
+};
+
+test("ac248_2 ac248_3 email Google trùng tài khoản có sẵn: không tự gộp, nhập mã gửi email của tài khoản để liên kết; lần sau Google vào thẳng", async ({ page, context }) => {
+  const email = await registered(page);
+  await google(page, email);
+  await expect(page).toHaveURL(/\/dang-nhap\/lien-ket$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Liên kết tài khoản" })).toBeVisible();
+  expect((await context.cookies()).some((c) => c.name === "__Host-minibox_shop")).toBe(false);
+
+  await page.getByRole("button", { name: "Gửi mã qua email" }).click();
+  await expect(page.getByText("Đã gửi mã 6 số")).toBeVisible();
+  await page.getByLabel("Mã xác minh").fill("000000");
+  await page.getByRole("button", { name: "Xác minh và liên kết" }).click();
+  await expect(page.getByText("Mã không đúng hoặc yêu cầu liên kết đã hết hạn")).toBeVisible();
+  await page.getByLabel("Mã xác minh").fill(/Mã xác minh: (\d{6})/.exec(await mail(email))![1]!);
+  await page.getByRole("button", { name: "Xác minh và liên kết" }).click();
+  await expect(page).toHaveURL(`${SHOP}/`);
+  expect((await context.cookies()).some((c) => c.name === "__Host-minibox_link")).toBe(false);
+
+  await context.clearCookies();
+  await google(page, email);
+  await expect(page).toHaveURL(`${SHOP}/`);
+});
+
+test("ac248_3 liên kết bằng cách đăng nhập tài khoản có sẵn trên trang liên kết; không có yêu cầu liên kết thì về trang đăng nhập", async ({ page, context }) => {
+  await page.goto(`${SHOP}/dang-nhap/lien-ket`);
+  await expect(page).toHaveURL(/\/dang-nhap\?loi=oauth_state$/);
+
+  const email = await registered(page);
+  await google(page, email);
+  await page.getByLabel("Email hoặc tên đăng nhập").fill(email);
+  await page.getByLabel(/^Mật khẩu/).fill(PASSWORD);
+  await page.getByRole("button", { name: "Đăng nhập và liên kết" }).click();
+  await expect(page).toHaveURL(`${SHOP}/`);
+
+  await context.clearCookies();
+  await google(page, email);
+  await expect(page).toHaveURL(`${SHOP}/`);
+});
+
 test("trang nhập mã MFA khi không có phiên chờ thì về trang đăng nhập", async ({ page }) => {
   await page.goto(`${SHOP}/dang-nhap/xac-thuc`);
   await expect(page).toHaveURL(/\/dang-nhap$/);
@@ -131,9 +186,10 @@ const sizes = [
   { width: 1280, height: 800 },
   { width: 1920, height: 1080 },
 ];
-for (const path of pages)
+for (const path of [...pages, "/dang-nhap/lien-ket"])
   test(`trang ${path}: 4 cỡ màn hình × sáng/tối không cuộn ngang, axe không lỗi critical/serious`, async ({ page }) => {
-    await page.goto(`${SHOP}${path}`);
+    if (path === "/dang-nhap/lien-ket") await google(page, await registered(page));
+    else await page.goto(`${SHOP}${path}`);
     await expect(page.locator(".intro")).toHaveCount(0); // mở màn (hộp in, các phần bay vào thẻ) đã xong
     for (const size of sizes)
       for (const colorScheme of ["light", "dark"] as const) {

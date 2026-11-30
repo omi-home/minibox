@@ -1,6 +1,6 @@
 /**
  * Chuỗi màn xác thực của khách (namespace `shop`, key `auth.*`): bản tiếng Việt làm mặc định khi localization chưa có key hoặc
- * tạm lỗi. Bản xuất bản (vi, en) seed ở database/schemas/localization/scripts/migrations/0007_shop-auth-messages.sql (+ 0008 đăng nhập xã hội, 0009 rút gọn gợi ý), sửa được ở
+ * tạm lỗi. Bản xuất bản (vi, en) seed ở database/schemas/localization/scripts/migrations/0007_shop-auth-messages.sql (+ 0008 đăng nhập xã hội, 0009 rút gọn gợi ý, 0010 liên kết tài khoản), sửa được ở
  * trang Bản dịch của admin. Module thường (không "use client") để Server Component cũng đọc được; `auth-copy.test.ts` giữ bản vi của seed khớp bảng này.
  */
 export const AUTH_TEXT = {
@@ -99,6 +99,17 @@ export const AUTH_TEXT = {
   "auth.error.Identity.SocialEmailUnverified": "Tài khoản Google/Facebook này chưa có email đã xác minh. Hãy đăng ký bằng email và mật khẩu.",
   "auth.error.Identity.SocialEmailTaken": "Email này đã có tài khoản Minibox. Hãy đăng nhập bằng email và mật khẩu.",
   "auth.error.Identity.SocialProviderUnavailable": "Cách đăng nhập này đang tạm tắt. Hãy dùng email và mật khẩu.",
+  "auth.link.title": "Liên kết tài khoản",
+  "auth.link.description": "Email này đã có tài khoản Minibox. Xác minh bạn là chủ tài khoản để liên kết, lần sau chỉ cần một chạm.",
+  "auth.link.login": "Đăng nhập và liên kết",
+  "auth.link.sendCode": "Gửi mã qua email",
+  "auth.link.codeSent": "Đã gửi mã 6 số tới email của tài khoản. Mã có hiệu lực 10 phút.",
+  "auth.link.code": "Mã xác minh",
+  "auth.link.verify": "Xác minh và liên kết",
+  "auth.link.resend": "Gửi lại mã",
+  "auth.link.cancel": "Huỷ, quay lại đăng nhập",
+  "auth.error.Identity.InvalidSocialLink": "Mã không đúng hoặc yêu cầu liên kết đã hết hạn. Hãy thử lại, hoặc bấm Google/Facebook lần nữa.",
+  "auth.error.Identity.SocialLinkCodeThrottled": "Đã gửi mã nhiều lần. Bấm Google/Facebook lần nữa để bắt đầu lại.",
   "auth.error.oauth_state": "Phiên đăng nhập đã hết hạn. Vui lòng thử lại.",
   "auth.error.oauth_denied": "Bạn chưa cho phép Minibox dùng tài khoản này. Vui lòng thử lại nếu muốn tiếp tục.",
   "auth.error.unauthenticated": "Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.",
