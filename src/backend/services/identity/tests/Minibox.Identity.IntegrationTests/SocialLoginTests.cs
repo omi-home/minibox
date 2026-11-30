@@ -148,6 +148,27 @@ public sealed class SocialLoginTests : IAsyncLifetime
         Assert.Equal(id, await _host.Scalar<Guid>("SELECT account_id FROM external_login WHERE provider = 'google' AND subject = 'g-an'"));
     }
 
+    [Fact(DisplayName = "ac248_3 Chống chiếm trước: tài khoản mật khẩu chưa xác minh email không liên kết qua đăng nhập; qua mã email thì xác minh email, xoá mật khẩu đặt trước và thu hồi mọi phiên")]
+    public async Task ac248_3_unverified_account_is_not_hijackable()
+    {
+        var id = Guid.CreateVersion7();
+        await _host.Exec($"INSERT INTO account (id, kind, email, password_hash) VALUES ('{id}', 'customer', 'nan-nhan@gmail.com', 'mat-khau-ke-gian')");
+        var attacker = await IdentityHost.OpenSession(_api, id, "pwd");
+        var token = await LinkToken("g-victim", "nan-nhan@gmail.com");
+
+        // Kẻ đăng ký trước đăng nhập bằng mật khẩu của hắn để liên kết Google của nạn nhân: từ chối.
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post("/auth/social/link", new { linkToken = token }, Bearer(id, TimeSpan.Zero))).StatusCode);
+        Assert.Equal(0L, await _host.Scalar<long>("SELECT count(*) FROM external_login"));
+
+        // Chủ email thật nhận mã: liên kết, email thành đã xác minh, mật khẩu đặt trước bị xoá, phiên cũ bị thu hồi.
+        Assert.Equal(HttpStatusCode.NoContent, (await Post("/auth/social/link/code", new { linkToken = token })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Post("/auth/social/link/verify", new { linkToken = token, code = LastCode("nan-nhan@gmail.com") })).StatusCode);
+        Assert.Equal("verified|nopwd|google", await _host.Scalar<string>(
+            "SELECT CASE WHEN a.email_verified_at IS NULL THEN 'unverified' ELSE 'verified' END || '|' || CASE WHEN a.password_hash IS NULL THEN 'nopwd' ELSE 'pwd' END"
+            + " || '|' || l.provider FROM account a JOIN external_login l ON l.account_id = a.id"));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Post("/auth/refresh", new { refreshToken = attacker.RefreshToken })).StatusCode);
+    }
+
     [Fact(DisplayName = "ac248_3 Mã email sai 5 lần thì huỷ yêu cầu liên kết; gửi mã quá 5 lần mỗi yêu cầu bị từ chối")]
     public async Task ac248_3_link_code_attempts_are_limited()
     {

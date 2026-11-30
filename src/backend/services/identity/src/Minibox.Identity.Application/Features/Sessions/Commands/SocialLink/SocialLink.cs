@@ -111,9 +111,10 @@ public sealed class RequestSocialLinkCodeHandler(IAccountRepository accounts, IE
 
 /// <summary>Liên kết bằng mã email rồi mở phiên của tài khoản có sẵn với <c>amr = [&lt;provider&gt;]</c>.</summary>
 /// <param name="accounts">Repository tài khoản.</param>
+/// <param name="tokens">Refresh token (thu hồi phiên của tài khoản chưa xác minh bị đặt lại).</param>
 /// <param name="sessions">Mở phiên.</param>
 /// <param name="time">Đồng hồ.</param>
-public sealed class VerifySocialLinkHandler(IAccountRepository accounts, SessionIssuer sessions, TimeProvider time)
+public sealed class VerifySocialLinkHandler(IAccountRepository accounts, IRefreshTokenRepository tokens, SessionIssuer sessions, TimeProvider time)
     : ICommandHandler<VerifySocialLink, TokenResponse>
 {
     /// <inheritdoc/>
@@ -125,11 +126,16 @@ public sealed class VerifySocialLinkHandler(IAccountRepository accounts, Session
         if (await accounts.FindIdByExternalLinkTokenAsync(ExternalLinkRequest.HashToken(token), cancellationToken) is not { } id
             || await accounts.GetForUpdateAsync(id, cancellationToken) is not { } account)
             return IdentityErrors.InvalidSocialLink;
-        var linked = account.ConfirmExternalLinkByCode(token, command.Code!.Trim(), time.GetUtcNow());
+        var now = time.GetUtcNow();
+        var unverified = account.EmailVerifiedAt is null;
+        var linked = account.ConfirmExternalLinkByCode(token, command.Code!.Trim(), now);
         if (await accounts.UpdateAsync(account, account.Version, cancellationToken) is { IsFailure: true } conflict)
             return conflict.Error;
         if (linked.IsFailure)
             return linked.Error.WithCommit();
+        // Tài khoản chưa xác minh vừa bị đặt lại (mất mật khẩu đặt trước): phiên của người đăng ký trước không được sống tiếp.
+        if (unverified)
+            await tokens.RevokeAccountAsync(account.Id, now, cancellationToken);
         return await sessions.OpenAsync(account, [linked.Value], cancellationToken);
     }
 }

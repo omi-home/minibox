@@ -168,7 +168,8 @@ public sealed partial class Account : AggregateRoot<Guid>
     /// <returns>Provider vừa liên kết (kèm <see cref="ExternalLoginLinked"/>); lỗi <see cref="IdentityErrors.InvalidSocialLink"/> khi token
     /// hoặc mã sai, hết hạn, chưa gửi mã.</returns>
     /// <remarks>Sai mã thì tăng bộ đếm, tới <see cref="Accounts.ExternalLinkRequest.MaxFailedAttempts"/> thì huỷ yêu cầu: người gọi phải
-    /// commit dù trả lỗi.</remarks>
+    /// commit dù trả lỗi. Tài khoản chưa xác minh email thì thành đã xác minh và bị xoá mật khẩu (chống chiếm trước): người gọi phải thu
+    /// hồi mọi refresh token của tài khoản khi <see cref="EmailVerifiedAt"/> trước đó là <c>null</c>.</remarks>
     public Result<string> ConfirmExternalLinkByCode(string token, string? code, DateTimeOffset now)
     {
         if (ExternalLinkRequest is not { CodeHash: { } codeHash } pending || !pending.Matches(token, now))
@@ -180,6 +181,16 @@ public sealed partial class Account : AggregateRoot<Guid>
                 ExternalLinkRequest = null;
             return IdentityErrors.InvalidSocialLink;
         }
+        // Mã tới được email chứng minh sở hữu email: tài khoản chưa xác minh (có thể do người khác đăng ký trước bằng email này) thành
+        // đã xác minh và mất mật khẩu đặt trước, như đặt lại mật khẩu (chống chiếm trước tài khoản).
+        if (EmailVerifiedAt is null)
+        {
+            EmailVerifiedAt = now;
+            EmailVerification = null;
+            PasswordReset = null;
+            PasswordHash = null;
+            Raise(new EmailVerified(Id));
+        }
         return Link(pending);
     }
 
@@ -187,10 +198,11 @@ public sealed partial class Account : AggregateRoot<Guid>
     /// <param name="token">Link token của yêu cầu.</param>
     /// <param name="now">Thời điểm kiểm.</param>
     /// <returns>Provider vừa liên kết (kèm <see cref="ExternalLoginLinked"/>); lỗi <see cref="IdentityErrors.InvalidSocialLink"/> khi token
-    /// sai, hết hạn hoặc thuộc tài khoản khác.</returns>
-    /// <remarks>Người gọi phải kiểm phiên của chính tài khoản này và vừa xác thực (<see cref="IdentityErrors.ReauthenticationRequired"/>).</remarks>
+    /// sai, hết hạn, thuộc tài khoản khác, hoặc email tài khoản chưa xác minh.</returns>
+    /// <remarks>Người gọi phải kiểm phiên của chính tài khoản này và vừa xác thực (<see cref="IdentityErrors.ReauthenticationRequired"/>).
+    /// Mật khẩu của tài khoản chưa xác minh email không chứng minh sở hữu email (có thể do người khác đăng ký trước): phải dùng mã email.</remarks>
     public Result<string> ConfirmExternalLink(string token, DateTimeOffset now) =>
-        ExternalLinkRequest is { } pending && pending.Matches(token, now) ? Link(pending) : IdentityErrors.InvalidSocialLink;
+        EmailVerifiedAt is not null && ExternalLinkRequest is { } pending && pending.Matches(token, now) ? Link(pending) : IdentityErrors.InvalidSocialLink;
 
     /// <summary>Gỡ danh tính provider đã liên kết.</summary>
     /// <param name="provider">Mã provider.</param>
