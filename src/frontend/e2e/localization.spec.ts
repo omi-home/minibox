@@ -53,7 +53,7 @@ test("thêm locale thứ ba (ja, dự phòng en) qua admin: shop /ja và admin d
   const table = page.getByRole("table");
 
   // 1. Thêm ngôn ngữ và bật.
-  await page.goto(`${APPS.admin}/cai-dat/ngon-ngu`);
+  await page.goto(`${APPS.admin}/settings/languages`);
   await page.getByRole("button", { name: "Thêm ngôn ngữ" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel(/Mã ngôn ngữ/).fill("ja");
@@ -65,7 +65,7 @@ test("thêm locale thứ ba (ja, dự phòng en) qua admin: shop /ja và admin d
   await expect(page.getByText("Đã bật 日本語").first()).toBeVisible();
 
   // 2. Dịch một key của shop sang ja rồi xuất bản.
-  await page.goto(`${APPS.admin}/cai-dat/ban-dich?ns=shop`);
+  await page.goto(`${APPS.admin}/settings/translations?ns=shop`);
   await page.getByRole("button", { name: "Sửa home.title" }).click();
   await page.getByLabel("日本語 (ja)").fill("Minibox へようこそ");
   await page.getByRole("button", { name: "Lưu nháp" }).click();

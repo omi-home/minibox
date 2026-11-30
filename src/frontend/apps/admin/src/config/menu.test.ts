@@ -24,3 +24,12 @@ test("ac208_3 không quyền hoặc token hỏng → menu rỗng (fail-closed)",
   expect(readPerms("khong-phai-jwt")).toEqual({});
   expect(readPerms(undefined)).toEqual({});
 });
+
+test("#587 đường dẫn admin tiếng Anh, giữ nhãn tiếng Việt", () => {
+  expect(MENU.map((i) => i.href)).toEqual([
+    "/reports", "/orders", "/customers", "/production", "/inventory", "/qc", "/support", "/purchasing", "/finance", "/products", "/content",
+    "/settings/roles", "/settings/system", "/settings/finance", "/settings/translations", "/settings/languages",
+    "/tech/integrations", "/tech/jobs", "/tech/errors", "/tech/audit",
+  ]);
+  expect(MENU.find((i) => i.href === "/settings/languages")?.label).toBe("Ngôn ngữ");
+});

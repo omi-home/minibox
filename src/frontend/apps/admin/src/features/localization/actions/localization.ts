@@ -46,7 +46,7 @@ export async function saveDraft(input: {
 }): Promise<ActionResult> {
   const client = await localizationAdmin();
   return run(
-    "/cai-dat/ban-dich",
+    "/settings/translations",
     client.PUT("/admin/messages/{namespace}/{key}/{locale}", {
       params: {
         path: {
@@ -70,7 +70,7 @@ export async function saveDraft(input: {
 export async function publish(namespace: string, locale: string): Promise<ActionResult> {
   const client = await localizationAdmin();
   return run(
-    "/cai-dat/ban-dich",
+    "/settings/translations",
     client.POST("/admin/messages/{namespace}/{locale}/publish", {
       params: { path: { namespace, locale } },
     }),
@@ -90,7 +90,7 @@ export async function createLocale(input: {
   fallbackCode: string | null;
 }): Promise<ActionResult> {
   const client = await localizationAdmin();
-  return run("/cai-dat/ngon-ngu", client.POST("/admin/locales", { body: input }));
+  return run("/settings/languages", client.POST("/admin/locales", { body: input }));
 }
 
 /**
@@ -112,7 +112,7 @@ export async function updateLocale(
 ): Promise<ActionResult> {
   const client = await localizationAdmin();
   return run(
-    "/cai-dat/ngon-ngu",
+    "/settings/languages",
     client.PUT("/admin/locales/{code}", {
       params: { path: { code } },
       body: input,
