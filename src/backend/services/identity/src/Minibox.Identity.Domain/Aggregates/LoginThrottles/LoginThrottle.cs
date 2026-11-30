@@ -56,6 +56,11 @@ public sealed class LoginThrottle : AggregateRoot<string>
     /// <returns><c>ip:</c> + IP.</returns>
     public static string IpKey(string ip) => "ip:" + ip;
 
+    /// <summary>Khoá đếm lượt đăng ký theo IP (tách khỏi bộ đếm đăng nhập sai).</summary>
+    /// <param name="ip">IP người gọi.</param>
+    /// <returns>Khoá <c>reg:&lt;ip&gt;</c>.</returns>
+    public static string RegisterKey(string ip) => "reg:" + ip;
+
     /// <summary>Khoá cho mã MFA của tài khoản.</summary>
     /// <param name="accountId">Tài khoản.</param>
     /// <returns><c>mfa:</c> + id.</returns>

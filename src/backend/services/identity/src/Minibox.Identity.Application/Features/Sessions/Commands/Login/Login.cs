@@ -29,21 +29,24 @@ public sealed class LoginValidator : AbstractValidator<Login>
 /// <param name="hasher">Băm/kiểm mật khẩu.</param>
 /// <param name="sessions">Mở phiên.</param>
 /// <param name="time">Đồng hồ.</param>
+/// <param name="features">Cờ đăng nhập; số điện thoại bị từ chối khi <see cref="LoginFeatures.PhoneLogin"/> tắt.</param>
 /// <remarks>Tài khoản không tồn tại hoặc không có mật khẩu vẫn chạy Verify với bản băm giả để thời gian phản hồi không lộ tài khoản.
 /// Sai mật khẩu trả lỗi <c>WithCommit</c> để bộ đếm và audit còn lại. Không log định danh, mật khẩu hay token.
 /// ponytail: khoá advisory theo IP giữ suốt lần Verify (~50 ms) nên đăng nhập cùng IP chạy tuần tự; tách khi có NAT lớn.</remarks>
 public sealed class LoginHandler(IAccountRepository accounts, ILoginThrottleRepository throttles, IPasswordHasher hasher, SessionIssuer sessions,
-    TimeProvider time) : ICommandHandler<Login, TokenResponse>
+    TimeProvider time, LoginFeatures features) : ICommandHandler<Login, TokenResponse>
 {
     static string? _dummyHash;
 
     /// <inheritdoc/>
     /// <returns>Cặp token; lỗi <see cref="IdentityErrors.InvalidCredentials"/> (cùng lỗi dù tài khoản có hay không) hoặc
-    /// <see cref="IdentityErrors.LoginThrottled"/> khi đang bị khoá tạm.</returns>
+    /// <see cref="IdentityErrors.LoginThrottled"/> khi đang bị khoá tạm; <see cref="IdentityErrors.PhoneLoginDisabled"/> khi định danh là số điện thoại và cờ tắt.</returns>
     public async ValueTask<Result<TokenResponse>> Handle(Login command, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
         var login = Account.NormalizeLogin(command.Identifier);
+        if (!features.PhoneLogin && Account.IsPhoneLike(login))
+            return IdentityErrors.PhoneLoginDisabled;
         var (accountKey, ipKey) = (LoginThrottle.AccountKey(login), LoginThrottle.IpKey(command.Ip ?? ""));
         var accountThrottle = await throttles.LockAsync(accountKey, cancellationToken);
         var ipThrottle = await throttles.LockAsync(ipKey, cancellationToken);

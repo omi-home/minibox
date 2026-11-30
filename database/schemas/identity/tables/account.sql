@@ -1,6 +1,7 @@
 -- Tài khoản khách và nhân viên dùng chung một bảng, phân biệt bằng kind (spec §3.1).
 -- email/username do ứng dụng chuẩn hoá chữ thường trước khi ghi; đăng nhập bằng một trong hai.
 -- password_hash: chuỗi PHC Argon2id; NULL khi tài khoản chỉ đăng nhập xã hội.
+-- email_verified_at: NULL = chưa xác minh (đăng ký mới).
 -- locale: BCP 47, NULL = chưa chọn; time_zone: IANA, mặc định giờ Việt Nam (spec §6.6).
 CREATE TABLE account (
   id            uuid        PRIMARY KEY,           -- UUIDv7 do ứng dụng sinh
@@ -12,5 +13,6 @@ CREATE TABLE account (
   version       bigint      NOT NULL DEFAULT 0,
   locale        text        CHECK (locale ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$'),
   time_zone     text        NOT NULL DEFAULT 'Asia/Ho_Chi_Minh' CHECK (time_zone ~ '^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$' AND length(time_zone) <= 64),
+  email_verified_at timestamptz,                -- NULL = chưa xác minh email (#510/#511)
   CHECK (email IS NOT NULL OR username IS NOT NULL)
 );

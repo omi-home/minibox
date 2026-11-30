@@ -11,6 +11,7 @@ using Minibox.Identity.Api.Endpoints.Me;
 using Minibox.Identity.Api.Endpoints.WellKnown;
 using Minibox.Identity.Application;
 using Minibox.Identity.Infrastructure;
+using Minibox.Identity.Infrastructure.Messaging;
 using Minibox.Identity.Infrastructure.Persistence;
 using Minibox.Identity.Infrastructure.Security;
 using Npgsql;
@@ -37,6 +38,7 @@ if (!MiniboxConfiguration.IsGeneratingOpenApi)
     builder.Host.UseWolverine(o =>
     {
         o.UseMiniboxMessaging(appConnection, IdentityDbContext.Schema, new Uri(rabbitMq));
+        o.PublishIdentityEvents();
         // Handler nghiệp vụ đi qua Mediator; tắt quét quy ước để Wolverine không nhận nhầm *Handler.
         o.Discovery.DisableConventionalDiscovery();
     });

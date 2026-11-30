@@ -2,6 +2,10 @@ using Minibox.Identity.Application.Features.Accounts.Queries.GetMyPreferences;
 
 namespace Minibox.Identity.Application.Abstractions;
 
+/// <summary>Cờ tính năng đăng nhập (cấu hình <c>Auth:*</c>).</summary>
+/// <param name="PhoneLogin">Cho đăng nhập bằng số điện thoại; mặc định tắt đến khi OPEN-07 được quyết định (spec §3.1).</param>
+public sealed record LoginFeatures(bool PhoneLogin = false);
+
 /// <summary>Đọc quyền hiệu lực của tài khoản cho claim <c>perms</c> của access token (spec §3.6).</summary>
 public interface IPermissionReadService
 {
