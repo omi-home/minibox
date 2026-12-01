@@ -1,4 +1,4 @@
--- Idempotency-Key: PostgresIdempotencyStore giữ chỗ khoá và lưu kết quả thành công cùng transaction với dữ liệu nghiệp vụ.
+-- Idempotency-Key: pkg/idempotency giữ chỗ khoá và lưu phản hồi thành công cùng transaction với dữ liệu nghiệp vụ.
 -- key = "<sub>|<loại lệnh>|<Idempotency-Key>"; response chỉ chứa giá trị kết quả thành công (thường là id), không chứa PII.
 CREATE TABLE idempotency_key (
   key          text        PRIMARY KEY,

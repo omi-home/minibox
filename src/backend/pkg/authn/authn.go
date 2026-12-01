@@ -29,8 +29,18 @@ const Audience = "minibox"
 // KeyRefreshInterval là chu kỳ tải lại JWKS, ngắn hơn nhiều chu kỳ xoay khoá (khoá kế tiếp được công bố trước).
 const KeyRefreshInterval = 10 * time.Minute
 
-// unknownKeyRetryInterval giới hạn tải lại JWKS khi gặp kid lạ, để token rác không làm tải liên tục.
+// unknownKeyRetryInterval là khoảng tối thiểu giữa hai lần tải JWKS (kid lạ, khoá cũ, hoặc lần tải trước lỗi), để token rác hay
+// identity đang sập không làm tải liên tục.
 const unknownKeyRetryInterval = 30 * time.Second
+
+// MaxKeyAge là tuổi tối đa của khoá đã cache khi không tải lại được JWKS; quá hạn thì từ chối token (fail-closed).
+const MaxKeyAge = time.Hour
+
+// KeySource cung cấp khoá công khai ES256 theo kid: mặc định tải JWKS qua HTTP; identity dùng thẳng key ring của mình.
+type KeySource interface {
+	// PublicKey trả khoá của keyID, lỗi nếu không có hoặc không lấy được.
+	PublicKey(ctx context.Context, keyID string) (*ecdsa.PublicKey, error)
+}
 
 // ErrInvalidToken là lỗi 401 khi access token sai, hết hạn hoặc không kiểm được.
 var ErrInvalidToken = apperr.New(apperr.Unauthorized, "auth.invalid_token", "Phiên đăng nhập không hợp lệ hoặc đã hết hạn")
@@ -44,28 +54,40 @@ type accessTokenClaims struct {
 	AuthenticationMethods []string            `json:"amr"`
 }
 
-// Verifier kiểm chữ ký và claim của access token. Khoá công khai lấy từ <issuer>/.well-known/jwks.json, cache
-// KeyRefreshInterval; gặp kid lạ thì tải lại ngay (tối đa một lần mỗi 30 giây) để nhận khoá vừa xoay.
-// Dùng chung an toàn giữa các goroutine.
+// Verifier kiểm chữ ký và claim của access token với khoá từ một KeySource. Dùng chung an toàn giữa các goroutine.
 type Verifier struct {
-	jwksURL    string
-	httpClient *http.Client
-	parser     *jwt.Parser
-
-	mutex     sync.Mutex
-	keys      map[string]*ecdsa.PublicKey
-	fetchedAt time.Time
+	keys   KeySource
+	jwks   *jwksKeys // nguồn JWKS mặc định; nil khi dùng KeySource riêng
+	parser *jwt.Parser
 }
 
-// NewVerifier tạo Verifier cho issuer (URL identity trong mạng nội bộ, khớp claim iss). Lỗi nếu issuer rỗng (fail-closed).
+// NewVerifier tạo Verifier cho issuer (URL identity trong mạng nội bộ, khớp claim iss) với khoá lấy từ
+// <issuer>/.well-known/jwks.json: cache KeyRefreshInterval; gặp kid lạ thì tải lại ngay; mọi lần tải cách nhau ít nhất 30 giây
+// và chỉ một request tải tại một thời điểm (request khác chờ kết quả); JWKS lỗi thì dùng khoá đã cache tới MaxKeyAge rồi
+// từ chối. Lỗi nếu issuer rỗng (fail-closed).
 func NewVerifier(issuer string) (*Verifier, error) {
 	issuer = strings.TrimRight(issuer, "/")
 	if issuer == "" {
 		return nil, errors.New("authn: thiếu issuer")
 	}
+	jwks := &jwksKeys{url: issuer + "/.well-known/jwks.json", httpClient: &http.Client{Timeout: 5 * time.Second}}
+	verifier, err := NewVerifierWithKeys(issuer, jwks)
+	if err != nil {
+		return nil, err
+	}
+	verifier.jwks = jwks
+	return verifier, nil
+}
+
+// NewVerifierWithKeys tạo Verifier cho issuer với khoá từ keys (identity tự kiểm token của mình bằng key ring nội bộ thay vì
+// gọi JWKS qua HTTP). Luật kiểm như NewVerifier. Lỗi nếu issuer rỗng hoặc keys nil.
+func NewVerifierWithKeys(issuer string, keys KeySource) (*Verifier, error) {
+	issuer = strings.TrimRight(issuer, "/")
+	if issuer == "" || keys == nil {
+		return nil, errors.New("authn: thiếu issuer hoặc nguồn khoá")
+	}
 	return &Verifier{
-		jwksURL:    issuer + "/.well-known/jwks.json",
-		httpClient: &http.Client{Timeout: 5 * time.Second},
+		keys: keys,
 		parser: jwt.NewParser(jwt.WithValidMethods([]string{"ES256"}), jwt.WithIssuer(issuer), jwt.WithAudience(Audience),
 			jwt.WithExpirationRequired(), jwt.WithIssuedAt(), jwt.WithLeeway(30*time.Second)),
 	}, nil
@@ -80,7 +102,7 @@ func (verifier *Verifier) Verify(ctx context.Context, token string) (currentuser
 		if keyID == "" {
 			return nil, errors.New("thiếu kid")
 		}
-		return verifier.publicKey(ctx, keyID)
+		return verifier.keys.PublicKey(ctx, keyID)
 	})
 	if err != nil {
 		return currentuser.User{}, fmt.Errorf("authn: %w", err)
@@ -96,38 +118,70 @@ func (verifier *Verifier) Verify(ctx context.Context, token string) (currentuser
 	return user, nil
 }
 
-func (verifier *Verifier) publicKey(ctx context.Context, keyID string) (*ecdsa.PublicKey, error) {
-	verifier.mutex.Lock()
-	defer verifier.mutex.Unlock()
-	cachedKey, cached := verifier.keys[keyID]
-	age := time.Since(verifier.fetchedAt)
-	if cached && age < KeyRefreshInterval {
-		return cachedKey, nil
-	}
-	if !cached && verifier.keys != nil && age < unknownKeyRetryInterval {
-		return nil, fmt.Errorf("kid %q không có trong JWKS", keyID)
-	}
-	keys, err := verifier.fetchKeys(ctx)
-	if err != nil {
-		if cached { // JWKS tạm lỗi: dùng khoá đã cache
-			return cachedKey, nil
-		}
-		return nil, err
-	}
-	verifier.keys, verifier.fetchedAt = keys, time.Now()
-	key, found := keys[keyID]
-	if !found {
-		return nil, fmt.Errorf("kid %q không có trong JWKS", keyID)
-	}
-	return key, nil
+// jwksKeys là KeySource tải JWKS qua HTTP (finding 595.9): mutex chỉ giữ khi đọc/ghi trạng thái, không giữ trong lúc tải;
+// một lần tải tại một thời điểm (inflight), request khác chờ; lần tải lỗi vẫn ghi attemptedAt để áp unknownKeyRetryInterval.
+type jwksKeys struct {
+	url        string
+	httpClient *http.Client
+
+	mutex       sync.Mutex
+	keys        map[string]*ecdsa.PublicKey
+	fetchedAt   time.Time     // lần tải thành công gần nhất
+	attemptedAt time.Time     // lần thử tải gần nhất (thành công hay lỗi)
+	inflight    chan struct{} // khác nil khi đang tải; đóng khi xong
 }
 
-func (verifier *Verifier) fetchKeys(ctx context.Context) (map[string]*ecdsa.PublicKey, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, verifier.jwksURL, nil)
+// PublicKey trả khoá keyID: khoá đã cache còn trong KeyRefreshInterval thì dùng ngay; không thì tải lại (nếu lần thử trước đã quá
+// unknownKeyRetryInterval), tải lỗi thì dùng khoá cache chưa quá MaxKeyAge, quá nữa thì lỗi.
+func (source *jwksKeys) PublicKey(ctx context.Context, keyID string) (*ecdsa.PublicKey, error) {
+	for {
+		source.mutex.Lock()
+		cachedKey, cached := source.keys[keyID]
+		now := time.Now()
+		if cached && now.Sub(source.fetchedAt) < KeyRefreshInterval {
+			source.mutex.Unlock()
+			return cachedKey, nil
+		}
+		if inflight := source.inflight; inflight != nil {
+			source.mutex.Unlock()
+			select {
+			case <-inflight:
+				continue
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
+		if now.Sub(source.attemptedAt) < unknownKeyRetryInterval {
+			fetchedAt := source.fetchedAt
+			source.mutex.Unlock()
+			if cached && now.Sub(fetchedAt) < MaxKeyAge {
+				return cachedKey, nil // JWKS tạm lỗi: dùng khoá đã cache, chưa quá tuổi tối đa
+			}
+			return nil, fmt.Errorf("kid %q không có trong JWKS hoặc khoá đã quá hạn", keyID)
+		}
+		inflight := make(chan struct{})
+		source.inflight, source.attemptedAt = inflight, now
+		source.mutex.Unlock()
+
+		// Tải bằng ctx không huỷ theo request đầu (timeout của httpClient vẫn áp): request đầu bị huỷ không làm hỏng lượt tải
+		// mà request khác đang chờ.
+		keys, err := source.fetch(context.WithoutCancel(ctx))
+		source.mutex.Lock()
+		if err == nil {
+			source.keys, source.fetchedAt = keys, time.Now()
+		}
+		source.inflight = nil
+		close(inflight)
+		source.mutex.Unlock()
+	}
+}
+
+func (source *jwksKeys) fetch(ctx context.Context) (map[string]*ecdsa.PublicKey, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, source.url, nil)
 	if err != nil {
 		return nil, err
 	}
-	response, err := verifier.httpClient.Do(request)
+	response, err := source.httpClient.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("tải JWKS: %w", err)
 	}

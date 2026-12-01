@@ -31,13 +31,13 @@ services:
   backend-identity:
     extends: { file: apps.yaml, service: backend-identity }
     container_name: minibox-ci-backend-identity
-    build: { context: .., dockerfile: src/backend/Dockerfile, args: { SERVICE: identity, PROJECT: Identity } }
+    build: { context: .., dockerfile: src/backend/go.Dockerfile, args: { TARGET: services/identity/cmd/identity } }
     environment:
-      ConnectionStrings__App: ${IDENTITY_APP_CONNECTION:-}
-      ConnectionStrings__RabbitMq: *amqp
-      Mfa__EncryptionKey: BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=
-      Auth__EmailVerificationUrl: http://localhost:${SMOKE_SHOP_PORT:-3200}/verify-email
-      Auth__PasswordResetUrl: http://localhost:${SMOKE_SHOP_PORT:-3200}/reset-password
+      DATABASE_URL: ${IDENTITY_APP_CONNECTION:-}
+      RABBITMQ_URL: *amqp
+      MFA_ENCRYPTION_KEY: BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=
+      AUTH_EMAIL_VERIFICATION_URL: http://localhost:${SMOKE_SHOP_PORT:-3200}/verify-email
+      AUTH_PASSWORD_RESET_URL: http://localhost:${SMOKE_SHOP_PORT:-3200}/reset-password
 
   backend-localization:
     extends: { file: apps.yaml, service: backend-localization }

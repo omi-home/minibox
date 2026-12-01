@@ -41,9 +41,9 @@ services:
     container_name: minibox-production-backend-identity
     networks: [default, otel]
     secrets:
-      - { source: identity_app_connection, target: ConnectionStrings__App }
-      - { source: backend_rabbitmq_uri, target: ConnectionStrings__RabbitMq }
-      - { source: identity_mfa_key, target: Mfa__EncryptionKey }
+      - { source: identity_app_connection, target: DATABASE_URL }
+      - { source: backend_rabbitmq_uri, target: RABBITMQ_URL }
+      - { source: identity_mfa_key, target: MFA_ENCRYPTION_KEY }
 
   backend-localization:
     extends: { file: apps.yaml, service: backend-localization }

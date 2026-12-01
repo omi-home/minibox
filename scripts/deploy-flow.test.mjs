@@ -105,7 +105,7 @@ test("ac220_4 chuỗi migrator chỉ cấp cho job --migrate của đúng servic
   assert.equal(deploy("staging", "new", { ...f, stateDir: stateDir() }), 0);
   const migrate = f.calls.map((c, i) => [c, f.envs[i]]).filter(([c]) => c.includes("--migrate"));
   assert.deepEqual(migrate.map(([, e]) => e.MINIBOX_MIGRATOR_CONNECTION), [
-    "Host=database-postgres;Database=minibox;Username=identity_migrator;Password=identity-migrator-pw",
+    "postgres://identity_migrator:identity-migrator-pw@database-postgres:5432/minibox",
     "Host=database-postgres;Database=minibox;Username=catalog_migrator;Password=catalog-migrator-pw",
   ]);
   for (const [c, e] of f.calls.map((c, i) => [c, f.envs[i]])) if (!c.includes("--migrate")) assert.equal(e.MINIBOX_MIGRATOR_CONNECTION, undefined, c);
@@ -117,7 +117,7 @@ test("ac220_4 sinh secret runtime từ mật khẩu bootstrap: quyền 400, ch�
   const services = f.services();
   writeAppSecrets(dir, services, f.chown);
   const read = (file) => readFileSync(join(dir, file), "utf8");
-  assert.equal(read("identity_app.connection"), "Host=database-postgres;Database=minibox;Username=identity_app;Password=identity-app-pw");
+  assert.equal(read("identity_app.connection"), "postgres://identity_app:identity-app-pw@database-postgres:5432/minibox");
   assert.equal(read("catalog_app.connection"), "Host=database-postgres;Database=minibox;Username=catalog_app;Password=catalog-app-pw");
   assert.equal(read("backend_rabbitmq.uri"), "amqp://minibox:p%40ss%2Fw%3Ard@infra-rabbitmq:5672");
   assert.equal(read("frontend_rabbitmq.url"), read("backend_rabbitmq.uri"));

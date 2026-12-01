@@ -1,0 +1,625 @@
+# Hợp đồng HTTP của service identity (spec-first, spec §6.5; chuyển từ identity.json do .NET sinh ở #605, giữ nguyên path,
+# tham số và trường). Sửa spec trước rồi `go generate ./...` trong src/backend để sinh lại internal/api/gen.
+# Chỉ BFF và service nội bộ gọi: token trả cho BFF, không tới trình duyệt. Route /admin/* và /me/* bắt buộc header
+# Idempotency-Key khi ghi (pkg/idempotency); /auth/* không dùng Idempotency-Key (đếm sai phải được ghi cả khi trả lỗi, và lệnh
+# tự idempotent hoặc mở phiên mới mỗi lần) — client gửi kèm thì bị bỏ qua.
+# 1.1.0: /.well-known/* khai kiểu tường minh (bản .NET là AnonymousType/schema rỗng); lỗi khai application/problem+json.
+openapi: 3.1.1
+info:
+  title: identity
+  version: "1.1.0"
+tags:
+  - name: Auth
+  - name: Assignments
+  - name: Me
+  - name: WellKnown
+paths:
+  /.well-known/openid-configuration:
+    get:
+      operationId: getOpenIdConfiguration
+      tags: [WellKnown]
+      summary: Discovery tối thiểu (issuer, jwks_uri) cho service nội bộ.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenIdConfiguration"
+  /.well-known/jwks.json:
+    get:
+      operationId: getJwks
+      tags: [WellKnown]
+      summary: Khoá công khai ES256 đang công bố (trước, hiện tại, kế tiếp) để service khác kiểm chữ ký access token.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JsonWebKeySet"
+  /auth/register:
+    post:
+      operationId: register
+      tags: [Auth]
+      summary: Khách tự đăng ký; 204 cả khi email/username đã có (không tiết lộ tài khoản tồn tại).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/email/verify:
+    post:
+      operationId: verifyEmail
+      tags: [Auth]
+      summary: Xác minh email bằng token của link, hoặc email + mã 6 chữ số.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyEmailRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/email/resend:
+    post:
+      operationId: resendEmailVerification
+      tags: [Auth]
+      summary: Gửi lại mã/link xác minh; 204 cả khi email không có tài khoản hoặc đã xác minh.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResendEmailVerificationRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/password/forgot:
+    post:
+      operationId: forgotPassword
+      tags: [Auth]
+      summary: Gửi link đặt lại mật khẩu; 204 cả khi email không có tài khoản.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgotPasswordRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/password/reset:
+    post:
+      operationId: resetPassword
+      tags: [Auth]
+      summary: Đặt mật khẩu mới bằng token của link; thu hồi mọi phiên của tài khoản.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/login:
+    post:
+      operationId: login
+      tags: [Auth]
+      summary: Đăng nhập email/username + mật khẩu, có khoá tạm theo định danh và IP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/social/login:
+    post:
+      operationId: socialLogin
+      tags: [Auth]
+      summary: Đăng nhập Google/Facebook; email đã có tài khoản trả 409 kèm link token ở details[0], không tự gộp.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SocialLoginRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/social/link/code:
+    post:
+      operationId: requestSocialLinkCode
+      tags: [Auth]
+      summary: Gửi mã 6 chữ số tới email của tài khoản có sẵn để xác minh yêu cầu liên kết.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SocialLinkRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/social/link/verify:
+    post:
+      operationId: verifySocialLink
+      tags: [Auth]
+      summary: Liên kết bằng mã email rồi mở phiên của tài khoản có sẵn.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SocialLinkVerifyRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/social/link:
+    post:
+      operationId: linkSocialLogin
+      tags: [Auth]
+      summary: Liên kết cho chủ tài khoản vừa đăng nhập lại (cần đăng nhập, xác thực trong 5 phút).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SocialLinkRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/social/{provider}:
+    delete:
+      operationId: unlinkSocialLogin
+      tags: [Auth]
+      summary: Gỡ danh tính Google/Facebook (cần xác thực trong 5 phút, kèm mfa nếu đã bật; phải còn một cách đăng nhập).
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/mfa/verify:
+    post:
+      operationId: verifyMfa
+      tags: [Auth]
+      summary: Yếu tố thứ hai hoặc xác thực lại; tài khoản lấy từ access token, phiên cũ (nếu gửi refresh token) bị thu hồi.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MfaVerifyRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/mfa/enrollment:
+    post:
+      operationId: beginMfaEnrollment
+      tags: [Auth]
+      summary: Bắt đầu đăng ký MFA (secret mới thay secret đang chờ).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MfaEnrollment"
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/mfa/enrollment/confirm:
+    post:
+      operationId: confirmMfaEnrollment
+      tags: [Auth]
+      summary: Bật MFA khi mã đúng; trả bộ mã khôi phục (chỉ lộ một lần).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MfaConfirmRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/mfa/disable:
+    post:
+      operationId: disableMfa
+      tags: [Auth]
+      summary: Khách tự tắt MFA (phiên phải có mfa trong 5 phút); nhân viên bị từ chối.
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/refresh:
+    post:
+      operationId: refreshSession
+      tags: [Auth]
+      summary: Xoay refresh token; token đã xoay bị đưa lại thì thu hồi cả phiên.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [Auth]
+      summary: Thu hồi cả phiên chứa refresh token; luôn 204.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/accounts/{accountId}/assignments:
+    post:
+      operationId: grantAssignment
+      tags: [Assignments]
+      summary: Gán vai trò trong phạm vi (quyền identity.assignment.manage + mọi quyền của vai trò ở phạm vi đó, step-up MFA).
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignmentRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/accounts/{accountId}/assignments/{role}/{scope}:
+    delete:
+      operationId: revokeAssignment
+      tags: [Assignments]
+      summary: Thu hồi một phân công (như gán; không thu hồi owner phạm vi * cuối cùng).
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: role
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: scope
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/preferences:
+    get:
+      operationId: getMyPreferences
+      tags: [Me]
+      summary: Locale và múi giờ của người đang đăng nhập.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PreferencesDto"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updateMyPreferences
+      tags: [Me]
+      summary: Đổi locale và múi giờ của người đang đăng nhập.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PreferencesRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  responses:
+    Problem:
+      description: Lỗi theo RFC 9457.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    OpenIdConfiguration:
+      type: object
+      required: [issuer, jwks_uri]
+      properties:
+        issuer:
+          type: string
+        jwks_uri:
+          type: string
+    JsonWebKeySet:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          items:
+            $ref: "#/components/schemas/JsonWebKey"
+    JsonWebKey:
+      description: Khoá công khai EC P-256 (RFC 7517/7518).
+      type: object
+      required: [kty, crv, use, alg, kid, x, "y"]
+      properties:
+        kty:
+          type: string
+        crv:
+          type: string
+        use:
+          type: string
+        alg:
+          type: string
+        kid:
+          type: string
+        x:
+          type: string
+        "y":
+          type: string
+    AssignmentRequest:
+      type: object
+      required: [role, scope]
+      properties:
+        role:
+          type: string
+        scope:
+          type: string
+    ForgotPasswordRequest:
+      type: object
+      required: [email, ip]
+      properties:
+        email:
+          type: string
+        ip:
+          type: string
+    LoginRequest:
+      type: object
+      required: [identifier, password, ip]
+      properties:
+        identifier:
+          type: string
+        password:
+          type: string
+        ip:
+          type: string
+    MfaConfirmRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+    MfaEnrollment:
+      type: object
+      required: [secret, otpauthUri]
+      properties:
+        secret:
+          type: string
+        otpauthUri:
+          type: string
+    MfaVerifyRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+        refreshToken:
+          type: [string, "null"]
+    PreferencesDto:
+      type: object
+      required: [locale, timeZone]
+      properties:
+        locale:
+          type: [string, "null"]
+        timeZone:
+          type: string
+    PreferencesRequest:
+      type: object
+      required: [locale, timeZone]
+      properties:
+        locale:
+          type: [string, "null"]
+        timeZone:
+          type: string
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken:
+          type: string
+    RegisterRequest:
+      type: object
+      required: [email, username, password, ip]
+      properties:
+        email:
+          type: [string, "null"]
+        username:
+          type: [string, "null"]
+        password:
+          type: string
+        ip:
+          type: string
+    ResendEmailVerificationRequest:
+      type: object
+      required: [email, ip]
+      properties:
+        email:
+          type: string
+        ip:
+          type: string
+    ResetPasswordRequest:
+      type: object
+      required: [token, password]
+      properties:
+        token:
+          type: string
+        password:
+          type: string
+    SocialLinkRequest:
+      type: object
+      required: [linkToken]
+      properties:
+        linkToken:
+          type: string
+    SocialLinkVerifyRequest:
+      type: object
+      required: [linkToken, code]
+      properties:
+        linkToken:
+          type: string
+        code:
+          type: string
+    SocialLoginRequest:
+      type: object
+      required: [provider, code, codeVerifier, redirectUri]
+      properties:
+        provider:
+          type: string
+        code:
+          type: string
+        codeVerifier:
+          type: string
+        redirectUri:
+          type: string
+    TokenResponse:
+      type: object
+      required: [accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, authMethods, mfaRequired]
+      properties:
+        accessToken:
+          type: string
+        accessTokenExpiresAt:
+          type: string
+          format: date-time
+        refreshToken:
+          type: string
+        refreshTokenExpiresAt:
+          type: string
+          format: date-time
+        authMethods:
+          type: array
+          items:
+            type: string
+        mfaRequired:
+          type: boolean
+    VerifyEmailRequest:
+      type: object
+      required: [email, code, token]
+      properties:
+        email:
+          type: [string, "null"]
+        code:
+          type: [string, "null"]
+        token:
+          type: [string, "null"]
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+        details:
+          type: array
+          items:
+            type: string

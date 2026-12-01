@@ -36,24 +36,24 @@ x-frontend: &frontend
     start_period: 20s
 
 services:
+  # Binary Go (src/backend/go.Dockerfile, #605): đọc DATABASE_URL, RABBITMQ_URL, MFA_ENCRYPTION_KEY từ /run/secrets/<TÊN>.
   backend-identity:
     <<: *backend
     image: ghcr.io/omi-home/minibox/backend-identity:${MINIBOX_TAG:-latest}
     environment:
-      Jwt__Issuer: http://backend-identity:8080
+      JWT_ISSUER: http://backend-identity:8080
       # Cổng email (spec §7.3): SMTP tới Mailpit cho tới khi chọn provider thật (OPEN-04).
-      Email__Smtp__Host: infra-mailpit
-      Email__Smtp__Port: "1025"
+      EMAIL_SMTP_ADDRESS: infra-mailpit:1025
       # Link trong email trỏ về trang shop (#514).
-      Auth__EmailVerificationUrl: ${SHOP_PUBLIC_URL:-http://localhost:3000}/verify-email
-      Auth__PasswordResetUrl: ${SHOP_PUBLIC_URL:-http://localhost:3000}/reset-password
-      # Đăng nhập Google/Facebook (#515): google|facebook = thật (ClientId ở đây, ClientSecret qua Docker secret
-      # Auth__Social__<Google|Facebook>__ClientSecret), fake = dev/staging (production từ chối khởi động), trống = tắt.
-      Auth__Social__Google__Provider: ${SOCIAL_GOOGLE_PROVIDER:-}
-      Auth__Social__Google__ClientId: ${SOCIAL_GOOGLE_CLIENT_ID:-}
-      Auth__Social__Facebook__Provider: ${SOCIAL_FACEBOOK_PROVIDER:-}
-      Auth__Social__Facebook__ClientId: ${SOCIAL_FACEBOOK_CLIENT_ID:-}
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4317
+      AUTH_EMAIL_VERIFICATION_URL: ${SHOP_PUBLIC_URL:-http://localhost:3000}/verify-email
+      AUTH_PASSWORD_RESET_URL: ${SHOP_PUBLIC_URL:-http://localhost:3000}/reset-password
+      # Đăng nhập Google/Facebook (#515): google|facebook = thật (CLIENT_ID ở đây, CLIENT_SECRET qua Docker secret
+      # SOCIAL_<GOOGLE|FACEBOOK>_CLIENT_SECRET), fake = dev/staging (production từ chối khởi động), trống = tắt.
+      SOCIAL_GOOGLE_PROVIDER: ${SOCIAL_GOOGLE_PROVIDER:-}
+      SOCIAL_GOOGLE_CLIENT_ID: ${SOCIAL_GOOGLE_CLIENT_ID:-}
+      SOCIAL_FACEBOOK_PROVIDER: ${SOCIAL_FACEBOOK_PROVIDER:-}
+      SOCIAL_FACEBOOK_CLIENT_ID: ${SOCIAL_FACEBOOK_CLIENT_ID:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4318
 
   # Binary Go (src/backend/go.Dockerfile, #604): đọc DATABASE_URL, RABBITMQ_URL từ /run/secrets/<TÊN>; trace OTLP/HTTP (4318).
   backend-localization:

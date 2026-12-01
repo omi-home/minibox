@@ -13,10 +13,10 @@ export type CatalogClient = Client<CatalogPaths>;
 /** Client có kiểu của service content, sinh từ `contracts/openapi/content.json`. */
 export type ContentClient = Client<ContentPaths>;
 
-/** Client có kiểu của service localization, sinh từ `contracts/openapi/localization.json`. */
+/** Client có kiểu của service localization, sinh từ `contracts/openapi/localization.yaml`. */
 export type LocalizationClient = Client<LocalizationPaths>;
 
-/** Client có kiểu của service identity, sinh từ `contracts/openapi/identity.json`. */
+/** Client có kiểu của service identity, sinh từ `contracts/openapi/identity.yaml`. */
 export type IdentityClient = Client<IdentityPaths>;
 
 const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
