@@ -411,6 +411,18 @@ func (account *Account) markEmailVerified(now time.Time) {
 	account.raise(ActionEmailVerified, account.idPayload())
 }
 
+// claimByEmailOwner xác minh email khi chủ email vừa chứng minh sở hữu trên tài khoản chưa xác minh (có thể do người khác đăng
+// ký trước bằng email này): xoá MFA, mã khôi phục và link đặt lại mà người kia có thể đã đặt, để họ không giữ được tài khoản.
+func (account *Account) claimByEmailOwner(now time.Time) {
+	if account.state.MFA != nil {
+		account.state.MFA = nil
+		account.state.RecoveryCodes = nil
+		account.raise(ActionMFADisabled, account.idPayload())
+	}
+	account.state.PasswordReset = nil
+	account.markEmailVerified(now)
+}
+
 // PasswordResetSecret là token link đặt lại mật khẩu vừa cấp, chỉ dùng để gửi email (không lưu).
 type PasswordResetSecret struct {
 	Token     string
@@ -430,8 +442,9 @@ func (account *Account) IssuePasswordReset(now time.Time) (PasswordResetSecret, 
 }
 
 // ResetPassword đặt passwordHash (mật khẩu đã qua ValidatePassword) bằng token của link đang chờ (dùng một lần) lúc now và ghi
-// PasswordResetCompleted. Link tới được email chứng minh sở hữu email: tài khoản chưa xác minh thành đã xác minh (chặn chiếm
-// trước tài khoản). Người gọi phải thu hồi mọi refresh token. Trả ErrInvalidPasswordReset khi sai, hết hạn hoặc không có link.
+// PasswordResetCompleted. Link tới được email chứng minh sở hữu email: tài khoản chưa xác minh thành đã xác minh và mất MFA,
+// mã khôi phục, yêu cầu liên kết đang chờ (chặn chiếm trước tài khoản). Người gọi phải thu hồi mọi refresh token. Trả
+// ErrInvalidPasswordReset khi sai, hết hạn hoặc không có link.
 func (account *Account) ResetPassword(token, passwordHash string, now time.Time) error {
 	pending := account.state.PasswordReset
 	if pending == nil || !pending.ExpiresAt.After(now) || subtle.ConstantTimeCompare(HashToken(token), pending.TokenHash) != 1 {
@@ -440,7 +453,8 @@ func (account *Account) ResetPassword(token, passwordHash string, now time.Time)
 	account.state.PasswordHash = passwordHash
 	account.state.PasswordReset = nil
 	if !account.EmailVerified() {
-		account.markEmailVerified(now)
+		account.state.ExternalLinkRequest = nil
+		account.claimByEmailOwner(now)
 	}
 	account.raise(ActionPasswordResetCompleted, account.idPayload())
 	return nil
@@ -622,7 +636,7 @@ func (account *Account) IssueExternalLinkCode(token string, now time.Time) (stri
 
 // ConfirmExternalLinkByCode liên kết danh tính đang chờ khi code gửi tới email của tài khoản đúng; trả provider vừa liên kết và
 // ghi ExternalLoginLinked. Sai mã thì tăng bộ đếm, tới MaxFailedAttempts thì huỷ yêu cầu: người gọi phải lưu dù trả lỗi.
-// Tài khoản chưa xác minh email thì thành đã xác minh và bị xoá mật khẩu (chống chiếm trước): người gọi phải thu hồi mọi refresh
+// Tài khoản chưa xác minh email thì thành đã xác minh và bị xoá mật khẩu, MFA, mã khôi phục (chống chiếm trước): người gọi phải thu hồi mọi refresh
 // token khi trước đó chưa xác minh. Trả ErrInvalidSocialLink khi token hoặc mã sai, hết hạn, chưa gửi mã.
 func (account *Account) ConfirmExternalLinkByCode(token, code string, now time.Time) (string, error) {
 	pending := account.state.ExternalLinkRequest
@@ -637,11 +651,10 @@ func (account *Account) ConfirmExternalLinkByCode(token, code string, now time.T
 		return "", ErrInvalidSocialLink
 	}
 	// Mã tới được email chứng minh sở hữu email: tài khoản chưa xác minh (có thể do người khác đăng ký trước bằng email này) thành
-	// đã xác minh và mất mật khẩu đặt trước, như đặt lại mật khẩu.
+	// đã xác minh và mất mật khẩu, MFA đặt trước, như đặt lại mật khẩu.
 	if !account.EmailVerified() {
-		account.state.PasswordReset = nil
 		account.state.PasswordHash = ""
-		account.markEmailVerified(now)
+		account.claimByEmailOwner(now)
 	}
 	return account.link(), nil
 }

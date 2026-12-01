@@ -385,6 +385,51 @@ func TestLienKetXaHoiKhongChiemTruoc(t *testing.T) {
 	}
 }
 
+func TestXacMinhQuaEmailXoaMFACuaNguoiDangKyTruoc(t *testing.T) {
+	// Kẻ khác đăng ký trước bằng email nạn nhân và bật MFA: chủ email chứng minh sở hữu (đặt lại mật khẩu hoặc mã liên kết) thì
+	// MFA, mã khôi phục và yêu cầu liên kết của người kia phải mất, nếu không chủ email bị khoá ngoài còn kẻ kia giữ mã khôi phục.
+	preClaimed := func() *Account {
+		return RestoreAccount(AccountState{ID: "d", Kind: KindCustomer, Email: "an@minibox.vn", PasswordHash: "$argon2id$cua-ke-khac",
+			MFA: &MFA{SecretEncrypted: []byte("s"), ConfirmedAt: t0}, RecoveryCodes: []RecoveryCode{{Hash: []byte("h")}}})
+	}
+	assertCleared := func(t *testing.T, account *Account) {
+		t.Helper()
+		state := account.State()
+		if !account.EmailVerified() || account.HasMFA() || state.MFA != nil || len(state.RecoveryCodes) != 0 || state.ExternalLinkRequest != nil {
+			t.Fatalf("state = %+v", state)
+		}
+	}
+	t.Run("đặt lại mật khẩu", func(t *testing.T) {
+		account := preClaimed()
+		if _, err := account.RequestExternalLink("google", "sub-ke-khac", t0); err != nil {
+			t.Fatal(err)
+		}
+		secret, _ := account.IssuePasswordReset(t0)
+		if err := account.ResetPassword(secret.Token, "$argon2id$moi", t0); err != nil {
+			t.Fatal(err)
+		}
+		assertCleared(t, account)
+	})
+	t.Run("liên kết bằng mã email", func(t *testing.T) {
+		account := preClaimed()
+		token, _ := account.RequestExternalLink("google", "sub-1", t0)
+		code, _ := account.IssueExternalLinkCode(token, t0)
+		if _, err := account.ConfirmExternalLinkByCode(token, code, t0); err != nil {
+			t.Fatal(err)
+		}
+		assertCleared(t, account)
+	})
+	t.Run("tài khoản đã xác minh giữ MFA", func(t *testing.T) {
+		state := preClaimed().State()
+		state.EmailVerifiedAt = t0
+		account := RestoreAccount(state)
+		secret, _ := account.IssuePasswordReset(t0)
+		if err := account.ResetPassword(secret.Token, "$argon2id$moi", t0); err != nil || !account.HasMFA() {
+			t.Fatalf("err = %v, MFA = %v", err, account.HasMFA())
+		}
+	})
+}
+
 func TestMaLienKetGioiHanGuiVaSai(t *testing.T) {
 	account := RestoreAccount(AccountState{ID: "c", Kind: KindCustomer, Email: "c@minibox.vn", EmailVerifiedAt: t0})
 	token, _ := account.RequestExternalLink("facebook", "sub", t0)
