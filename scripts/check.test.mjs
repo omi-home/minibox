@@ -13,9 +13,9 @@ test("#539 chỉ docs/*.md/ISSUE_TEMPLATE → không chạy gì, CI bỏ qua m�
 });
 
 test("#539 sửa một service backend → dotnet test đúng project test của service đó + test hợp đồng", () => {
-  const sel = select(["src/backend/services/identity/src/Minibox.Identity.Api/Program.cs"]);
+  const sel = select(["src/backend/services/catalog/src/Minibox.Catalog.Api/Program.cs"]);
   const all = cmds(checkSteps(sel));
-  assert.ok(all.some((c) => /dotnet test --project services\/identity\/tests\/Minibox\.Identity\.UnitTests\//.test(c)), all.join("\n"));
+  assert.ok(all.some((c) => /dotnet test --project services\/catalog\/tests\/Minibox\.Catalog\.UnitTests\//.test(c)), all.join("\n"));
   assert.ok(!all.some((c) => /localization|--solution/.test(c)), all.join("\n"));
   assert.ok(all.includes("node --test contracts/tests/*.test.mjs"));
   assert.ok(!all.some((c) => /pnpm (lint|typecheck|test|build)$/.test(c)));
@@ -28,9 +28,9 @@ test("#539 building-blocks/props backend → dotnet test cả solution", () => {
 });
 
 test("#539 migration database/schemas/<svc> → test service đó + database/tests", () => {
-  const sel = select(["database/schemas/identity/0002_x.sql"]);
+  const sel = select(["database/schemas/catalog/0002_x.sql"]);
   const all = cmds(checkSteps(sel));
-  assert.ok(all.some((c) => c.includes("services/identity/tests/")));
+  assert.ok(all.some((c) => c.includes("services/catalog/tests/")));
   assert.ok(all.some((c) => c.startsWith("node --test") && c.includes("database/tests/seed.test.mjs")));
   assert.equal(ciOutputs(sel).backend, true);
   assert.equal(ciOutputs(sel).scripts, true);
@@ -62,7 +62,7 @@ test("#539 deploy/** → test compose (qua dev.mjs) và CI chạy images", () =>
 });
 
 test("#539 hợp đồng/client TS đổi → build backend + pnpm install + test hợp đồng", () => {
-  const sel = select(["contracts/openapi/identity.json"]);
+  const sel = select(["contracts/openapi/catalog.json"]);
   assert.deepEqual(cmds(checkSteps(sel)), [
     "dotnet build Minibox.slnx",
     "pnpm install --frozen-lockfile",

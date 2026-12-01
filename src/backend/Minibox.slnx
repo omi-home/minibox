@@ -41,19 +41,6 @@
     <Project Path="services/content/tests/Minibox.Content.IntegrationTests/Minibox.Content.IntegrationTests.csproj" />
     <Project Path="services/content/tests/Minibox.Content.UnitTests/Minibox.Content.UnitTests.csproj" />
   </Folder>
-  <Folder Name="/services/identity/" />
-  <Folder Name="/services/identity/src/">
-    <Project Path="services/identity/src/Minibox.Identity.Api/Minibox.Identity.Api.csproj" />
-    <Project Path="services/identity/src/Minibox.Identity.Application/Minibox.Identity.Application.csproj" />
-    <Project Path="services/identity/src/Minibox.Identity.Contracts/Minibox.Identity.Contracts.csproj" />
-    <Project Path="services/identity/src/Minibox.Identity.Domain/Minibox.Identity.Domain.csproj" />
-    <Project Path="services/identity/src/Minibox.Identity.Infrastructure/Minibox.Identity.Infrastructure.csproj" />
-  </Folder>
-  <Folder Name="/services/identity/tests/">
-    <Project Path="services/identity/tests/Minibox.Identity.ArchitectureTests/Minibox.Identity.ArchitectureTests.csproj" />
-    <Project Path="services/identity/tests/Minibox.Identity.IntegrationTests/Minibox.Identity.IntegrationTests.csproj" />
-    <Project Path="services/identity/tests/Minibox.Identity.UnitTests/Minibox.Identity.UnitTests.csproj" />
-  </Folder>
   <!-- Mã nguồn template dotnet new minibox-service: chỉ hiển thị để sửa, không build/test cùng solution (ac174_5 sinh service rồi mới build). -->
   <Folder Name="/templates/" />
   <Folder Name="/templates/minibox-service/">

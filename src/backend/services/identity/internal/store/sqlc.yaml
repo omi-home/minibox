@@ -1,0 +1,46 @@
+# sqlc (spec §4.5, §5.1): schema đọc từ file trạng thái đích của service (functions/ trước vì trigger tham chiếu, rồi tables/);
+# sinh vào db/ (không sửa tay) bằng `go generate ./...`.
+version: "2"
+sql:
+  - engine: postgresql
+    schema:
+      - ../../../../../../database/schemas/identity/functions/revoke_sessions_on_assignment_change.sql
+      - ../../../../../../database/schemas/identity/functions/revoke_sessions_on_role_permission_change.sql
+      - ../../../../../../database/schemas/identity/tables/account.sql
+      - ../../../../../../database/schemas/identity/tables/permission.sql
+      - ../../../../../../database/schemas/identity/tables/role.sql
+      - ../../../../../../database/schemas/identity/tables/role_permission.sql
+      - ../../../../../../database/schemas/identity/tables/role_assignment.sql
+      - ../../../../../../database/schemas/identity/tables/mfa_totp.sql
+      - ../../../../../../database/schemas/identity/tables/mfa_recovery_code.sql
+      - ../../../../../../database/schemas/identity/tables/email_verification.sql
+      - ../../../../../../database/schemas/identity/tables/password_reset.sql
+      - ../../../../../../database/schemas/identity/tables/external_login.sql
+      - ../../../../../../database/schemas/identity/tables/external_link_request.sql
+      - ../../../../../../database/schemas/identity/tables/login_throttle.sql
+      - ../../../../../../database/schemas/identity/tables/refresh_token.sql
+    queries: queries
+    gen:
+      go:
+        package: db
+        out: db
+        sql_package: pgx/v5
+        output_db_file_name: db.gen.go
+        output_models_file_name: models.gen.go
+        output_files_suffix: .gen
+        emit_pointers_for_null_types: true
+        overrides:
+          - db_type: uuid
+            go_type: string
+          - db_type: uuid
+            nullable: true
+            go_type:
+              type: string
+              pointer: true
+          - db_type: timestamptz
+            go_type: time.Time
+          - db_type: timestamptz
+            nullable: true
+            go_type:
+              type: time.Time
+              pointer: true

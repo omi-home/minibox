@@ -141,7 +141,7 @@ func TestXoayKhoaTaiLaiJWKS(t *testing.T) {
 		t.Fatal(err)
 	}
 	identity.rotate("key-2")
-	verifier.fetchedAt = time.Now().Add(-time.Minute) // qua khoảng chống tải dồn khi gặp kid lạ
+	verifier.jwks.attemptedAt = time.Now().Add(-time.Minute) // qua khoảng chống tải dồn khi gặp kid lạ
 	if _, err := verifier.Verify(context.Background(), identity.sign(t, "key-2", identity.validClaims())); err != nil {
 		t.Fatalf("khoá mới phải được nhận sau khi tải lại JWKS: %v", err)
 	}
@@ -151,6 +151,47 @@ func TestXoayKhoaTaiLaiJWKS(t *testing.T) {
 	}
 	if identity.jwksRequests != requestsBefore {
 		t.Fatal("khoá đã cache thì không tải lại JWKS")
+	}
+}
+
+// JWKS sập: khoá đã cache vẫn dùng (không tải lại mỗi request) tới MaxKeyAge, quá hạn thì từ chối (finding 595.9).
+func TestJWKSLoiDungKhoaCacheToiTuoiToiDa(t *testing.T) {
+	identity := newFakeIdentity(t)
+	verifier, _ := NewVerifier(identity.URL)
+	token := identity.sign(t, "key-1", identity.validClaims())
+	if _, err := verifier.Verify(context.Background(), token); err != nil {
+		t.Fatal(err)
+	}
+	identity.Close()
+	verifier.jwks.fetchedAt = time.Now().Add(-KeyRefreshInterval - time.Second) // khoá cũ: phải thử tải lại
+	verifier.jwks.attemptedAt = time.Time{}
+	for range 5 {
+		if _, err := verifier.Verify(context.Background(), token); err != nil {
+			t.Fatalf("JWKS lỗi mà khoá cache chưa quá MaxKeyAge phải dùng được: %v", err)
+		}
+	}
+	if attempted := verifier.jwks.attemptedAt; attempted.IsZero() || time.Since(attempted) > time.Minute {
+		t.Fatal("lần tải lỗi phải được ghi để áp khoảng chờ, không tải lại mỗi request")
+	}
+	verifier.jwks.fetchedAt = time.Now().Add(-MaxKeyAge - time.Second)
+	if _, err := verifier.Verify(context.Background(), token); err == nil {
+		t.Fatal("khoá quá MaxKeyAge mà không tải lại được phải bị từ chối")
+	}
+}
+
+// Nhiều request cùng gặp kid lạ chỉ gây một lần tải JWKS.
+func TestKidLaChiTaiMotLan(t *testing.T) {
+	identity := newFakeIdentity(t)
+	verifier, _ := NewVerifier(identity.URL)
+	identity.rotate("key-2")
+	token := identity.sign(t, "key-2", identity.validClaims())
+	var waitGroup sync.WaitGroup
+	for range 20 {
+		waitGroup.Go(func() { _, _ = verifier.Verify(context.Background(), token) })
+	}
+	waitGroup.Wait()
+	if identity.jwksRequests != 1 {
+		t.Fatalf("tải JWKS %d lần, muốn 1", identity.jwksRequests)
 	}
 }
 
