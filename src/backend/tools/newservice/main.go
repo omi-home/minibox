@@ -26,6 +26,9 @@ const templateName = "sample"
 // serviceNamePattern giới hạn tên service: dùng làm schema PostgreSQL, role và tên gói Go.
 var serviceNamePattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
+// goDirectivePattern lấy dòng `go <phiên bản>` của src/backend/go.mod để module schemas cùng phiên bản Go.
+var goDirectivePattern = regexp.MustCompile(`(?m)^go \S+$`)
+
 func main() {
 	name := flag.String("n", "", "tên service mới (^[a-z][a-z0-9_]*$)")
 	flag.Parse()
@@ -85,7 +88,15 @@ func generate(template fs.FS, repositoryRoot, service string) error {
 		if err := os.MkdirAll(filepath.Dir(schemasModule), 0o755); err != nil {
 			return err
 		}
-		module := "// Module nhúng script migration của các service Go (embed.go trong database/schemas/<svc>/), src/backend replace tới đây.\nmodule minibox/database/schemas\n\ngo 1.24\n"
+		backendModule, err := os.ReadFile(filepath.Join(repositoryRoot, "src", "backend", "go.mod"))
+		if err != nil {
+			return err
+		}
+		goDirective := goDirectivePattern.FindString(string(backendModule))
+		if goDirective == "" {
+			return fmt.Errorf("src/backend/go.mod thiếu dòng go")
+		}
+		module := "// Module nhúng script migration của các service Go (embed.go trong database/schemas/<svc>/), src/backend replace tới đây.\nmodule minibox/database/schemas\n\n" + goDirective + "\n"
 		if err := os.WriteFile(schemasModule, []byte(module), 0o644); err != nil {
 			return err
 		}

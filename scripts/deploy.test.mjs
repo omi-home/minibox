@@ -42,7 +42,7 @@ for (const env of ENVS) {
       if (name.startsWith("backend-")) assert.ok(nets.includes("otel"), `${name} gửi OTLP qua mạng otel`);
     }
     assert.ok(Object.keys(c.services["backend-identity"].secrets.reduce((o, x) => ({ ...o, [x.target]: 1 }), {})).includes("Mfa__EncryptionKey"));
-    assert.deepEqual(c.services["backend-localization"].secrets.map((x) => x.target).sort(), ["ConnectionStrings__App", "ConnectionStrings__RabbitMq"]);
+    assert.deepEqual(c.services["backend-localization"].secrets.map((x) => x.target).sort(), ["DATABASE_URL", "RABBITMQ_URL"]); // binary Go (#604)
     // catalog thêm access key S3 của riêng nó (#494, spec §7.1).
     for (const name of ["backend-catalog", "backend-content"])
       assert.deepEqual(c.services[name].secrets.map((x) => x.target).sort(),

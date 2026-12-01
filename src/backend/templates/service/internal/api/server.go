@@ -46,7 +46,7 @@ func NewServer(createSample *command.CreateSample, renameSample *command.RenameS
 }
 
 // Handler trả http.Handler của API. Mỗi route chạy theo thứ tự cố định: httpx.Guard(authz.Permission(quyền của route))
-// → validate request theo OpenAPI → idempotency.Middleware (route ghi, cùng unitOfWork với handler) → handler.
+// → idempotency.Middleware (route ghi, cùng unitOfWork với handler) → validate request theo OpenAPI → handler.
 // Recover, OpenTelemetry và authn bọc ngoài ở cmd/<svc>.
 func (server *Server) Handler(unitOfWork *uow.UnitOfWork) (http.Handler, error) {
 	spec, err := gen.GetSwagger()

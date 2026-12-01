@@ -18,8 +18,22 @@ func readFile(t *testing.T, name string) string {
 	return string(content)
 }
 
-func TestGenerateDoiTenVaDuongDanTheoService(t *testing.T) {
+// newRepository tạo gốc repo tạm có src/backend/go.mod (generate lấy dòng go từ đây cho module schemas).
+func newRepository(t *testing.T) string {
+	t.Helper()
 	root := t.TempDir()
+	backendModule := filepath.Join(root, "src", "backend", "go.mod")
+	if err := os.MkdirAll(filepath.Dir(backendModule), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(backendModule, []byte("module minibox\n\ngo 1.27.2\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+func TestGenerateDoiTenVaDuongDanTheoService(t *testing.T) {
+	root := newRepository(t)
 	if err := generate(os.DirFS(templateDirectory), root, "price_list"); err != nil {
 		t.Fatal(err)
 	}
@@ -70,6 +84,9 @@ func TestGenerateDoiTenVaDuongDanTheoService(t *testing.T) {
 	if domain := readFile(t, filepath.Join(service, "internal", "domain", "price_list.go")); !strings.Contains(domain, "type PriceList struct") {
 		t.Error("aggregate phải đổi thành PriceList")
 	}
+	if schemasModule := readFile(t, filepath.Join(root, "database", "schemas", "go.mod")); !strings.Contains(schemasModule, "\ngo 1.27.2\n") {
+		t.Errorf("module schemas phải cùng phiên bản go với src/backend/go.mod:\n%s", schemasModule)
+	}
 	if security := readFile(t, filepath.Join(root, "database", "schemas", "price_list", "security", "audit_log.sql")); !strings.Contains(security, "FROM price_list_app") {
 		t.Error("quyền phải thu khỏi role price_list_app")
 	}
@@ -80,7 +97,7 @@ func TestGenerateDoiTenVaDuongDanTheoService(t *testing.T) {
 }
 
 func TestGenerateGiuMigrationCuaSchemaDaCoKhiPortTuDotnet(t *testing.T) {
-	root := t.TempDir()
+	root := newRepository(t)
 	existing := filepath.Join(root, "database", "schemas", "localization", "scripts", "migrations", "0001_locale.sql")
 	if err := os.MkdirAll(filepath.Dir(existing), 0o755); err != nil {
 		t.Fatal(err)

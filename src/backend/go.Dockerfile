@@ -20,7 +20,8 @@ FROM alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada1
 # tzdata: múi giờ cửa hàng (Asia/Ho_Chi_Minh, spec §2.5); ca-certificates: gọi HTTPS ra ngoài (adapter provider).
 RUN apk add --no-cache ca-certificates tzdata
 COPY --from=build /out/app /app/app
-USER 65532:65532
+# Cùng uid với user app của image .NET (deploy.mjs BACKEND_UID): file Docker secret quyền 400 thuộc uid này.
+USER 1654:1654
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=5 CMD wget -q -O /dev/null http://127.0.0.1:8080/health/ready || exit 1
 ENTRYPOINT ["/app/app"]

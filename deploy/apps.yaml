@@ -55,12 +55,13 @@ services:
       Auth__Social__Facebook__ClientId: ${SOCIAL_FACEBOOK_CLIENT_ID:-}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4317
 
+  # Binary Go (src/backend/go.Dockerfile, #604): đọc DATABASE_URL, RABBITMQ_URL từ /run/secrets/<TÊN>; trace OTLP/HTTP (4318).
   backend-localization:
     <<: *backend
     image: ghcr.io/omi-home/minibox/backend-localization:${MINIBOX_TAG:-latest}
     environment:
-      Identity__Authority: http://backend-identity:8080
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4317
+      JWT_ISSUER: http://backend-identity:8080
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4318
 
   backend-content:
     <<: *backend

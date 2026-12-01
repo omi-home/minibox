@@ -158,6 +158,27 @@ public sealed class LocaleReplicaTests : IAsyncLifetime
         Assert.Equal(["vi"], await WaitChain("ja", ["vi"]));
     }
 
+    [Fact(DisplayName = "#604: nhận LocaleChanged do localization Go phát (pkg/outbox: AMQP type = tên sự kiện, MessageId UUIDv7, thân JSON, không header Wolverine)")]
+    public async Task Replica_accepts_event_published_by_go_outbox()
+    {
+        var factory = new RabbitMQ.Client.ConnectionFactory { Uri = new Uri(_mq.GetConnectionString()) };
+        await using (var connection = await factory.CreateConnectionAsync(Ct))
+        await using (var channel = await connection.CreateChannelAsync(cancellationToken: Ct))
+        {
+            // Cùng thuộc tính AMQPPublisher của src/backend/pkg/outbox gửi.
+            var properties = new RabbitMQ.Client.BasicProperties
+            {
+                MessageId = Guid.CreateVersion7().ToString(),
+                Type = LocaleReplicaSetup.LocaleChangedExchange,
+                ContentType = "application/json",
+                DeliveryMode = RabbitMQ.Client.DeliveryModes.Persistent,
+            };
+            var body = System.Text.Encoding.UTF8.GetBytes("""{"code":"ko","name":"한국어","enabled":true,"sortOrder":3,"fallbackCode":"en"}""");
+            await channel.BasicPublishAsync(LocaleReplicaSetup.LocaleChangedExchange, "", false, properties, body, Ct);
+        }
+        Assert.Equal(["ko", "en", "vi"], await WaitChain("ko", ["ko", "en", "vi"]));
+    }
+
     [Fact(DisplayName = "Bảng *_translation theo mẫu: khoá (id, locale), xoá bản gốc xoá bản dịch, đọc theo chuỗi fallback")]
     public async Task Translation_table_reads_with_fallback()
     {

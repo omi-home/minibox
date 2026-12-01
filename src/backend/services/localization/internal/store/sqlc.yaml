@@ -1,0 +1,37 @@
+# sqlc (spec §4.5, §5.1): schema đọc từ file trạng thái đích của service (tables/); sinh vào db/ (không sửa tay) bằng `go generate ./...`.
+version: "2"
+sql:
+  - engine: postgresql
+    schema:
+      - ../../../../../../database/schemas/localization/tables/locale.sql
+      - ../../../../../../database/schemas/localization/tables/currency.sql
+      - ../../../../../../database/schemas/localization/tables/exchange_rate.sql
+      - ../../../../../../database/schemas/localization/tables/ui_message.sql
+    queries: queries
+    gen:
+      go:
+        package: db
+        out: db
+        sql_package: pgx/v5
+        output_db_file_name: db.gen.go
+        output_models_file_name: models.gen.go
+        output_files_suffix: .gen
+        emit_pointers_for_null_types: true
+        overrides:
+          - db_type: uuid
+            go_type: string
+          - db_type: timestamptz
+            go_type: time.Time
+          - db_type: timestamptz
+            nullable: true
+            go_type:
+              type: time.Time
+              pointer: true
+          # Tỷ giá numeric(20,6) chỉ để hiển thị ước tính: đọc thành float64 (pgx quét numeric vào float64).
+          - db_type: pg_catalog.numeric
+            go_type: float64
+          - db_type: pg_catalog.numeric
+            nullable: true
+            go_type:
+              type: float64
+              pointer: true

@@ -1,0 +1,381 @@
+# Hợp đồng HTTP của service localization (spec-first, spec §6.5; chuyển từ localization.json do .NET sinh ở #604, giữ nguyên
+# path, tham số và schema). Sửa spec trước rồi `go generate ./...` trong src/backend để sinh lại internal/api/gen.
+# Route ghi (POST/PUT) bắt buộc header Idempotency-Key (pkg/idempotency) như bản .NET; route /admin/* cần quyền localization.*.
+# 2.0.0: số nguyên/số thực chỉ còn kiểu number của JSON (bản .NET khai thêm "chuỗi số" do ASP.NET tự sinh, không client nào dùng).
+openapi: 3.1.1
+info:
+  title: localization
+  version: "2.0.0"
+tags:
+  - name: Messages
+  - name: Locales
+  - name: Currencies
+paths:
+  /messages/{locale}/{namespace}:
+    get:
+      operationId: getPublishedMessages
+      tags: [Messages]
+      summary: Chuỗi đã xuất bản của namespace theo locale, đã áp chuỗi fallback (công khai, ETag/304).
+      parameters:
+        - name: locale
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: namespace
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: If-None-Match
+          in: header
+          description: ETag đã có; trùng thì trả 304 không thân.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          headers:
+            ETag:
+              description: ETag mạnh tính từ nội dung đã áp fallback.
+              schema:
+                type: string
+            Cache-Control:
+              description: no-cache — được giữ bản sao nhưng phải hỏi lại bằng If-None-Match.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublishedMessagesDto"
+        "304":
+          description: Not Modified
+        default:
+          $ref: "#/components/responses/Problem"
+  /locales:
+    get:
+      operationId: listLocales
+      tags: [Locales]
+      summary: Locale đang bật theo thứ tự hiển thị (công khai).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LocaleDto"
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/locales:
+    get:
+      operationId: listAllLocales
+      tags: [Locales]
+      summary: Mọi locale, kể cả đang tắt (cần quyền localization.locale.manage).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LocaleAdminDto"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createLocale
+      tags: [Locales]
+      summary: Thêm ngôn ngữ ở trạng thái tắt (cần quyền localization.locale.manage).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateLocaleRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/locales/{code}:
+    put:
+      operationId: updateLocale
+      tags: [Locales]
+      summary: Sửa tên, bật/tắt, thứ tự, fallback theo version đang có (cần quyền localization.locale.manage).
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateLocaleRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /currencies:
+    get:
+      operationId: listCurrencies
+      tags: [Currencies]
+      summary: Tiền tệ hiển thị đang bật kèm tỷ giá hiện hành (công khai; giao dịch luôn VND).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CurrencyDto"
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/messages:
+    get:
+      operationId: listMessages
+      tags: [Messages]
+      summary: Chuỗi (nháp và bản công khai) của namespace (cần quyền localization.message.manage).
+      parameters:
+        - name: namespace
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: locale
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UiMessageDto"
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/messages/{namespace}/{key}/{locale}:
+    put:
+      operationId: saveMessageDraft
+      tags: [Messages]
+      summary: Tạo hoặc sửa bản nháp của một chuỗi (cần quyền localization.message.manage).
+      parameters:
+        - name: namespace
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: locale
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveMessageDraftRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/messages/{namespace}/{locale}/publish:
+    post:
+      operationId: publishMessages
+      tags: [Messages]
+      summary: Xuất bản mọi bản nháp đang chờ của (namespace, locale) (cần quyền localization.message.publish).
+      parameters:
+        - name: namespace
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: locale
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublishMessagesResult"
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  responses:
+    Problem:
+      description: Lỗi theo RFC 9457.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    CreateLocaleRequest:
+      type: object
+      required: [code, name, sortOrder, fallbackCode]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        sortOrder:
+          type: integer
+          format: int32
+        fallbackCode:
+          type: [string, "null"]
+    UpdateLocaleRequest:
+      type: object
+      required: [name, enabled, sortOrder, fallbackCode, version]
+      properties:
+        name:
+          type: string
+        enabled:
+          type: boolean
+        sortOrder:
+          type: integer
+          format: int32
+        fallbackCode:
+          type: [string, "null"]
+        version:
+          type: integer
+          format: int64
+    SaveMessageDraftRequest:
+      type: object
+      required: [text, version]
+      properties:
+        text:
+          type: string
+        version:
+          description: Phiên bản lúc tải khi sửa chuỗi đã có; null khi tạo mới.
+          type: [integer, "null"]
+          format: int64
+    LocaleDto:
+      type: object
+      required: [code, name, fallbackCode]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        fallbackCode:
+          type: [string, "null"]
+    LocaleAdminDto:
+      type: object
+      required: [code, name, enabled, sortOrder, fallbackCode, version]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        enabled:
+          type: boolean
+        sortOrder:
+          type: integer
+          format: int32
+        fallbackCode:
+          type: [string, "null"]
+        version:
+          type: integer
+          format: int64
+    CurrencyDto:
+      type: object
+      required: [code, name, symbol, minorUnit, vndPerUnit, rateEffectiveAt]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        symbol:
+          type: string
+        minorUnit:
+          type: integer
+          format: int32
+        vndPerUnit:
+          description: Số đồng cho 1 đơn vị (VND = 1); null khi chưa có tỷ giá hiệu lực.
+          type: [number, "null"]
+          format: double
+        rateEffectiveAt:
+          type: [string, "null"]
+          format: date-time
+    PublishedMessagesDto:
+      type: object
+      required: [locale, namespace, messages]
+      properties:
+        locale:
+          type: string
+        namespace:
+          type: string
+        messages:
+          type: object
+          additionalProperties:
+            type: string
+    PublishMessagesResult:
+      type: object
+      required: [published]
+      properties:
+        published:
+          type: integer
+          format: int32
+    UiMessageDto:
+      type: object
+      required: [id, namespace, key, locale, draftText, publishedText, publishedAt, updatedAt, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        namespace:
+          type: string
+        key:
+          type: string
+        locale:
+          type: string
+        draftText:
+          type: string
+        publishedText:
+          type: [string, "null"]
+        publishedAt:
+          type: [string, "null"]
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+        errors:
+          type: array
+          items:
+            type: string

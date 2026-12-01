@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { deploy, writeAppSecrets } from "./deploy.mjs";
+import { connectionString, deploy, writeAppSecrets } from "./deploy.mjs";
 
 /** Runner giả: ghi lại lệnh (kèm MINIBOX_TAG) và trả exit code theo `fail(line)`. */
 const DIGESTS = { "backend-identity": "ghcr.io/omi-home/minibox/backend-identity@sha256:aaa", "frontend-shop": "ghcr.io/omi-home/minibox/frontend-shop@sha256:bbb" };
@@ -178,4 +178,13 @@ test("ac220_4 mật khẩu role có ký tự lạ thì không nối vào chuỗi
   const dir = join(stateDir(), "secrets");
   writeFileSync(join(dir, "identity_app.password"), "pw;Host=evil");
   assert.throws(() => writeAppSecrets(dir, ["backend-identity"], () => {}), /chỉ được gồm/);
+});
+
+test("#604 service Go (localization) nhận chuỗi kết nối dạng URL của pgx cho runtime và job --migrate", () => {
+  const dir = join(stateDir(), "secrets");
+  for (const kind of ["app", "migrator"]) writeFileSync(join(dir, `localization_${kind}.password`), `localization-${kind}-pw\n`);
+  writeAppSecrets(dir, ["backend-localization"], () => {});
+  assert.equal(readFileSync(join(dir, "localization_app.connection"), "utf8"), "postgres://localization_app:localization-app-pw@database-postgres:5432/minibox");
+  assert.equal(connectionString("localization", "migrator", "x_Y-1"), "postgres://localization_migrator:x_Y-1@database-postgres:5432/minibox");
+  assert.throws(() => connectionString("localization", "app", "a@evil:5432/x"), /chỉ được gồm/);
 });
