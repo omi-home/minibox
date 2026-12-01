@@ -9,18 +9,8 @@ import (
 	"minibox/services/identity/internal/domain"
 )
 
-// Assignments gồm lệnh quản trị phân công vai trò (spec §3.6). Route đòi identity.assignment.manage ở bất kỳ phạm vi và xác thực
-// lại có MFA; lệnh kiểm tiếp quyền trong đúng phạm vi của phân công. Trigger DB thu hồi refresh token của người bị đổi phân công.
-type Assignments struct {
-	unitOfWork app.UnitOfWork
-	accounts   app.AccountRepository
-	roles      app.RoleRepository
-}
-
-// NewAssignments ghép nhóm lệnh từ các port (gọi ở cmd/identity).
-func NewAssignments(unitOfWork app.UnitOfWork, accounts app.AccountRepository, roles app.RoleRepository) *Assignments {
-	return &Assignments{unitOfWork: unitOfWork, accounts: accounts, roles: roles}
-}
+// Lệnh quản trị phân công vai trò (spec §3.6). Route đòi identity.assignment.manage ở bất kỳ phạm vi và xác thực lại có MFA;
+// lệnh kiểm tiếp quyền trong đúng phạm vi của phân công. Trigger DB thu hồi refresh token của người bị đổi phân công.
 
 // AssignmentInput là tài khoản bị đổi phân công, mã vai trò và phạm vi ("*", "wh:n", "farm:n").
 type AssignmentInput struct {
@@ -38,8 +28,8 @@ func (input AssignmentInput) Validate() error {
 // authorize tải vai trò và đòi người gọi có quyền quản trị cùng mọi quyền của vai trò ở phạm vi (phạm vi là dữ liệu của chính
 // phân công), không đổi phân công của chính mình. Vai trò không có thì chỉ đòi quyền quản trị (để thay đổi trả 404 sau đó).
 // Trả vai trò (nil nếu không có), id người gọi; lỗi domain.ErrAssignmentForbidden.
-func (assignments *Assignments) authorize(ctx context.Context, input AssignmentInput) (*domain.Role, string, error) {
-	role, found, err := assignments.roles.GetByCode(ctx, input.Role)
+func authorizeAssignment(ctx context.Context, roles app.RoleRepository, input AssignmentInput) (*domain.Role, string, error) {
+	role, found, err := roles.GetByCode(ctx, input.Role)
 	if err != nil {
 		return nil, "", err
 	}
@@ -61,28 +51,40 @@ func (assignments *Assignments) authorize(ctx context.Context, input AssignmentI
 	return role, actorID, nil
 }
 
-// Grant gán vai trò trong phạm vi (thành công cả khi đã có), ghi audit phân công trước/sau. Lỗi domain.ErrAssignmentForbidden,
+// GrantAssignment gán vai trò trong phạm vi cho tài khoản.
+type GrantAssignment struct {
+	unitOfWork app.UnitOfWork
+	accounts   app.AccountRepository
+	roles      app.RoleRepository
+}
+
+// NewGrantAssignment ghép handler từ các port (gọi ở cmd/identity).
+func NewGrantAssignment(unitOfWork app.UnitOfWork, accounts app.AccountRepository, roles app.RoleRepository) *GrantAssignment {
+	return &GrantAssignment{unitOfWork: unitOfWork, accounts: accounts, roles: roles}
+}
+
+// Handle gán (thành công cả khi đã có), ghi audit phân công trước/sau. Lỗi domain.ErrAssignmentForbidden,
 // domain.ErrAssignmentInvalidScope, domain.ErrAssignmentKindMismatch, domain.ErrAssignmentNotFound.
-func (assignments *Assignments) Grant(ctx context.Context, input AssignmentInput) error {
+func (handler *GrantAssignment) Handle(ctx context.Context, input AssignmentInput) error {
 	if err := input.Validate(); err != nil {
 		return err
 	}
-	return assignments.unitOfWork.Do(ctx, func(ctx context.Context) error {
-		role, actorID, err := assignments.authorize(ctx, input)
+	return handler.unitOfWork.Do(ctx, func(ctx context.Context) error {
+		role, actorID, err := authorizeAssignment(ctx, handler.roles, input)
 		if err != nil {
 			return err
 		}
 		if !domain.IsValidScope(input.Scope) {
 			return domain.ErrAssignmentInvalidScope
 		}
-		account, found, err := assignments.accounts.GetForUpdate(ctx, input.AccountID)
+		account, found, err := handler.accounts.GetForUpdate(ctx, input.AccountID)
 		if err != nil {
 			return err
 		}
 		if !found || role == nil {
 			return domain.ErrAssignmentNotFound
 		}
-		codes, err := assignments.roles.Codes(ctx)
+		codes, err := handler.roles.Codes(ctx)
 		if err != nil {
 			return err
 		}
@@ -90,23 +92,35 @@ func (assignments *Assignments) Grant(ctx context.Context, input AssignmentInput
 		if err != nil || !granted {
 			return err
 		}
-		return saveAccount(ctx, assignments.accounts, account)
+		return saveAccount(ctx, handler.accounts, account)
 	})
 }
 
-// Revoke thu hồi một phân công và ghi audit trước/sau. Không thu hồi phân công owner phạm vi "*" cuối cùng (khoá tuần tự các lệnh
-// đó để hai quản trị thu hồi nhau song song không cùng lọt, finding 173.77). Lỗi domain.ErrAssignmentForbidden,
-// domain.ErrAssignmentNotFound, domain.ErrLastOwner.
-func (assignments *Assignments) Revoke(ctx context.Context, input AssignmentInput) error {
+// RevokeAssignment thu hồi một phân công của tài khoản.
+type RevokeAssignment struct {
+	unitOfWork app.UnitOfWork
+	accounts   app.AccountRepository
+	roles      app.RoleRepository
+}
+
+// NewRevokeAssignment ghép handler từ các port (gọi ở cmd/identity).
+func NewRevokeAssignment(unitOfWork app.UnitOfWork, accounts app.AccountRepository, roles app.RoleRepository) *RevokeAssignment {
+	return &RevokeAssignment{unitOfWork: unitOfWork, accounts: accounts, roles: roles}
+}
+
+// Handle thu hồi và ghi audit trước/sau. Không thu hồi phân công owner phạm vi "*" cuối cùng (khoá tuần tự các lệnh đó để hai quản
+// trị thu hồi nhau song song không cùng lọt, finding 173.77). Lỗi domain.ErrAssignmentForbidden, domain.ErrAssignmentNotFound,
+// domain.ErrLastOwner.
+func (handler *RevokeAssignment) Handle(ctx context.Context, input AssignmentInput) error {
 	if err := input.Validate(); err != nil {
 		return err
 	}
-	return assignments.unitOfWork.Do(ctx, func(ctx context.Context) error {
-		role, _, err := assignments.authorize(ctx, input)
+	return handler.unitOfWork.Do(ctx, func(ctx context.Context) error {
+		role, _, err := authorizeAssignment(ctx, handler.roles, input)
 		if err != nil {
 			return err
 		}
-		account, found, err := assignments.accounts.GetForUpdate(ctx, input.AccountID)
+		account, found, err := handler.accounts.GetForUpdate(ctx, input.AccountID)
 		if err != nil {
 			return err
 		}
@@ -114,7 +128,7 @@ func (assignments *Assignments) Revoke(ctx context.Context, input AssignmentInpu
 			return domain.ErrAssignmentNotFound
 		}
 		if role.Code() == domain.OwnerRoleCode && input.Scope == domain.GlobalScope && account.HasAssignment(role.ID(), input.Scope) {
-			owners, err := assignments.accounts.LockGlobalOwners(ctx)
+			owners, err := handler.accounts.LockGlobalOwners(ctx)
 			if err != nil {
 				return err
 			}
@@ -122,13 +136,13 @@ func (assignments *Assignments) Revoke(ctx context.Context, input AssignmentInpu
 				return domain.ErrLastOwner
 			}
 		}
-		codes, err := assignments.roles.Codes(ctx)
+		codes, err := handler.roles.Codes(ctx)
 		if err != nil {
 			return err
 		}
 		if err := account.Revoke(role, input.Scope, codes); err != nil {
 			return err
 		}
-		return saveAccount(ctx, assignments.accounts, account)
+		return saveAccount(ctx, handler.accounts, account)
 	})
 }

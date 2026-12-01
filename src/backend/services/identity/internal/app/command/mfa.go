@@ -10,48 +10,42 @@ import (
 	"minibox/services/identity/internal/domain"
 )
 
-// MFA gồm các lệnh MFA TOTP của người đang đăng nhập (spec §3.5); tài khoản luôn lấy từ access token (sub), không từ body
-// (finding 173.64).
-type MFA struct {
-	unitOfWork app.UnitOfWork
-	accounts   app.AccountRepository
-	throttles  app.LoginThrottleRepository
-	tokens     app.RefreshTokenRepository
-	protector  app.SecretProtector
-	sessions   sessionIssuer
-	now        app.Clock
-}
-
-// NewMFA ghép nhóm lệnh từ các port (gọi ở cmd/identity).
-func NewMFA(unitOfWork app.UnitOfWork, accounts app.AccountRepository, throttles app.LoginThrottleRepository, tokens app.RefreshTokenRepository,
-	permissions app.PermissionReader, protector app.SecretProtector, issuer app.AccessTokenIssuer, now app.Clock) *MFA {
-	return &MFA{unitOfWork: unitOfWork, accounts: accounts, throttles: throttles, tokens: tokens, protector: protector,
-		sessions: sessionIssuer{tokens: tokens, permissions: permissions, issuer: issuer, now: now}, now: now}
-}
+// Lệnh MFA TOTP của người đang đăng nhập (spec §3.5); tài khoản luôn lấy từ access token (sub), không từ body (finding 173.64).
 
 // MFAEnrollment là secret TOTP vừa sinh (Base32 cho nhập tay) và URI otpauth để hiển thị QR; chỉ lộ một lần.
 type MFAEnrollment struct {
 	Secret, OtpauthURI string
 }
 
-// BeginEnrollment sinh secret mới (thay secret đang chờ nếu có), lưu bản mã hoá. Lỗi domain.ErrUnauthenticated,
-// domain.ErrMFAAlreadyEnrolled.
-func (mfa *MFA) BeginEnrollment(ctx context.Context) (MFAEnrollment, error) {
+// BeginMFAEnrollment sinh secret TOTP mới cho người gọi (thay secret đang chờ nếu có).
+type BeginMFAEnrollment struct {
+	unitOfWork app.UnitOfWork
+	accounts   app.AccountRepository
+	protector  app.SecretProtector
+}
+
+// NewBeginMFAEnrollment ghép handler từ các port (gọi ở cmd/identity).
+func NewBeginMFAEnrollment(unitOfWork app.UnitOfWork, accounts app.AccountRepository, protector app.SecretProtector) *BeginMFAEnrollment {
+	return &BeginMFAEnrollment{unitOfWork: unitOfWork, accounts: accounts, protector: protector}
+}
+
+// Handle lưu bản mã hoá của secret mới và trả secret + URI. Lỗi domain.ErrUnauthenticated, domain.ErrMFAAlreadyEnrolled.
+func (handler *BeginMFAEnrollment) Handle(ctx context.Context) (MFAEnrollment, error) {
 	var enrollment MFAEnrollment
-	err := mfa.unitOfWork.Do(ctx, func(ctx context.Context) error {
-		account, _, err := lockCallerAccount(ctx, mfa.accounts)
+	err := handler.unitOfWork.Do(ctx, func(ctx context.Context) error {
+		account, _, err := lockCallerAccount(ctx, handler.accounts)
 		if err != nil {
 			return err
 		}
 		secret := domain.NewTOTPSecret()
-		encrypted, err := mfa.protector.Protect(account.ID(), secret)
+		encrypted, err := handler.protector.Protect(account.ID(), secret)
 		if err != nil {
 			return err
 		}
 		if err := account.BeginMFAEnrollment(encrypted); err != nil {
 			return err
 		}
-		if err := saveAccount(ctx, mfa.accounts, account); err != nil {
+		if err := saveAccount(ctx, handler.accounts, account); err != nil {
 			return err
 		}
 		base32 := domain.Base32(secret)
@@ -69,33 +63,42 @@ func validMFACode(code string) error {
 	return nil
 }
 
-// checkCode chạy check (xác nhận hoặc kiểm mã) dưới bộ đếm MFA của tài khoản người gọi: đang khoá → domain.ErrMFAThrottled; sai
-// → ghi một lần sai (vẫn lưu) và trả lỗi của check; đúng → xoá bộ đếm rồi chạy onSuccess. Secret hỏng (giải mã lỗi) được log
-// và tính như sai mã, không trả 500 (finding 173.61).
-func (mfa *MFA) checkCode(ctx context.Context, requireConfirmed bool,
+// mfaCodeChecker chạy kiểm mã MFA dưới bộ đếm sai của tài khoản người gọi (dùng chung cho xác nhận đăng ký và xác minh).
+type mfaCodeChecker struct {
+	unitOfWork app.UnitOfWork
+	accounts   app.AccountRepository
+	throttles  app.LoginThrottleRepository
+	protector  app.SecretProtector
+	now        app.Clock
+}
+
+// run: đang khoá → domain.ErrMFAThrottled; chưa đăng ký đúng trạng thái → domain.ErrMFANotEnrolled; check sai → ghi một lần sai
+// (vẫn lưu) và trả lỗi của check; đúng → xoá bộ đếm rồi chạy onSuccess. Secret hỏng (giải mã lỗi) được log và tính như sai mã,
+// không trả 500 (finding 173.61). requireConfirmed chọn MFA đã bật (xác minh) hay đang chờ (xác nhận đăng ký).
+func (checker mfaCodeChecker) run(ctx context.Context, requireConfirmed bool,
 	check func(account *domain.Account, secret []byte) error,
 	onSuccess func(ctx context.Context, account *domain.Account) error) error {
-	return runKeepingFailure(ctx, mfa.unitOfWork, func(ctx context.Context) (error, error) {
+	return runKeepingFailure(ctx, checker.unitOfWork, func(ctx context.Context) (error, error) {
 		accountID, _, err := callerAccountID(ctx)
 		if err != nil {
 			return err, nil
 		}
-		now := mfa.now()
-		throttle, err := mfa.throttles.Lock(ctx, domain.MFAThrottleKey(accountID))
+		now := checker.now()
+		throttle, err := checker.throttles.Lock(ctx, domain.MFAThrottleKey(accountID))
 		if err != nil {
 			return nil, err
 		}
 		if throttle.IsLocked(now) {
 			return domain.ErrMFAThrottled, nil
 		}
-		account, found, err := mfa.accounts.GetForUpdate(ctx, accountID)
+		account, found, err := checker.accounts.GetForUpdate(ctx, accountID)
 		if err != nil {
 			return nil, err
 		}
 		if !found || (requireConfirmed && !account.HasMFA()) || (!requireConfirmed && !account.HasPendingMFA()) {
 			return domain.ErrMFANotEnrolled, nil
 		}
-		secret, err := mfa.protector.Unprotect(accountID, account.MFASecretEncrypted())
+		secret, err := checker.protector.Unprotect(accountID, account.MFASecretEncrypted())
 		var checkErr error = domain.ErrInvalidMFACode
 		if err != nil {
 			slog.ErrorContext(ctx, "identity: secret MFA hỏng, không giải mã được", "account_id", accountID, "error", err)
@@ -103,42 +106,78 @@ func (mfa *MFA) checkCode(ctx context.Context, requireConfirmed bool,
 			checkErr = check(account, secret)
 		}
 		if checkErr != nil {
-			return checkErr, recordFailure(ctx, mfa.throttles, throttle, domain.AccountThreshold, now)
+			return checkErr, recordFailure(ctx, checker.throttles, throttle, domain.AccountThreshold, now)
 		}
-		if err := resetThrottle(ctx, mfa.throttles, throttle); err != nil {
+		if err := resetThrottle(ctx, checker.throttles, throttle); err != nil {
 			return nil, err
 		}
 		return nil, onSuccess(ctx, account)
 	})
 }
 
-// ConfirmEnrollment bật MFA khi code khớp secret đang chờ, trả bộ mã khôi phục mới (chỉ lộ một lần) và ghi audit MfaEnabled.
-// Lỗi domain.ErrUnauthenticated, domain.ErrMFANotEnrolled, domain.ErrInvalidMFACode, domain.ErrMFAThrottled.
-func (mfa *MFA) ConfirmEnrollment(ctx context.Context, code string) ([]string, error) {
-	if err := validMFACode(code); err != nil {
+// ConfirmMFAEnrollmentInput là mã 6 chữ số từ secret vừa quét.
+type ConfirmMFAEnrollmentInput struct {
+	Code string
+}
+
+// Validate kiểm mã không rỗng, không quá dài. Trả lỗi ValidationFailedCode.
+func (input ConfirmMFAEnrollmentInput) Validate() error { return validMFACode(input.Code) }
+
+// ConfirmMFAEnrollment bật MFA khi mã khớp secret đang chờ.
+type ConfirmMFAEnrollment struct {
+	checker mfaCodeChecker
+}
+
+// NewConfirmMFAEnrollment ghép handler từ các port (gọi ở cmd/identity).
+func NewConfirmMFAEnrollment(unitOfWork app.UnitOfWork, accounts app.AccountRepository, throttles app.LoginThrottleRepository,
+	protector app.SecretProtector, now app.Clock) *ConfirmMFAEnrollment {
+	return &ConfirmMFAEnrollment{checker: mfaCodeChecker{unitOfWork: unitOfWork, accounts: accounts, throttles: throttles, protector: protector, now: now}}
+}
+
+// Handle trả bộ mã khôi phục mới (chỉ lộ một lần) và ghi audit MfaEnabled. Lỗi domain.ErrUnauthenticated, domain.ErrMFANotEnrolled,
+// domain.ErrInvalidMFACode, domain.ErrMFAThrottled.
+func (handler *ConfirmMFAEnrollment) Handle(ctx context.Context, input ConfirmMFAEnrollmentInput) ([]string, error) {
+	if err := input.Validate(); err != nil {
 		return nil, err
 	}
 	var codes []string
-	err := mfa.checkCode(ctx, false, func(account *domain.Account, secret []byte) error {
+	err := handler.checker.run(ctx, false, func(account *domain.Account, secret []byte) error {
 		var err error
-		codes, err = account.ConfirmMFA(secret, code, mfa.now())
+		codes, err = account.ConfirmMFA(secret, input.Code, handler.checker.now())
 		return err
 	}, func(ctx context.Context, account *domain.Account) error {
-		return saveAccount(ctx, mfa.accounts, account)
+		return saveAccount(ctx, handler.checker.accounts, account)
 	})
 	return codes, err
 }
 
-// VerifyInput là mã TOTP 6 chữ số hoặc mã khôi phục, và refresh token của phiên hiện tại (tuỳ chọn) để thu hồi khi đạt.
-type VerifyInput struct {
+// VerifyMFAInput là mã TOTP 6 chữ số hoặc mã khôi phục, và refresh token của phiên hiện tại (tuỳ chọn) để thu hồi khi đạt.
+type VerifyMFAInput struct {
 	Code, RefreshToken string
 }
 
-// Verify kiểm yếu tố thứ hai (sau mật khẩu/đăng nhập xã hội) hoặc xác thực lại (step-up) và mở phiên mới với amr của phiên hiện
-// tại thêm "mfa", auth_time = bây giờ. Refresh token cũ chỉ bị thu hồi khi thuộc chính tài khoản người gọi (finding 173.170).
-// Lỗi domain.ErrUnauthenticated, domain.ErrMFANotEnrolled, domain.ErrInvalidMFACode, domain.ErrMFAThrottled.
-func (mfa *MFA) Verify(ctx context.Context, input VerifyInput) (TokenPair, error) {
-	if err := validMFACode(input.Code); err != nil {
+// Validate kiểm mã không rỗng, không quá dài. Trả lỗi ValidationFailedCode.
+func (input VerifyMFAInput) Validate() error { return validMFACode(input.Code) }
+
+// VerifyMFA kiểm yếu tố thứ hai (sau mật khẩu/đăng nhập xã hội) hoặc xác thực lại (step-up) và mở phiên mới.
+type VerifyMFA struct {
+	checker  mfaCodeChecker
+	tokens   app.RefreshTokenRepository
+	sessions sessionIssuer
+}
+
+// NewVerifyMFA ghép handler từ các port (gọi ở cmd/identity).
+func NewVerifyMFA(unitOfWork app.UnitOfWork, accounts app.AccountRepository, throttles app.LoginThrottleRepository, tokens app.RefreshTokenRepository,
+	permissions app.PermissionReader, protector app.SecretProtector, issuer app.AccessTokenIssuer, now app.Clock) *VerifyMFA {
+	return &VerifyMFA{checker: mfaCodeChecker{unitOfWork: unitOfWork, accounts: accounts, throttles: throttles, protector: protector, now: now},
+		tokens: tokens, sessions: sessionIssuer{tokens: tokens, permissions: permissions, issuer: issuer, now: now}}
+}
+
+// Handle mở phiên mới với amr của phiên hiện tại thêm "mfa", auth_time = bây giờ. Refresh token cũ chỉ bị thu hồi khi thuộc chính
+// tài khoản người gọi (finding 173.170). Lỗi domain.ErrUnauthenticated, domain.ErrMFANotEnrolled, domain.ErrInvalidMFACode,
+// domain.ErrMFAThrottled.
+func (handler *VerifyMFA) Handle(ctx context.Context, input VerifyMFAInput) (TokenPair, error) {
+	if err := input.Validate(); err != nil {
 		return TokenPair{}, err
 	}
 	_, user, err := callerAccountID(ctx)
@@ -150,43 +189,54 @@ func (mfa *MFA) Verify(ctx context.Context, input VerifyInput) (TokenPair, error
 		authMethods = []string{"pwd"}
 	}
 	authMethods = append(authMethods, "mfa")
+	now := handler.checker.now
 	var pair TokenPair
-	err = mfa.checkCode(ctx, true, func(account *domain.Account, secret []byte) error {
-		return account.VerifyMFA(secret, input.Code, mfa.now())
+	err = handler.checker.run(ctx, true, func(account *domain.Account, secret []byte) error {
+		return account.VerifyMFA(secret, input.Code, now())
 	}, func(ctx context.Context, account *domain.Account) error {
 		if domain.ValidRefreshTokenInput(input.RefreshToken) {
-			previous, found, err := mfa.tokens.GetForUpdate(ctx, domain.HashRefreshToken(input.RefreshToken))
+			previous, found, err := handler.tokens.GetForUpdate(ctx, domain.HashRefreshToken(input.RefreshToken))
 			if err != nil {
 				return err
 			}
 			if found && !previous.Revoked() && previous.AccountID() == account.ID() {
-				if err := mfa.tokens.RevokeFamily(ctx, previous.FamilyID(), mfa.now()); err != nil {
+				if err := handler.tokens.RevokeFamily(ctx, previous.FamilyID(), now()); err != nil {
 					return err
 				}
 				account.RecordSessionRevoked(previous.FamilyID(), "mfa")
 			}
 		}
-		if err := saveAccount(ctx, mfa.accounts, account); err != nil {
+		if err := saveAccount(ctx, handler.checker.accounts, account); err != nil {
 			return err
 		}
 		var err error
-		pair, err = mfa.sessions.open(ctx, account, authMethods)
+		pair, err = handler.sessions.open(ctx, account, authMethods)
 		return err
 	})
 	return pair, err
 }
 
-// Disable xoá secret TOTP và mã khôi phục của người gọi, ghi audit MfaDisabled; route đòi xác thực lại có MFA trong 5 phút.
-// Lỗi domain.ErrUnauthenticated, domain.ErrMFANotEnrolled, domain.ErrMFARequiredForStaff.
-func (mfa *MFA) Disable(ctx context.Context) error {
-	return mfa.unitOfWork.Do(ctx, func(ctx context.Context) error {
-		account, _, err := lockCallerAccount(ctx, mfa.accounts)
+// DisableMFA xoá secret TOTP và mã khôi phục của người gọi; route đòi xác thực lại có MFA trong 5 phút.
+type DisableMFA struct {
+	unitOfWork app.UnitOfWork
+	accounts   app.AccountRepository
+}
+
+// NewDisableMFA ghép handler từ các port (gọi ở cmd/identity).
+func NewDisableMFA(unitOfWork app.UnitOfWork, accounts app.AccountRepository) *DisableMFA {
+	return &DisableMFA{unitOfWork: unitOfWork, accounts: accounts}
+}
+
+// Handle tắt MFA và ghi audit MfaDisabled. Lỗi domain.ErrUnauthenticated, domain.ErrMFANotEnrolled, domain.ErrMFARequiredForStaff.
+func (handler *DisableMFA) Handle(ctx context.Context) error {
+	return handler.unitOfWork.Do(ctx, func(ctx context.Context) error {
+		account, _, err := lockCallerAccount(ctx, handler.accounts)
 		if err != nil {
 			return err
 		}
 		if err := account.DisableMFA(); err != nil {
 			return err
 		}
-		return saveAccount(ctx, mfa.accounts, account)
+		return saveAccount(ctx, handler.accounts, account)
 	})
 }

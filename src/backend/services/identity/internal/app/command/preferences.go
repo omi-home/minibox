@@ -7,29 +7,34 @@ import (
 	"minibox/services/identity/internal/app"
 )
 
-// Preferences đổi tùy chọn hiển thị của người đang đăng nhập (tài khoản lấy từ sub, không từ body).
-type Preferences struct {
+// UpdatePreferencesInput là locale BCP 47 (rỗng = bỏ chọn) và múi giờ IANA mới.
+type UpdatePreferencesInput struct {
+	Locale, TimeZone string
+}
+
+// UpdatePreferences đổi tùy chọn hiển thị của người đang đăng nhập (tài khoản lấy từ sub, không từ body).
+type UpdatePreferences struct {
 	unitOfWork app.UnitOfWork
 	accounts   app.AccountRepository
 }
 
-// NewPreferences ghép lệnh từ các port (gọi ở cmd/identity).
-func NewPreferences(unitOfWork app.UnitOfWork, accounts app.AccountRepository) *Preferences {
-	return &Preferences{unitOfWork: unitOfWork, accounts: accounts}
+// NewUpdatePreferences ghép handler từ các port (gọi ở cmd/identity).
+func NewUpdatePreferences(unitOfWork app.UnitOfWork, accounts app.AccountRepository) *UpdatePreferences {
+	return &UpdatePreferences{unitOfWork: unitOfWork, accounts: accounts}
 }
 
-// Update đổi locale (rỗng = bỏ chọn) và múi giờ IANA, ghi audit khi có thay đổi; ghi đè theo lần gửi sau cùng (tùy chọn của chính
-// mình, không cần version). Lỗi domain.ErrUnauthenticated, domain.ErrInvalidLocale, domain.ErrInvalidTimeZone.
-func (preferences *Preferences) Update(ctx context.Context, locale, timeZone string) error {
-	return preferences.unitOfWork.Do(ctx, func(ctx context.Context) error {
-		account, _, err := lockCallerAccount(ctx, preferences.accounts)
+// Handle đổi tùy chọn, ghi audit khi có thay đổi; ghi đè theo lần gửi sau cùng (tùy chọn của chính mình, không cần version).
+// Lỗi domain.ErrUnauthenticated, domain.ErrInvalidLocale, domain.ErrInvalidTimeZone.
+func (handler *UpdatePreferences) Handle(ctx context.Context, input UpdatePreferencesInput) error {
+	return handler.unitOfWork.Do(ctx, func(ctx context.Context) error {
+		account, _, err := lockCallerAccount(ctx, handler.accounts)
 		if err != nil {
 			return err
 		}
-		if err := account.ChangePreferences(locale, timeZone, isKnownTimeZone); err != nil {
+		if err := account.ChangePreferences(input.Locale, input.TimeZone, isKnownTimeZone); err != nil {
 			return err
 		}
-		return saveAccount(ctx, preferences.accounts, account)
+		return saveAccount(ctx, handler.accounts, account)
 	})
 }
 

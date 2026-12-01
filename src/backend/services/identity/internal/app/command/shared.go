@@ -1,7 +1,7 @@
-// Package command chứa các lệnh đổi trạng thái của service identity, nhóm theo tính năng (đăng ký, phiên, MFA, đăng nhập xã
-// hội, phân công, tùy chọn): mỗi lệnh có input + Validate() (nếu cần) + method của nhóm.
-// Lệnh: Validate → UnitOfWork.Do(tải/khoá aggregate → authz.Ensure với dữ liệu đã tải nếu cần → method domain → lưu + outbox +
-// audit). Lỗi nghiệp vụ cần lưu cả khi trả lỗi (đếm sai) đi qua runKeepingFailure.
+// Package command chứa các lệnh đổi trạng thái của service identity: mỗi lệnh một handler (input + Validate() nếu cần +
+// Handle), file gom theo tính năng (đăng ký, phiên, MFA, đăng nhập xã hội, phân công, tùy chọn).
+// Handle: Validate → UnitOfWork.Do(tải/khoá aggregate → authz.Ensure với dữ liệu đã tải nếu cần → method domain → lưu + outbox +
+// audit). Lỗi nghiệp vụ cần lưu cả khi trả lỗi (đếm sai) đi qua runKeepingFailure. File này chứa phần dùng chung.
 package command
 
 import (

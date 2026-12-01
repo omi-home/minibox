@@ -230,16 +230,32 @@ func newAPI(pool *pgxpool.Pool, dependencies dependencies, authenticate func(htt
 	events := store.OutboxPublisher{}
 	hasher := security.Argon2idHasher{}
 	now := dependencies.now
-	server := api.NewServer(
-		command.NewRegistration(unitOfWork, accounts, throttles, tokens, hasher, dependencies.mail, dependencies.links, events, now),
-		command.NewSessions(unitOfWork, accounts, throttles, tokens, roles, hasher, dependencies.keys, dependencies.features, now),
-		command.NewMFA(unitOfWork, accounts, throttles, tokens, roles, dependencies.protector, dependencies.keys, now),
-		command.NewSocial(unitOfWork, accounts, tokens, roles, dependencies.keys, dependencies.providers, dependencies.mail, events, now),
-		command.NewAssignments(unitOfWork, accounts, roles),
-		command.NewPreferences(unitOfWork, accounts),
-		query.NewPreferences(store.NewReader(pool)),
-		query.NewKeys(dependencies.keys, dependencies.issuer),
-	)
+	keys, mail, links, protector := dependencies.keys, dependencies.mail, dependencies.links, dependencies.protector
+	server := api.NewServer(api.Handlers{
+		Register:                command.NewRegister(unitOfWork, accounts, throttles, hasher, mail, links, events, now),
+		VerifyEmail:             command.NewVerifyEmail(unitOfWork, accounts, now),
+		ResendEmailVerification: command.NewResendEmailVerification(unitOfWork, accounts, throttles, mail, links, now),
+		ForgotPassword:          command.NewForgotPassword(unitOfWork, accounts, throttles, mail, links, now),
+		ResetPassword:           command.NewResetPassword(unitOfWork, accounts, tokens, hasher, now),
+		Login:                   command.NewLogin(unitOfWork, accounts, throttles, tokens, roles, hasher, keys, dependencies.features, now),
+		RefreshSession:          command.NewRefreshSession(unitOfWork, accounts, tokens, roles, keys, now),
+		Logout:                  command.NewLogout(unitOfWork, accounts, tokens, now),
+		BeginMFAEnrollment:      command.NewBeginMFAEnrollment(unitOfWork, accounts, protector),
+		ConfirmMFAEnrollment:    command.NewConfirmMFAEnrollment(unitOfWork, accounts, throttles, protector, now),
+		VerifyMFA:               command.NewVerifyMFA(unitOfWork, accounts, throttles, tokens, roles, protector, keys, now),
+		DisableMFA:              command.NewDisableMFA(unitOfWork, accounts),
+		SocialLogin:             command.NewSocialLogin(unitOfWork, accounts, tokens, roles, keys, dependencies.providers, events, now),
+		RequestSocialLinkCode:   command.NewRequestSocialLinkCode(unitOfWork, accounts, mail, now),
+		VerifySocialLink:        command.NewVerifySocialLink(unitOfWork, accounts, tokens, roles, keys, now),
+		LinkSocialLogin:         command.NewLinkSocialLogin(unitOfWork, accounts, now),
+		UnlinkSocialLogin:       command.NewUnlinkSocialLogin(unitOfWork, accounts, now),
+		GrantAssignment:         command.NewGrantAssignment(unitOfWork, accounts, roles),
+		RevokeAssignment:        command.NewRevokeAssignment(unitOfWork, accounts, roles),
+		UpdatePreferences:       command.NewUpdatePreferences(unitOfWork, accounts),
+		GetMyPreferences:        query.NewGetMyPreferences(store.NewReader(pool)),
+		GetJWKS:                 query.NewGetJWKS(keys),
+		GetOpenIDConfiguration:  query.NewGetOpenIDConfiguration(dependencies.issuer),
+	})
 	handler, err := server.Handler(unitOfWork)
 	if err != nil {
 		return nil, err
