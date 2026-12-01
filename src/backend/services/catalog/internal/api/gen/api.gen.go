@@ -42,6 +42,12 @@ func (e GetVariantBarcodeParamsKind) Valid() bool {
 	}
 }
 
+// AddFileVersionRequest defines model for AddFileVersionRequest.
+type AddFileVersionRequest struct {
+	UploadId openapi_types.UUID `json:"uploadId"`
+	Version  int64              `json:"version"`
+}
+
 // AddVariantRequest defines model for AddVariantRequest.
 type AddVariantRequest struct {
 	Data    VariantDataDto     `json:"data"`
@@ -117,6 +123,15 @@ type CreateCategoryRequest struct {
 	Translations []CategoryTranslationDto `json:"translations"`
 }
 
+// CreateDigitalFileRequest defines model for CreateDigitalFileRequest.
+type CreateDigitalFileRequest struct {
+	Name     string             `json:"name"`
+	UploadId openapi_types.UUID `json:"uploadId"`
+
+	// VariantId Biến thể của sản phẩm; null hoặc vắng = cả sản phẩm.
+	VariantId *openapi_types.UUID `json:"variantId"`
+}
+
 // CreateProductRequest defines model for CreateProductRequest.
 type CreateProductRequest struct {
 	Attributes    []ProductAttributeDto   `json:"attributes"`
@@ -137,6 +152,73 @@ type CreateProductTypeRequest struct {
 type CreateTaxonRequest struct {
 	SortOrder    int32                 `json:"sortOrder"`
 	Translations []TaxonTranslationDto `json:"translations"`
+}
+
+// DigitalFileView defines model for DigitalFileView.
+type DigitalFileView struct {
+	Id openapi_types.UUID `json:"id"`
+
+	// License Giấy phép bán kèm file; null = không bán/phân phối file.
+	License   *SaleLicenseDto    `json:"license"`
+	Name      string             `json:"name"`
+	ProductId openapi_types.UUID `json:"productId"`
+
+	// Source Hồ sơ nguồn và ba quyền tách riêng; null = chưa khai.
+	Source    *FileSourceDto      `json:"source"`
+	VariantId *openapi_types.UUID `json:"variantId"`
+	Version   int64               `json:"version"`
+	Versions  []FileVersionView   `json:"versions"`
+}
+
+// FileSourceDto Hồ sơ nguồn và ba quyền tách riêng; null = chưa khai.
+type FileSourceDto struct {
+	Attribution    *string `json:"attribution"`
+	DistributeFile bool    `json:"distributeFile"`
+
+	// EvidenceUploadId Upload tệp căn cứ (purpose evidence) đã đạt kiểm do chính người gọi tải lên.
+	EvidenceUploadId       *openapi_types.UUID `json:"evidenceUploadId"`
+	GrantBuyerPrintForSale bool                `json:"grantBuyerPrintForSale"`
+
+	// Kind own, commissioned, licensed, free.
+	Kind         string  `json:"kind"`
+	License      *string `json:"license"`
+	Owner        *string `json:"owner"`
+	PrintForSale bool    `json:"printForSale"`
+	Scope        *string `json:"scope"`
+	ShareAlike   bool    `json:"shareAlike"`
+	SourceUrl    *string `json:"sourceUrl"`
+
+	// ValidUntil Hết hạn quyền (còn hiệu lực hết ngày này); null = vô thời hạn.
+	ValidUntil *openapi_types.Date `json:"validUntil"`
+}
+
+// FileUploadView defines model for FileUploadView.
+type FileUploadView struct {
+	ContentType string             `json:"contentType"`
+	CreatedAt   time.Time          `json:"createdAt"`
+	FileName    string             `json:"fileName"`
+	Id          openapi_types.UUID `json:"id"`
+	Purpose     string             `json:"purpose"`
+
+	// RejectReason missing, size_mismatch, format_mismatch, infected.
+	RejectReason *string `json:"rejectReason"`
+	Sha256       *string `json:"sha256"`
+	Size         int64   `json:"size"`
+
+	// Status pending, scanning, ready, rejected.
+	Status string `json:"status"`
+}
+
+// FileVersionView defines model for FileVersionView.
+type FileVersionView struct {
+	CreatedAt time.Time          `json:"createdAt"`
+	CreatedBy string             `json:"createdBy"`
+	FileName  string             `json:"fileName"`
+	Kind      string             `json:"kind"`
+	Number    int32              `json:"number"`
+	Sha256    string             `json:"sha256"`
+	Size      int64              `json:"size"`
+	UploadId  openapi_types.UUID `json:"uploadId"`
 }
 
 // LabelDto defines model for LabelDto.
@@ -198,6 +280,44 @@ type ProductAttributeDto struct {
 
 	// Values Một giá trị, trừ multi_select (một hoặc nhiều mã cho phép). Number trả dạng chuẩn hoá (bỏ số 0 thừa).
 	Values []string `json:"values"`
+}
+
+// ProductMediaDto defines model for ProductMediaDto.
+type ProductMediaDto struct {
+	Alt []LocalizedTextDto `json:"alt"`
+
+	// MediaId Id media ở service content.
+	MediaId openapi_types.UUID `json:"mediaId"`
+
+	// VariantId Biến thể; null hoặc vắng = ảnh chung.
+	VariantId *openapi_types.UUID `json:"variantId"`
+}
+
+// ProductMediaView defines model for ProductMediaView.
+type ProductMediaView struct {
+	Media    []ProductMediaDto    `json:"media"`
+	Previews []ProductPreviewView `json:"previews"`
+
+	// Version Phiên bản gửi lại khi sửa; 0 = chưa có media.
+	Version int64 `json:"version"`
+}
+
+// ProductPreviewDto defines model for ProductPreviewDto.
+type ProductPreviewDto struct {
+	// Sha256 SHA-256 hex thường của asset đã tối ưu.
+	Sha256    string              `json:"sha256"`
+	VariantId *openapi_types.UUID `json:"variantId"`
+}
+
+// ProductPreviewView defines model for ProductPreviewView.
+type ProductPreviewView struct {
+	// Bucket Luôn catalog-preview.
+	Bucket string `json:"bucket"`
+
+	// Key preview/{sha256}.glb (không bao giờ là file in).
+	Key       string              `json:"key"`
+	Sha256    string              `json:"sha256"`
+	VariantId *openapi_types.UUID `json:"variantId"`
 }
 
 // ProductRevisionDiff defines model for ProductRevisionDiff.
@@ -289,6 +409,19 @@ type ProductVariantDto struct {
 	Sku   string `json:"sku"`
 }
 
+// RequestUploadRequest defines model for RequestUploadRequest.
+type RequestUploadRequest struct {
+	// ContentType File in model/stl, model/3mf, model/step; tệp căn cứ image/png, image/jpeg, application/pdf.
+	ContentType string `json:"contentType"`
+	FileName    string `json:"fileName"`
+
+	// Purpose print_file (mặc định, bucket catalog-files) hoặc evidence (bucket catalog-evidence).
+	Purpose *string `json:"purpose"`
+
+	// Size Dung lượng (byte), tối đa 100 MiB; khác dung lượng thật thì bị từ chối khi kiểm.
+	Size int64 `json:"size"`
+}
+
 // ReviewItem defines model for ReviewItem.
 type ReviewItem struct {
 	ProductId openapi_types.UUID `json:"productId"`
@@ -340,6 +473,37 @@ type SafetyDiff struct {
 	CurrentUsage   []LocalizedTextDto `json:"currentUsage"`
 	ProposedClaims []SafetyClaimDto   `json:"proposedClaims"`
 	ProposedUsage  []LocalizedTextDto `json:"proposedUsage"`
+}
+
+// SaleLicenseDto Giấy phép bán kèm file; null = không bán/phân phối file.
+type SaleLicenseDto struct {
+	ForbidRedistribution bool `json:"forbidRedistribution"`
+	IncludeAttribution   bool `json:"includeAttribution"`
+
+	// Kind personal, commercial.
+	Kind string `json:"kind"`
+}
+
+// SetFileRightsRequest defines model for SetFileRightsRequest.
+type SetFileRightsRequest struct {
+	// License Giấy phép bán kèm file; null = không bán/phân phối file.
+	License *SaleLicenseDto `json:"license"`
+
+	// Source Hồ sơ nguồn và ba quyền tách riêng; null = chưa khai.
+	Source  *FileSourceDto `json:"source"`
+	Version int64          `json:"version"`
+}
+
+// SetProductMediaRequest defines model for SetProductMediaRequest.
+type SetProductMediaRequest struct {
+	Media   []ProductMediaDto `json:"media"`
+	Version int64             `json:"version"`
+}
+
+// SetProductPreviewsRequest defines model for SetProductPreviewsRequest.
+type SetProductPreviewsRequest struct {
+	Previews []ProductPreviewDto `json:"previews"`
+	Version  int64               `json:"version"`
 }
 
 // SetProductSafetyRequest defines model for SetProductSafetyRequest.
@@ -451,6 +615,16 @@ type UpdateTaxonRequest struct {
 type UpdateVariantRequest struct {
 	Data    VariantDataDto `json:"data"`
 	Version int64          `json:"version"`
+}
+
+// UploadTicket defines model for UploadTicket.
+type UploadTicket struct {
+	ContentType string             `json:"contentType"`
+	ExpiresAt   time.Time          `json:"expiresAt"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// Url Presigned PUT vào quarantine/; PUT phải gửi header Content-Type bằng contentType.
+	Url string `json:"url"`
 }
 
 // VariantCostView defines model for VariantCostView.
@@ -600,6 +774,11 @@ type CreateProductParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
+// CreateDigitalFileParams defines parameters for CreateDigitalFile.
+type CreateDigitalFileParams struct {
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
 // AddVariantParams defines parameters for AddVariant.
 type AddVariantParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
@@ -622,6 +801,11 @@ type CreateTagParams struct {
 type ArchiveTagParams struct {
 	// Version Phiên bản lúc tải (optimistic concurrency).
 	Version Version `form:"version" json:"version"`
+}
+
+// RequestUploadParams defines parameters for RequestUpload.
+type RequestUploadParams struct {
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
 // GetCategoryTreeParams defines parameters for GetCategoryTree.
@@ -668,6 +852,12 @@ type CreateCollectionJSONRequestBody = CreateTaxonRequest
 // UpdateCollectionJSONRequestBody defines body for UpdateCollection for application/json ContentType.
 type UpdateCollectionJSONRequestBody = UpdateTaxonRequest
 
+// SetFileRightsJSONRequestBody defines body for SetFileRights for application/json ContentType.
+type SetFileRightsJSONRequestBody = SetFileRightsRequest
+
+// AddFileVersionJSONRequestBody defines body for AddFileVersion for application/json ContentType.
+type AddFileVersionJSONRequestBody = AddFileVersionRequest
+
 // CreateProductTypeJSONRequestBody defines body for CreateProductType for application/json ContentType.
 type CreateProductTypeJSONRequestBody = CreateProductTypeRequest
 
@@ -688,6 +878,15 @@ type UpdateProductJSONRequestBody = UpdateProductRequest
 
 // SetProductCollectionsJSONRequestBody defines body for SetProductCollections for application/json ContentType.
 type SetProductCollectionsJSONRequestBody = SetProductTaxaRequest
+
+// CreateDigitalFileJSONRequestBody defines body for CreateDigitalFile for application/json ContentType.
+type CreateDigitalFileJSONRequestBody = CreateDigitalFileRequest
+
+// SetProductMediaJSONRequestBody defines body for SetProductMedia for application/json ContentType.
+type SetProductMediaJSONRequestBody = SetProductMediaRequest
+
+// SetProductPreviewsJSONRequestBody defines body for SetProductPreviews for application/json ContentType.
+type SetProductPreviewsJSONRequestBody = SetProductPreviewsRequest
 
 // ReviewProductJSONRequestBody defines body for ReviewProduct for application/json ContentType.
 type ReviewProductJSONRequestBody = ReviewProductRequest
@@ -728,6 +927,9 @@ type CreateTagJSONRequestBody = CreateTaxonRequest
 // UpdateTagJSONRequestBody defines body for UpdateTag for application/json ContentType.
 type UpdateTagJSONRequestBody = UpdateTaxonRequest
 
+// RequestUploadJSONRequestBody defines body for RequestUpload for application/json ContentType.
+type RequestUploadJSONRequestBody = RequestUploadRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// ListCategoryTree Cây danh mục quản trị, kể cả đã xóa, mọi bản dịch (cần quyền catalog.category.manage).
@@ -757,6 +959,12 @@ type ServerInterface interface {
 	// UpdateCollection Sửa thứ tự và bộ bản dịch của bộ sưu tập (cần quyền catalog.collection.manage).
 	// (PUT /admin/collections/{id})
 	UpdateCollection(w http.ResponseWriter, r *http.Request, id Id)
+	// SetFileRights Đặt hồ sơ nguồn, ba quyền và giấy phép bán kèm file (thay bộ cũ) (cần quyền catalog.file.manage).
+	// (PUT /admin/files/{id}/rights)
+	SetFileRights(w http.ResponseWriter, r *http.Request, id Id)
+	// AddFileVersion Thêm phiên bản mới (bản cũ giữ nguyên) từ upload file in đã đạt kiểm (cần quyền catalog.file.manage); trả số phiên bản mới.
+	// (POST /admin/files/{id}/versions)
+	AddFileVersion(w http.ResponseWriter, r *http.Request, id Id)
 	// ListProductTypes Nhóm sản phẩm kèm bộ thuộc tính, kể cả đã xóa (cần quyền catalog.attribute.manage).
 	// (GET /admin/product-types)
 	ListProductTypes(w http.ResponseWriter, r *http.Request)
@@ -787,6 +995,21 @@ type ServerInterface interface {
 	// SetProductCollections Thay trọn bộ sưu tập của sản phẩm, không đụng thẻ (cần quyền catalog.collection.manage).
 	// (PUT /admin/products/{id}/collections)
 	SetProductCollections(w http.ResponseWriter, r *http.Request, id Id)
+	// ListProductFiles File số của sản phẩm kèm mọi phiên bản, hồ sơ nguồn và giấy phép bán (cần quyền catalog.file.manage).
+	// (GET /admin/products/{id}/files)
+	ListProductFiles(w http.ResponseWriter, r *http.Request, id Id)
+	// CreateDigitalFile Tạo file số liên kết sản phẩm/biến thể với phiên bản 1 từ upload file in đã đạt kiểm (cần quyền catalog.file.manage); trả Id.
+	// (POST /admin/products/{id}/files)
+	CreateDigitalFile(w http.ResponseWriter, r *http.Request, id Id, params CreateDigitalFileParams)
+	// GetProductMedia Ảnh công khai và asset xem trước 3D của sản phẩm (cần quyền catalog.product.manage); chưa có media thì rỗng, version 0.
+	// (GET /admin/products/{id}/media)
+	GetProductMedia(w http.ResponseWriter, r *http.Request, id Id)
+	// SetProductMedia Thay danh sách ảnh công khai (thứ tự = thứ tự mảng, tham chiếu id media của content, alt theo locale có vi) (cần quyền catalog.product.manage).
+	// (PUT /admin/products/{id}/media)
+	SetProductMedia(w http.ResponseWriter, r *http.Request, id Id)
+	// SetProductPreviews Thay danh sách asset xem trước 3D (chỉ mã băm; key preview/{sha256}.glb ở catalog-preview do hệ thống suy ra) (cần quyền catalog.product.manage).
+	// (PUT /admin/products/{id}/previews)
+	SetProductPreviews(w http.ResponseWriter, r *http.Request, id Id)
 	// ReviewProduct Duyệt/từ chối/tạm dừng/mở bán lại/lưu trữ; người gửi không tự duyệt (cần quyền catalog.product.approve).
 	// (POST /admin/products/{id}/review)
 	ReviewProduct(w http.ResponseWriter, r *http.Request, id Id)
@@ -850,6 +1073,15 @@ type ServerInterface interface {
 	// UpdateTag Sửa thứ tự và bộ bản dịch của thẻ (cần quyền catalog.collection.manage).
 	// (PUT /admin/tags/{id})
 	UpdateTag(w http.ResponseWriter, r *http.Request, id Id)
+	// RequestUpload Xin presigned PUT vào quarantine/ cho file in hoặc tệp căn cứ (cần quyền catalog.file.manage); client PUT xong gọi /complete.
+	// (POST /admin/uploads)
+	RequestUpload(w http.ResponseWriter, r *http.Request, params RequestUploadParams)
+	// GetUpload Trạng thái upload (cần quyền catalog.file.manage).
+	// (GET /admin/uploads/{id})
+	GetUpload(w http.ResponseWriter, r *http.Request, id Id)
+	// CompleteUpload Báo đã PUT xong; upload chuyển sang kiểm định dạng + quét mã độc chạy nền (cần quyền catalog.file.manage). Gọi lặp an toàn.
+	// (POST /admin/uploads/{id}/complete)
+	CompleteUpload(w http.ResponseWriter, r *http.Request, id Id)
 	// GetCategoryTree Cây danh mục đang hoạt động theo locale, bản dịch theo chuỗi fallback (công khai).
 	// (GET /categories)
 	GetCategoryTree(w http.ResponseWriter, r *http.Request, params GetCategoryTreeParams)
@@ -1156,6 +1388,58 @@ func (siw *ServerInterfaceWrapper) UpdateCollection(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// SetFileRights operation middleware
+func (siw *ServerInterfaceWrapper) SetFileRights(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetFileRights(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddFileVersion operation middleware
+func (siw *ServerInterfaceWrapper) AddFileVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddFileVersion(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListProductTypes operation middleware
 func (siw *ServerInterfaceWrapper) ListProductTypes(w http.ResponseWriter, r *http.Request) {
 
@@ -1437,6 +1721,164 @@ func (siw *ServerInterfaceWrapper) SetProductCollections(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetProductCollections(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListProductFiles operation middleware
+func (siw *ServerInterfaceWrapper) ListProductFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProductFiles(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateDigitalFile operation middleware
+func (siw *ServerInterfaceWrapper) CreateDigitalFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateDigitalFileParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateDigitalFile(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProductMedia operation middleware
+func (siw *ServerInterfaceWrapper) GetProductMedia(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProductMedia(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetProductMedia operation middleware
+func (siw *ServerInterfaceWrapper) SetProductMedia(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetProductMedia(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetProductPreviews operation middleware
+func (siw *ServerInterfaceWrapper) SetProductPreviews(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetProductPreviews(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2122,6 +2564,103 @@ func (siw *ServerInterfaceWrapper) UpdateTag(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// RequestUpload operation middleware
+func (siw *ServerInterfaceWrapper) RequestUpload(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RequestUploadParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestUpload(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetUpload operation middleware
+func (siw *ServerInterfaceWrapper) GetUpload(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUpload(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CompleteUpload operation middleware
+func (siw *ServerInterfaceWrapper) CompleteUpload(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CompleteUpload(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetCategoryTree operation middleware
 func (siw *ServerInterfaceWrapper) GetCategoryTree(w http.ResponseWriter, r *http.Request) {
 
@@ -2459,6 +2998,16 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/products/{id}/revision/review", wrapper.ReviewProductRevision)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/products/{id}/safety", wrapper.GetProductSafety)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/products/{id}/safety", wrapper.SetProductSafety)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/products/{id}/media", wrapper.GetProductMedia)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/products/{id}/media", wrapper.SetProductMedia)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/products/{id}/previews", wrapper.SetProductPreviews)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/uploads", wrapper.RequestUpload)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/uploads/{id}/complete", wrapper.CompleteUpload)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/uploads/{id}", wrapper.GetUpload)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/products/{id}/files", wrapper.ListProductFiles)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/products/{id}/files", wrapper.CreateDigitalFile)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/files/{id}/versions", wrapper.AddFileVersion)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/files/{id}/rights", wrapper.SetFileRights)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/variants/prices", wrapper.GetVariantPrices)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/variants/{variantId}/supply", wrapper.GetVariantSupply)
 
@@ -2788,6 +3337,80 @@ type UpdateCollectiondefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateCollectiondefaultApplicationProblemPlusJSONResponse) VisitUpdateCollectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetFileRightsRequestObject struct {
+	Id   Id `json:"id"`
+	Body *SetFileRightsJSONRequestBody
+}
+
+type SetFileRightsResponseObject interface {
+	VisitSetFileRightsResponse(w http.ResponseWriter) error
+}
+
+type SetFileRights204Response struct {
+}
+
+func (response SetFileRights204Response) VisitSetFileRightsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetFileRightsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetFileRightsdefaultApplicationProblemPlusJSONResponse) VisitSetFileRightsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddFileVersionRequestObject struct {
+	Id   Id `json:"id"`
+	Body *AddFileVersionJSONRequestBody
+}
+
+type AddFileVersionResponseObject interface {
+	VisitAddFileVersionResponse(w http.ResponseWriter) error
+}
+
+type AddFileVersion200JSONResponse int32
+
+func (response AddFileVersion200JSONResponse) VisitAddFileVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddFileVersiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AddFileVersiondefaultApplicationProblemPlusJSONResponse) VisitAddFileVersionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -3154,6 +3777,193 @@ type SetProductCollectionsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SetProductCollectionsdefaultApplicationProblemPlusJSONResponse) VisitSetProductCollectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProductFilesRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type ListProductFilesResponseObject interface {
+	VisitListProductFilesResponse(w http.ResponseWriter) error
+}
+
+type ListProductFiles200JSONResponse []DigitalFileView
+
+func (response ListProductFiles200JSONResponse) VisitListProductFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProductFilesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListProductFilesdefaultApplicationProblemPlusJSONResponse) VisitListProductFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDigitalFileRequestObject struct {
+	Id     Id `json:"id"`
+	Params CreateDigitalFileParams
+	Body   *CreateDigitalFileJSONRequestBody
+}
+
+type CreateDigitalFileResponseObject interface {
+	VisitCreateDigitalFileResponse(w http.ResponseWriter) error
+}
+
+type CreateDigitalFile200JSONResponse struct{ CreatedIdJSONResponse }
+
+func (response CreateDigitalFile200JSONResponse) VisitCreateDigitalFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.CreatedIdJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDigitalFiledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateDigitalFiledefaultApplicationProblemPlusJSONResponse) VisitCreateDigitalFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProductMediaRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type GetProductMediaResponseObject interface {
+	VisitGetProductMediaResponse(w http.ResponseWriter) error
+}
+
+type GetProductMedia200JSONResponse ProductMediaView
+
+func (response GetProductMedia200JSONResponse) VisitGetProductMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProductMediadefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetProductMediadefaultApplicationProblemPlusJSONResponse) VisitGetProductMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetProductMediaRequestObject struct {
+	Id   Id `json:"id"`
+	Body *SetProductMediaJSONRequestBody
+}
+
+type SetProductMediaResponseObject interface {
+	VisitSetProductMediaResponse(w http.ResponseWriter) error
+}
+
+type SetProductMedia204Response struct {
+}
+
+func (response SetProductMedia204Response) VisitSetProductMediaResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetProductMediadefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetProductMediadefaultApplicationProblemPlusJSONResponse) VisitSetProductMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetProductPreviewsRequestObject struct {
+	Id   Id `json:"id"`
+	Body *SetProductPreviewsJSONRequestBody
+}
+
+type SetProductPreviewsResponseObject interface {
+	VisitSetProductPreviewsResponse(w http.ResponseWriter) error
+}
+
+type SetProductPreviews204Response struct {
+}
+
+func (response SetProductPreviews204Response) VisitSetProductPreviewsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetProductPreviewsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetProductPreviewsdefaultApplicationProblemPlusJSONResponse) VisitSetProductPreviewsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -3940,6 +4750,118 @@ func (response UpdateTagdefaultApplicationProblemPlusJSONResponse) VisitUpdateTa
 	return err
 }
 
+type RequestUploadRequestObject struct {
+	Params RequestUploadParams
+	Body   *RequestUploadJSONRequestBody
+}
+
+type RequestUploadResponseObject interface {
+	VisitRequestUploadResponse(w http.ResponseWriter) error
+}
+
+type RequestUpload200JSONResponse UploadTicket
+
+func (response RequestUpload200JSONResponse) VisitRequestUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestUploaddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RequestUploaddefaultApplicationProblemPlusJSONResponse) VisitRequestUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUploadRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type GetUploadResponseObject interface {
+	VisitGetUploadResponse(w http.ResponseWriter) error
+}
+
+type GetUpload200JSONResponse FileUploadView
+
+func (response GetUpload200JSONResponse) VisitGetUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUploaddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetUploaddefaultApplicationProblemPlusJSONResponse) VisitGetUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteUploadRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type CompleteUploadResponseObject interface {
+	VisitCompleteUploadResponse(w http.ResponseWriter) error
+}
+
+type CompleteUpload204Response struct {
+}
+
+func (response CompleteUpload204Response) VisitCompleteUploadResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type CompleteUploaddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CompleteUploaddefaultApplicationProblemPlusJSONResponse) VisitCompleteUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetCategoryTreeRequestObject struct {
 	Params GetCategoryTreeParams
 }
@@ -4165,6 +5087,12 @@ type StrictServerInterface interface {
 	// UpdateCollection Sửa thứ tự và bộ bản dịch của bộ sưu tập (cần quyền catalog.collection.manage).
 	// (PUT /admin/collections/{id})
 	UpdateCollection(ctx context.Context, request UpdateCollectionRequestObject) (UpdateCollectionResponseObject, error)
+	// SetFileRights Đặt hồ sơ nguồn, ba quyền và giấy phép bán kèm file (thay bộ cũ) (cần quyền catalog.file.manage).
+	// (PUT /admin/files/{id}/rights)
+	SetFileRights(ctx context.Context, request SetFileRightsRequestObject) (SetFileRightsResponseObject, error)
+	// AddFileVersion Thêm phiên bản mới (bản cũ giữ nguyên) từ upload file in đã đạt kiểm (cần quyền catalog.file.manage); trả số phiên bản mới.
+	// (POST /admin/files/{id}/versions)
+	AddFileVersion(ctx context.Context, request AddFileVersionRequestObject) (AddFileVersionResponseObject, error)
 	// ListProductTypes Nhóm sản phẩm kèm bộ thuộc tính, kể cả đã xóa (cần quyền catalog.attribute.manage).
 	// (GET /admin/product-types)
 	ListProductTypes(ctx context.Context, request ListProductTypesRequestObject) (ListProductTypesResponseObject, error)
@@ -4195,6 +5123,21 @@ type StrictServerInterface interface {
 	// SetProductCollections Thay trọn bộ sưu tập của sản phẩm, không đụng thẻ (cần quyền catalog.collection.manage).
 	// (PUT /admin/products/{id}/collections)
 	SetProductCollections(ctx context.Context, request SetProductCollectionsRequestObject) (SetProductCollectionsResponseObject, error)
+	// ListProductFiles File số của sản phẩm kèm mọi phiên bản, hồ sơ nguồn và giấy phép bán (cần quyền catalog.file.manage).
+	// (GET /admin/products/{id}/files)
+	ListProductFiles(ctx context.Context, request ListProductFilesRequestObject) (ListProductFilesResponseObject, error)
+	// CreateDigitalFile Tạo file số liên kết sản phẩm/biến thể với phiên bản 1 từ upload file in đã đạt kiểm (cần quyền catalog.file.manage); trả Id.
+	// (POST /admin/products/{id}/files)
+	CreateDigitalFile(ctx context.Context, request CreateDigitalFileRequestObject) (CreateDigitalFileResponseObject, error)
+	// GetProductMedia Ảnh công khai và asset xem trước 3D của sản phẩm (cần quyền catalog.product.manage); chưa có media thì rỗng, version 0.
+	// (GET /admin/products/{id}/media)
+	GetProductMedia(ctx context.Context, request GetProductMediaRequestObject) (GetProductMediaResponseObject, error)
+	// SetProductMedia Thay danh sách ảnh công khai (thứ tự = thứ tự mảng, tham chiếu id media của content, alt theo locale có vi) (cần quyền catalog.product.manage).
+	// (PUT /admin/products/{id}/media)
+	SetProductMedia(ctx context.Context, request SetProductMediaRequestObject) (SetProductMediaResponseObject, error)
+	// SetProductPreviews Thay danh sách asset xem trước 3D (chỉ mã băm; key preview/{sha256}.glb ở catalog-preview do hệ thống suy ra) (cần quyền catalog.product.manage).
+	// (PUT /admin/products/{id}/previews)
+	SetProductPreviews(ctx context.Context, request SetProductPreviewsRequestObject) (SetProductPreviewsResponseObject, error)
 	// ReviewProduct Duyệt/từ chối/tạm dừng/mở bán lại/lưu trữ; người gửi không tự duyệt (cần quyền catalog.product.approve).
 	// (POST /admin/products/{id}/review)
 	ReviewProduct(ctx context.Context, request ReviewProductRequestObject) (ReviewProductResponseObject, error)
@@ -4258,6 +5201,15 @@ type StrictServerInterface interface {
 	// UpdateTag Sửa thứ tự và bộ bản dịch của thẻ (cần quyền catalog.collection.manage).
 	// (PUT /admin/tags/{id})
 	UpdateTag(ctx context.Context, request UpdateTagRequestObject) (UpdateTagResponseObject, error)
+	// RequestUpload Xin presigned PUT vào quarantine/ cho file in hoặc tệp căn cứ (cần quyền catalog.file.manage); client PUT xong gọi /complete.
+	// (POST /admin/uploads)
+	RequestUpload(ctx context.Context, request RequestUploadRequestObject) (RequestUploadResponseObject, error)
+	// GetUpload Trạng thái upload (cần quyền catalog.file.manage).
+	// (GET /admin/uploads/{id})
+	GetUpload(ctx context.Context, request GetUploadRequestObject) (GetUploadResponseObject, error)
+	// CompleteUpload Báo đã PUT xong; upload chuyển sang kiểm định dạng + quét mã độc chạy nền (cần quyền catalog.file.manage). Gọi lặp an toàn.
+	// (POST /admin/uploads/{id}/complete)
+	CompleteUpload(ctx context.Context, request CompleteUploadRequestObject) (CompleteUploadResponseObject, error)
 	// GetCategoryTree Cây danh mục đang hoạt động theo locale, bản dịch theo chuỗi fallback (công khai).
 	// (GET /categories)
 	GetCategoryTree(ctx context.Context, request GetCategoryTreeRequestObject) (GetCategoryTreeResponseObject, error)
@@ -4584,6 +5536,72 @@ func (sh *strictHandler) UpdateCollection(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// SetFileRights operation middleware
+func (sh *strictHandler) SetFileRights(w http.ResponseWriter, r *http.Request, id Id) {
+	var request SetFileRightsRequestObject
+
+	request.Id = id
+
+	var body SetFileRightsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetFileRights(ctx, request.(SetFileRightsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetFileRights")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetFileRightsResponseObject); ok {
+		if err := validResponse.VisitSetFileRightsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddFileVersion operation middleware
+func (sh *strictHandler) AddFileVersion(w http.ResponseWriter, r *http.Request, id Id) {
+	var request AddFileVersionRequestObject
+
+	request.Id = id
+
+	var body AddFileVersionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddFileVersion(ctx, request.(AddFileVersionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddFileVersion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddFileVersionResponseObject); ok {
+		if err := validResponse.VisitAddFileVersionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListProductTypes operation middleware
 func (sh *strictHandler) ListProductTypes(w http.ResponseWriter, r *http.Request) {
 	var request ListProductTypesRequestObject
@@ -4883,6 +5901,158 @@ func (sh *strictHandler) SetProductCollections(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetProductCollectionsResponseObject); ok {
 		if err := validResponse.VisitSetProductCollectionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListProductFiles operation middleware
+func (sh *strictHandler) ListProductFiles(w http.ResponseWriter, r *http.Request, id Id) {
+	var request ListProductFilesRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListProductFiles(ctx, request.(ListProductFilesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListProductFiles")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListProductFilesResponseObject); ok {
+		if err := validResponse.VisitListProductFilesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateDigitalFile operation middleware
+func (sh *strictHandler) CreateDigitalFile(w http.ResponseWriter, r *http.Request, id Id, params CreateDigitalFileParams) {
+	var request CreateDigitalFileRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body CreateDigitalFileJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateDigitalFile(ctx, request.(CreateDigitalFileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateDigitalFile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateDigitalFileResponseObject); ok {
+		if err := validResponse.VisitCreateDigitalFileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProductMedia operation middleware
+func (sh *strictHandler) GetProductMedia(w http.ResponseWriter, r *http.Request, id Id) {
+	var request GetProductMediaRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProductMedia(ctx, request.(GetProductMediaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProductMedia")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProductMediaResponseObject); ok {
+		if err := validResponse.VisitGetProductMediaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetProductMedia operation middleware
+func (sh *strictHandler) SetProductMedia(w http.ResponseWriter, r *http.Request, id Id) {
+	var request SetProductMediaRequestObject
+
+	request.Id = id
+
+	var body SetProductMediaJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetProductMedia(ctx, request.(SetProductMediaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetProductMedia")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetProductMediaResponseObject); ok {
+		if err := validResponse.VisitSetProductMediaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetProductPreviews operation middleware
+func (sh *strictHandler) SetProductPreviews(w http.ResponseWriter, r *http.Request, id Id) {
+	var request SetProductPreviewsRequestObject
+
+	request.Id = id
+
+	var body SetProductPreviewsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetProductPreviews(ctx, request.(SetProductPreviewsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetProductPreviews")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetProductPreviewsResponseObject); ok {
+		if err := validResponse.VisitSetProductPreviewsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -5535,6 +6705,91 @@ func (sh *strictHandler) UpdateTag(w http.ResponseWriter, r *http.Request, id Id
 	}
 }
 
+// RequestUpload operation middleware
+func (sh *strictHandler) RequestUpload(w http.ResponseWriter, r *http.Request, params RequestUploadParams) {
+	var request RequestUploadRequestObject
+
+	request.Params = params
+
+	var body RequestUploadJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RequestUpload(ctx, request.(RequestUploadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestUpload")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestUploadResponseObject); ok {
+		if err := validResponse.VisitRequestUploadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetUpload operation middleware
+func (sh *strictHandler) GetUpload(w http.ResponseWriter, r *http.Request, id Id) {
+	var request GetUploadRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetUpload(ctx, request.(GetUploadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetUpload")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetUploadResponseObject); ok {
+		if err := validResponse.VisitGetUploadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CompleteUpload operation middleware
+func (sh *strictHandler) CompleteUpload(w http.ResponseWriter, r *http.Request, id Id) {
+	var request CompleteUploadRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CompleteUpload(ctx, request.(CompleteUploadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CompleteUpload")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CompleteUploadResponseObject); ok {
+		if err := validResponse.VisitCompleteUploadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetCategoryTree operation middleware
 func (sh *strictHandler) GetCategoryTree(w http.ResponseWriter, r *http.Request, params GetCategoryTreeParams) {
 	var request GetCategoryTreeRequestObject
@@ -5671,101 +6926,132 @@ func (sh *strictHandler) GetVariantSupply(w http.ResponseWriter, r *http.Request
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"XTHrp2b+rWKBlK+5ElU+F26oVr+PjNN7p/83AA==",
+	"7H1tb9zGtfBfGezzAJEQWis7L20t9IMtP3GE2I4fSzYK5AbGLDkipyKHa3Ioe2MIuEE+FEUQtEJRBEFQ",
+	"XKuGkevkGkmbAMHVouiHdf0/eH/JxbyQHJLDt92lvG6TD452l5yXc86cOe/n4cD0vbFPEKHh4OLDwRgG",
+	"0EMUBfzTjsX+xWRwcTCG1BkYAwI9NLg4wNbAGAToXoQDZA0u0iBCxiA0HeRB9sa+H3iQDi4Ooog/SSdj",
+	"9lZIA0zswdGRMdixkDf2KSLm5D00SWdxELRQkM2jPHaOPVc3qQcfXEPEps7g4vkLPzcGHibp57d1a7jm",
+	"m9BF7FULhWaAxxT7bBHie3B5+yZ482fAjKdfQcCmRSHdAofx6bfEBr8Eh3hjYIhV34tQMMkW7Ypx1bWV",
+	"J78DAwwJrYTwYfr7YoC+g4KQb6u4y5sOnn1NwCg+fUyAOzs1AY1PH2Ow5o8p9nBIsQlMn5hREDDwr1ft",
+	"9lBO0GqZmNC338zWiQlFNgoGR0dH4nUU0su+hRGnvu0AQYr24AOxfNMnFBHK/oTjsYtNyHYy/HUofs5m",
+	"+78B2h9cHPyfYUbaQ/FrOFTGvCXmyybP1n5kDG6hQ4zuX/atydLmFkPeDHwrMmn97LuIyuf24AO4tBXk",
+	"h61fwu2xtXToK2PWTy6pdqngl2PWTcy/Ccc+CVUKtHasTosoHsIjo3D0diywdvv2zpV1yVzEGbQdDLx4",
+	"+iUGa3Y8fYaBG5/+OAbm7L+JDQqMENAgPn3MnjjBYMdif3xFwPPj+PSraH1jcGQMbgb+yEVezcLH4onX",
+	"u0ExGVezrWvx9HMMqIN8cOudbfCLN9/6GV8Kx/cly8Pkln8/7ARKTJEXNi0pNz6bUCIABgGc6Bb6/nvp",
+	"su5g1NuS2Nhtl3OUsEs+9CXLege7qECx7HoO/DEKqGSQ0dj1oaTOhpvASPl0K3asnowPsnmyUT5MX/JH",
+	"v0YmZTNcsix5q1Wu2IK0+ZyKMa5ACq9Qnw3sc0iFraEvR3ifvybHyCPBGIQHUflOPL+x8fab4GD2N0Dj",
+	"6V+A6cTTb4dhPD0Gl3a3d3YM8NrGawZ47S7759xrBju431J57NiHvxBbvAQcPz790QTs3S3gvvguSr+H",
+	"G0vGDttJBiNDwLgBU5QGeBRRxIBTQpLpW0jDx8TIe/zLIuAoekANQCJvhAIDjHzfRZAYIEQuMqkBvMil",
+	"+K74pN2+C0fIbY/ga+zxCsRmoEl3INfDfo0IpuXlP//9ixMCDuPppwbH02+B6fhyO1uARK6bIDQV/w6c",
+	"2Q8M27Pvsw19kOzIGLB3Bh8yxEI3QmF5yqt4dsK4+PRTPtfYmT0dC95JnXj6lBPgFgji6efEZiv7EoMD",
+	"HE8/iZKZxw4X1wRQh0UItwJjSgZ32CIr4CkF0fIO9uLTEx+McHz6d8IX/QlYE8ATy1hXMJ1ioEC7nNQU",
+	"wlJ+zWZOySOFZi1Np5tpT9hLIz/99uTwulVvQ4psP5jw6+uGXF9+1TAwHXxYRdCmg10rQKT14sszapCO",
+	"290pYxigRIfRP6w7EqEf0PcDCwVFbvfGBQ23MwY0gCR0Ybc7INnmXvZyFYHPz3r5RlMgqDszMrQZioqU",
+	"24qCvDrSKOygfKeqp7LwcXB99gPX6xbkYm6qKpdoQKiBmh9CN7L1uq8KwlRZ5uPIt+rBgZD+oMx9FNIh",
+	"NdRRgG41iFoeGbfe6KAqBFY8/dR0wPNjSGzgMOYv+OynWwxvJyYQY4HJ7OsImFwGcWePwD503RE0D8Aa",
+	"ozabiyc/UkB8TCz0YF17/y6IRL7VIibV/cmBmiieq1sJViqFSJXr5IG47cAKQrfj6bHJtv6KsqmizKcw",
+	"mty81WC9gm1Mocv0ikrIJmSgmNIubG7mTWka6ummh6iGrzz6LquyhDgJIT8JTNZ56lWg1mSasPpcFzQX",
+	"4CpJN91QNTgLZpzyrZ2II+1pQQ6ZE841HMmUJNMS3mNp8JmMUcs35iLkxK7UjY7zi8vtrXRZKhBtRAsb",
+	"cJmoacRJlWTJCGo5ek03dqQXRFW2IVbWEqw5k10JoGfCKfkS+mSTCoPklpvSNtve8NhEJESNtljoomvi",
+	"UbmVyktYnpKWxzf0o8BsnJ5tc5c/KWfP8eX2t2QX6Tl9uj3WFTNYhTlNJ5Gn8DJyfhTJ3TNxPF1OCrUM",
+	"fToSyQOtdH+9G0//AMIXJ4DYUTz9AwGHs0dgBMG9aBJPPyaAzk5MBwTM72LLy+yXwHRefAfBgQO5P0nP",
+	"qRqFTwuH4knElqjXFNEhthAx0W3lts6vX/zCTA+/GQPz+SeEXcJPwdo4CsZ+iEAywjp4fjx7zAXLEyrM",
+	"Eh6wfGA6s2fEAcR+8V08/RNmQtdnWLqV3NnXpJv8ZQeQ0MvRBAU3A0zoO36wC6v2doCJZj/+fWIA0/c8",
+	"HDI0I8sAEruWAfYDhDYazm/14vz7BAX1j4wbVx2a/rhhntCBAbrk4oOqITg13g7c+mEOoYut24RiV0e1",
+	"p3+nwIlPT0hKqWvm7K+E6xy/iYAbT/9isgf+TgGxZ48mgMweTdZTCj5kOqbDMc5HyaGZOXzay18cjwXQ",
+	"lai7kjRy4Powm1QeYAUebBxB7XpWL70BibGzRCOmcAxdojm+x/Z6jmIP6chqH7voRhWHb2tvEQdRO0SA",
+	"2CZvIRjq7AD8CBDbACH+CN31cOhBajoGEFMqX2Cyj0yKrHp7QOjAC2+93UC6+CPU8loIKaSRxkg6RsQS",
+	"qzYhIfyvAEFrYgCxW3WZtbppAjgFDUYOyXK56VIK8Ex3rKK+6oZQ76syZXWnHPnK5YkW77V0lfDF0g/C",
+	"tt1SXitiWxmnA5I7aIlFrUws1lAdUSk+JN4k51DRm4KtCWmp2F3CFrfc6k3GVRaxKvuWGEo7PXsEf4Ss",
+	"PfSA6pdRbX5jnpcOq+CP6xZx3T9c0PIinNcVSjq7/ucxwixgnK1zgN0MsImu4P19zQHlAS+0wmMjjHGj",
+	"2QkpCHDm7Htg49lJbnv5lX6QLjUnJfiMM1ltOaVwW9ZbVbqdLlVCFr7EBATK6vRATEMM2joQEYVYf55Q",
+	"EPhBXi8oPVNSidNrowwoimnVidFf6gWoUHEriGHSqSrAwM02zJ9yJd3gilqDcF9Go6or3ArgPmVixd2A",
+	"hz8ZYByNXBw6TAZPbnEDjGHEpfLEa6KVzCkzAexYeRg2rqwIsT7NW+lB7DxyEvXQk4+qzs6WijyVfiqF",
+	"fBUsKJutOxfzxRpU+c2vx9MvKLBT77nB//dNLsQArHn8KXkJEabHfBwBb/Y487Wvb4AbXKyQoVQW01xY",
+	"9EYUnz4lwPFnJ2BtFE9/x2M4wCbXcL6B6znnegOt6Y1wNT5sCbLryMJQCy7o0vbGxKJYcWQww/6OePet",
+	"zTKVeWxe3e2+YwH+G4in/wFCFBxiEwEpPlff592N/hXCA7PtOww1xF7Atp/szuBQbAK/XnrnY3Q92ik6",
+	"NQd7LLhiZ3ZxU7ynt4nl+EVN1G8aZniCwYGDGaU/g1tgMyfU8C3XSDWN8pekq4Gy2Rrgy41pqT/TQ/Kb",
+	"2n330rkLb70NHPQAUIcbn4gtHUgwDBEV9ioaT48xePFdtNFIonOSmFxg8/b01DWKzAOkkTyvRbMfCDAh",
+	"ha5vn5NQ1G7iAE3Kr8sXhg/F8o42bHcE1qTrfwR9YON4+ifhO8YuApjoncQ1auAygCd3LzahKHjZ2DVw",
+	"ZbHVjNoqZPpaDbq1TITNTvJbomJog9TyxpoaKwrcR3TS7ExgTyWztZfFaswoiwsdqVyhauIFs0rGJCR4",
+	"0x3XIFvslgvcFUYWF2KvParEeNvspfqgwlA8uUP2/YrwwhDaaKEbujjzfRgQTOxwiYMWcKXZmzJtsicj",
+	"AWodXjjCtx1IbHTL1+AFmtQP9AZV/lI3g2rge7tFDTD7OWhxuKhfOUABSMpkymuG3FE6m7qRGkC9siFd",
+	"yL/SNh4qRP5eooMXAkcxC1h6fhxPPwa7/+/9in1YPO+BSrdRzTzLDTNTAgjSlIKOIZnzK/t81uRtbTJD",
+	"TahBy2tseREJbZli1/CAbi7l/hkkh6MmgkIb4akJqzAaWGwTGaoEMV+w/ry0cuZh+W3i6LseKB4PXnGY",
+	"lOD2hkh1lQiUcHW+8AWi1nXrbI/js0ZjDUxqYtzLFi6dYIAPK1zc8+UMtQRNH6lFXJKt8B8wz4HwqxPg",
+	"zB4RB6zduXFlveBMkCG78/gT9A4CrXheyBuSOEgTiMQ2dAiV/iHhQK90FhV86HlgvCMUTeD5FnKHIXUN",
+	"+ecb3r6RfovGW6VoFOxBGw3HzBcs/vz1GNkGyGU2WvsMbGpCeIsoVtWRqgbAvvVW46uKX76oemNC73Kt",
+	"es3j8g0Tez4ljgGEuptq9eyZcD2RgpJIG7BWeCwNwWkQivBHmtVciYjNktHi6WNig7XRhKJ1Q5pFnh9D",
+	"cH5zE1zHl5Pwciv3OHXi02cUUGf2X2DE0pYoM7uyhJ9jYT0ScUDzWIrqffJ6CmT6KzNlapyUnaLlFlBy",
+	"c2FmNc7GbLG3UBi5tJrBFwV9luHLcmrj6R9JQjmSVTCIU8FBTCbw19ODcLy1cq99IBmZ8raHwkSvrQt3",
+	"6gL2MDJNhCy9PFAD5+y99OZJVpftshoJjVHbpl7n2lXCyxmrCfxDlFhPpPOKfQwjD6U+rC1pZeVW1eJL",
+	"WoNLUBG8c232NxZetybSTUdRPP3ClDmBYrShXEHuKG+miazri+Ywzn9GJEDbHBCJm7AFcsqCUELUpXxe",
+	"xtPU5AAj2TXPrm+dKqkwHK1w22RrqAKLmFwHlIJRqgSNfsM5W3l19FGX8F4EKTbvCjueATxIUYChu1Hl",
+	"NkYeIrRH/U2GBpUAlpu9GgWJSTm/y/f4FTlikhwLnpSBv5AA6s8eZcEhKguQhMf4+B9x+Z1y+K+Mw9he",
+	"tjVTjnt76cbKJFxk6StOBl72koseWhUwxVmNAj5K262NOC2E+2u0g/j0yUTmgXMt4WD2nx53yKTElLhs",
+	"ZidkOHZmf+Y8jXF89lSZfPb9YIStWygNn81zT0XFwsR0Iyu1NFQ+pz/wYxSEPoGuiLVGgak/7PpTqV2k",
+	"dkX14EWUZ7Zh26m5QeZOzZg3p2KBqg5JPkLdxZnV8+E+5sp9L+y2ro8bWGCbiWu43S6l97QawQu60/ve",
+	"bbq8thsWnLFaxV42n12+/2oBaBUcT21hppa20uRwacTEvSCefkaABYkDQp6jM4qnX4CQlW2h8emzMViT",
+	"ojNTgqfrItK1IG5vARpwl8XzY64ym2yQ3+UEzI6haiWjTdi088kYNVBMW5v9qtngm5yUDaQhzXaXuImr",
+	"VsGoskIuqAMdotaL3PbDagXVhSM/aIkVD5oOJqj100JMb/n4GJoH0GZ02/b5gIZtn/VDRtIm4jkr3VIL",
+	"W1NsSNFcF1YCpgy+hsRKssnSBpLpVKi1pQYeRlJz3zWYmu/cuGIAoQZn/7Wy0S140eFG4SVftq2jjxW3",
+	"zYVdlczkJYTTdCouUwnxn8rJ0Fz1v0YI/FTyZZGSLzrYizKgjdlG/zx1oirrENRzSAGnnyqNzJuKsbBr",
+	"p2tdkg7oPOsKJS+rEMnSzo02sKYZ3K9K5ZKXx1/6qdm6wG5aFDAVNvw9nMTLd8veRw/GOEBhl2DTlld9",
+	"FGgKLNwMUIhtgixw8/Yeqwnig3sRDCChmKDhFv9WVvMUGRmiCj7YFts4x/aRVpfNttYy9Z0tqehXzwCg",
+	"A66ih+oFpJ+U0KqXqE9bL34FVFCx3BoaSA50iQQcxCzt170avqkNT+IhO6HOncYS7sT8Mt+LBj5zdmjC",
+	"ZIp1cnOSMljLzHIXNjvl6xkDlwf5dN9WGI3H7uQ6oo6vcZCE1DcP7vrE5d5QC92l/l2fsWsDiJ+og8hd",
+	"Dx7oC9LQAJoHmNjXtVEi4UFkANenBgir3az3ObquBtDTwp4DLAsMsgPoGeDfos3NNxDYrIoeSFPEiuaE",
+	"JmDdx1Z3GBfOQA4mBfinVFZD2FkAX4dgHOqI0AvKyxzRcv1jocoRZ/a9V5Fj5kYVY9uaetDNHF5NKa3b",
+	"LrcivYtDyvQtbYhp9/wL+UpFUlVqmZrXdJQN35RUoe5Rf2G1X8zSKilUR0/K5e5yktWvFx5C7MKRi1qK",
+	"pSI7xTcPWj6fBQTnCRGTu5whldiUH9G7/r74sRtHLXLG8gv+dXjQdqMR6QaaopycZxPZWCoI0yXlp6sN",
+	"cW7q1NBLGZMj7rmXHhyRajOQ96QiPl8cXNjY3NgUwc6IwDEeXBy8sXF+4zwXBqjDFziEzBA7lHquXLUt",
+	"hGu2Ea5PsDMxuIZDqhZOHhR6plzY3Fx+P40WRcur2nxYaB/KoEvdDOnalc4mjGo9DwaTwcXB9uzPE+EZ",
+	"9OLpExPci7ihTtYeOBBc//SxCKF6MPseGuzBz3DeoLdm8gYtSXk1iaWNxKyw4UECbRnUC+2Q4X07Q8WH",
+	"UhwtIyNfMXlg5Pp3faDfcfbIsNCF6+hDtQvTZMlNl4r2Pn3nHx0t1eMta9KzOLZFTwMF3S0RtyWrSOxY",
+	"lSg8MsqHbPgQW0eCDbuIojJ+Lwk7/wIIHhwZjU9J7iXxn4P/m+VL4oafaKZLAPivZt/zwlEfeyrUUz/C",
+	"XwnTeBN7uM8DFFn83BfEbouaujMVaY5U3jg9F8R7OkZ6s3mrY9Q3Gnd5gKOikfHKpyyIQmWDW4C5BJIA",
+	"SJ5JwL8w//FUmEVcwS1ZuOTC6K08b0NRxYxf0joCUCuhrRL6dRXaVgL52w7D0SdEPcEh5MV0oHBb8a46",
+	"pz+ygrh/Fd//z7//gR3sJSLZd11kpobZatFFeW6e26bQzGxx6F0uhBotKlKk+9MCT9l9o1SRPtuDXKGH",
+	"lNIAUu3UOFgRuaAUFdYWBRXiQQ4ZWlJuLSAsgqtXR0SYGwG1Z6BGClgMrPOQvdp2c1Xv8TRkYenYyA4B",
+	"N/SK+zrgQd2V93Uu9HuVLmxtTPpK3NjPf8/jQ5xCvXpDLVbPMG9XJyWANerAiaAB8x9P16uwz57V4Z1B",
+	"phLjapsA/RWV75C5SljX9+5sr+y2XkSz8atkEdllpQzHagk4Hsm8sYwb0pl97WnG5lmLjwmX8VmdsW8Z",
+	"sU1mX5N1kUAsSjonhcd0jQVaEFZyv4ZV+6ujOxnrcY6Br152VEI3wjMxe+mK0ZyV4esG82LkUifF4ecn",
+	"PucJ0ZrBqtCWhm/omEIOwE3yqfLwahu+NBE/q2v7Iq3R3hrDeum3gOuK89hWAF6MGF4dCViDnuUctGoh",
+	"eFHQ9moNm/dsnbUgbfBKZpk4XThJB048/VL2//Vmjw15Ve5Y68tAb93ZGmYFJquk61J20YoJ2ZXZT6sk",
+	"a5usxGqugAMVRm6KSZoCzunDFOEvo9mJL2oeq2EFvZBDjZydu8FeiWt29a/YHPcmzuxkLGOdBIZfV+2o",
+	"XTwfEputrl09HQxFfuq5EesFVE0U+Xodg36Qqi8K0oMe1bH+h6zhc1Zi+JVoIkpMzB6xoiWCEBoIQNaa",
+	"Wd9iRPQ5zhOcKI3Po4RFFRJD0skBb/DF/dtcNSN2/sVi0B2PVW1PWokgp9WuriI6P4/RiWSbS6NDTXuP",
+	"3mINWE0nnKGBJAFhpVa4UibP995vwxQq8NVGAFxZ4W8FBT/OyQ2FkRs5A6qhhvsVREFuVqM8I319MaRW",
+	"HMKiq6xB7Ms7zM7GCJ5P5n8JdvC9DAklM3f5NBpqaZ8nslbedLn28DwKua20ja1KmLteBk9tda0We+6e",
+	"1a3KJhTWwireKjyuqi3RKNnLK2zkc1rC661dCqR6MnCcqbCu6Ua/ugL7fkotLicHISmpNDPMXcWiNF/O",
+	"Dn2+B2t3XrCvNGxLlpHWAGoQwK4nzVpWUQrLWvP0xRni0z8nJTV5U2Z+xkUTmQfIAzRgWRJfmuCNKzrW",
+	"0VYzK7TXEbFQQTz9nJW1ld4vsNlNWNtdFgr7NNLk6lSthMDGr3ql9I9sNpURwJqi8/xSVYA89qhtAOpA",
+	"D5gO4wARwEmrLEEdEnwGgC4VGpTM4Ge4P8Q9SXhqGawGWklKaq0muRQLfq0kxei5wxorjfxb3nRu9PwT",
+	"bwscoAnQtmJiTdUKzZ1YuVcnnv6Gk9sx08SjCQhgT+Qi5mxp7zkzJUDMyp8/exxLs8tQKXI9ZAlfHtPg",
+	"viH20GNY4+Ie7582dLmCEMTTb7dyDfCf4UQ54DzDEuO2teDMgcgkz6Thmk8aZq3qTZ9r6NXXZX9Zqc4q",
+	"LK0crZqLPev7K9SDA7X8a+hLkU/IesqzvR1XBppu53ZxhL+C5xesMes6jy0v4iatta/WsVfK9a7AMR6G",
+	"0cjDtBrBu/z3l4Vg6RF/SRi+ypGSIGKkP8kN+BHw7YqezGPawGMX9Zb2y2GLXfT6YrLvFgtd543bazl/",
+	"Z+bpNFQHKc8IsbhxzQCUx48xu9zxei9m792lYbBP2XgFfd3CbKpFG9ejFcwppdKrLlquFCu8W5xuxqn/",
+	"1JYBz3fBisaV5xyRL9/moPMXZH796lpbK9o0npXR9ZqS3WUmOUM0EI23qTM7wZmPkd26GPYkQHW6Vv8V",
+	"r9MtQKU5Q7VrDpnTStgRhzmn1VATyjJMUMZtnfwov7n5CyE8K7ozU497uaTFo81BTdD+F3VrCR9VC2fW",
+	"UtI8OJyrsSUrZ9QH/N9JO+u9wu6PbB8r7ffg0fz52jaOn8SOxNM/MuvU43FW65zdyp+RHiOTcmQyfJiW",
+	"WjmqPOS56nZ9BQUny+g50mEekjmbSAeLxam6zA4SgYA5vJJwxXxwihLVsAV237stxMGMkHK9cXoyc+qo",
+	"Z5jVfK+6KXK1419ZOqoqgr8SpHRn9oNoihklRpmD2TPTSeIeuYV1idFOnQhkBIOkIliVFiABe1k+2TuJ",
+	"GA8HmAwuDu5FKJjI0qiDi0lHnTwyDYU+EIm8pGrY+Qs/HxiDe4FSVyitatWsjIjOm+Gh/foDz80TYXGw",
+	"fnQJVjLtMD5lIuS22E1COf//FljbvXN1HYSYF2mbfsP5jY4pnRkNmVKkaSAgVnHzjBhMT6alYunQ3iIl",
+	"49MnERdYvyLM9crCb54B6XwTgXRdEI5NtHE/wHQOQ9HZo67Pu0HtPbJCFiWhsZiNSDcKPfbstA/G/Kjv",
+	"dNDTQoMN5MJrFf4T0EuuO8kqpdvYagcUDS8wgO1gtd5QT2bIHsgrbHGTqPU+V/9G6dJ5vVjJ9GUYL5X2",
+	"7FrSEonvxIlPn9AsJmQZNJJYtSrDfqU9awXqGu1x+1Kv1YykUak+cHYP2j/VLxJxrB3D0vVmmpIlj/3Q",
+	"Nk17PmS8OunZCwT+Z8RcbcyaF3z/5IWIFod6Rs0iQjusC6rhUBIdKFY1Iza3yB5zJ+stl0qPDs21fGf2",
+	"lPcSw8BlTuE1EWXD27IDk3fSVIB17j00kexIWIMOZ0/ZX18Rfht/Fa0vo4jNrzAB49puHdwMnoTvZwFE",
+	"+QbrbUL4TRcjQvkcD1jur83vRL5YxkFVGr0tSVJDpo1ZlXOTab92ApasIJbWq5lgL+dclskXHdNzmqCf",
+	"oqwmiV4+sVRk9M2BL7N4HC60JTS6lUAwdd7zKp8ycYWp3J8SB1gC5K+De9HsKeUOXp63zn1EpycTQDjY",
+	"22ABXOWHQrAEtU2+HjctipdfRcXa5d1QIVr2nZHGo670pdY81xYhUJIZ8smt4heTBQh8jpXWhFlKRX09",
+	"1zaVXBkeF8hLbUBjC03pDs+ZWH71135BXcotrdUnr6L5wiNWB7pCB+0VpooAmZpsuplpNADWeXewFdY6",
+	"d9p3Gc/a25/f3DQGHibJxxJ/OXPLzplmAfM2ydzvSHh9Da3TIGcJFEFPOUvhOBq5OHSQpZKIweVE3jxl",
+	"GDr+eH0rP6hMH2Dxr0mX+Aq7j9YOKPqYtCAw0WSm8wnO+xo1NSSTXlFbWTuo82wTOsK9F0FCMY+irSle",
+	"6cEH2GPuSd6pmlOl/KwpbHkGLiylPU9v0imPgAtVeDJZ58lEeC0pSzEfYiIY0vPjFydkmLo3WFpDPH0q",
+	"42qJM3ssnxs7L757IWTeePrUBKYoIHX6ZKzS51YljWtyX1IKr7RPHqVfP0ywrlzrR0b2rXIDKV9zJqp8",
+	"zhWsKn+f+y6RAZWvRCr00YdH/zsA",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

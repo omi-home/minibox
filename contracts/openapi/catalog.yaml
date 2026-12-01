@@ -16,6 +16,8 @@ tags:
   - name: Tags
   - name: ProductTypes
   - name: Products
+  - name: Uploads
+  - name: Files
 paths:
   /categories:
     get:
@@ -691,6 +693,184 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/SetProductSafetyRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/products/{id}/media:
+    get:
+      operationId: getProductMedia
+      tags: [Products]
+      summary: Ảnh công khai và asset xem trước 3D của sản phẩm (cần quyền catalog.product.manage); chưa có media thì rỗng, version 0.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductMediaView"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setProductMedia
+      tags: [Products]
+      summary: Thay danh sách ảnh công khai (thứ tự = thứ tự mảng, tham chiếu id media của content, alt theo locale có vi) (cần quyền catalog.product.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetProductMediaRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/products/{id}/previews:
+    put:
+      operationId: setProductPreviews
+      tags: [Products]
+      summary: Thay danh sách asset xem trước 3D (chỉ mã băm; key preview/{sha256}.glb ở catalog-preview do hệ thống suy ra) (cần quyền catalog.product.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetProductPreviewsRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/uploads:
+    post:
+      operationId: requestUpload
+      tags: [Uploads]
+      summary: Xin presigned PUT vào quarantine/ cho file in hoặc tệp căn cứ (cần quyền catalog.file.manage); client PUT xong gọi /complete.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestUploadRequest"
+      responses:
+        "200":
+          description: Vé tải lên (gửi lặp cùng Idempotency-Key trả lại vé lần đầu).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadTicket"
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/uploads/{id}/complete:
+    post:
+      operationId: completeUpload
+      tags: [Uploads]
+      summary: Báo đã PUT xong; upload chuyển sang kiểm định dạng + quét mã độc chạy nền (cần quyền catalog.file.manage). Gọi lặp an toàn.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/uploads/{id}:
+    get:
+      operationId: getUpload
+      tags: [Uploads]
+      summary: Trạng thái upload (cần quyền catalog.file.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileUploadView"
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/products/{id}/files:
+    get:
+      operationId: listProductFiles
+      tags: [Files]
+      summary: File số của sản phẩm kèm mọi phiên bản, hồ sơ nguồn và giấy phép bán (cần quyền catalog.file.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DigitalFileView"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createDigitalFile
+      tags: [Files]
+      summary: Tạo file số liên kết sản phẩm/biến thể với phiên bản 1 từ upload file in đã đạt kiểm (cần quyền catalog.file.manage); trả Id.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDigitalFileRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/CreatedId"
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/files/{id}/versions:
+    post:
+      operationId: addFileVersion
+      tags: [Files]
+      summary: Thêm phiên bản mới (bản cũ giữ nguyên) từ upload file in đã đạt kiểm (cần quyền catalog.file.manage); trả số phiên bản mới.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddFileVersionRequest"
+      responses:
+        "200":
+          description: Số phiên bản mới.
+          content:
+            application/json:
+              schema:
+                type: integer
+                format: int32
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/files/{id}/rights:
+    put:
+      operationId: setFileRights
+      tags: [Files]
+      summary: Đặt hồ sơ nguồn, ba quyền và giấy phép bán kèm file (thay bộ cũ) (cần quyền catalog.file.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetFileRightsRequest"
       responses:
         "204":
           description: No Content
@@ -1691,6 +1871,282 @@ components:
             $ref: "#/components/schemas/PriceDiff"
         safety:
           $ref: "#/components/schemas/SafetyDiff"
+    ProductMediaDto:
+      type: object
+      required: [mediaId, alt]
+      properties:
+        mediaId:
+          description: Id media ở service content.
+          type: string
+          format: uuid
+        variantId:
+          description: Biến thể; null hoặc vắng = ảnh chung.
+          type: [string, "null"]
+          format: uuid
+        alt:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/LocalizedTextDto"
+    ProductPreviewDto:
+      type: object
+      required: [sha256]
+      properties:
+        sha256:
+          description: SHA-256 hex thường của asset đã tối ưu.
+          type: string
+        variantId:
+          type: [string, "null"]
+          format: uuid
+    ProductPreviewView:
+      type: object
+      required: [bucket, key, sha256, variantId]
+      properties:
+        bucket:
+          description: Luôn catalog-preview.
+          type: string
+        key:
+          description: preview/{sha256}.glb (không bao giờ là file in).
+          type: string
+        sha256:
+          type: string
+        variantId:
+          type: [string, "null"]
+          format: uuid
+    ProductMediaView:
+      type: object
+      required: [version, media, previews]
+      properties:
+        version:
+          description: Phiên bản gửi lại khi sửa; 0 = chưa có media.
+          type: integer
+          format: int64
+        media:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductMediaDto"
+        previews:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductPreviewView"
+    SetProductMediaRequest:
+      type: object
+      required: [media, version]
+      properties:
+        media:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/ProductMediaDto"
+        version:
+          type: integer
+          format: int64
+    SetProductPreviewsRequest:
+      type: object
+      required: [previews, version]
+      properties:
+        previews:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/ProductPreviewDto"
+        version:
+          type: integer
+          format: int64
+    RequestUploadRequest:
+      type: object
+      required: [fileName, contentType, size]
+      properties:
+        fileName:
+          type: string
+          minLength: 1
+          maxLength: 255
+        contentType:
+          description: File in model/stl, model/3mf, model/step; tệp căn cứ image/png, image/jpeg, application/pdf.
+          type: string
+          minLength: 1
+          maxLength: 100
+        size:
+          description: Dung lượng (byte), tối đa 100 MiB; khác dung lượng thật thì bị từ chối khi kiểm.
+          type: integer
+          format: int64
+        purpose:
+          description: print_file (mặc định, bucket catalog-files) hoặc evidence (bucket catalog-evidence).
+          type: [string, "null"]
+    UploadTicket:
+      type: object
+      required: [id, url, contentType, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          description: Presigned PUT vào quarantine/; PUT phải gửi header Content-Type bằng contentType.
+          type: string
+        contentType:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    FileUploadView:
+      type: object
+      required: [id, purpose, fileName, contentType, size, status, rejectReason, sha256, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        purpose:
+          type: string
+        fileName:
+          type: string
+        contentType:
+          type: string
+        size:
+          type: integer
+          format: int64
+        status:
+          description: pending, scanning, ready, rejected.
+          type: string
+        rejectReason:
+          description: missing, size_mismatch, format_mismatch, infected.
+          type: [string, "null"]
+        sha256:
+          type: [string, "null"]
+        createdAt:
+          type: string
+          format: date-time
+    CreateDigitalFileRequest:
+      type: object
+      required: [name, uploadId]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        uploadId:
+          type: string
+          format: uuid
+        variantId:
+          description: Biến thể của sản phẩm; null hoặc vắng = cả sản phẩm.
+          type: [string, "null"]
+          format: uuid
+    AddFileVersionRequest:
+      type: object
+      required: [uploadId, version]
+      properties:
+        uploadId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int64
+    FileSourceDto:
+      description: Hồ sơ nguồn và ba quyền tách riêng; null = chưa khai.
+      type: [object, "null"]
+      required: [kind, printForSale, distributeFile, grantBuyerPrintForSale, shareAlike]
+      properties:
+        kind:
+          description: own, commissioned, licensed, free.
+          type: string
+        owner:
+          type: [string, "null"]
+        sourceUrl:
+          type: [string, "null"]
+        license:
+          type: [string, "null"]
+        evidenceUploadId:
+          description: Upload tệp căn cứ (purpose evidence) đã đạt kiểm do chính người gọi tải lên.
+          type: [string, "null"]
+          format: uuid
+        validUntil:
+          description: Hết hạn quyền (còn hiệu lực hết ngày này); null = vô thời hạn.
+          type: [string, "null"]
+          format: date
+        scope:
+          type: [string, "null"]
+        attribution:
+          type: [string, "null"]
+        printForSale:
+          type: boolean
+        distributeFile:
+          type: boolean
+        grantBuyerPrintForSale:
+          type: boolean
+        shareAlike:
+          type: boolean
+    SaleLicenseDto:
+      description: Giấy phép bán kèm file; null = không bán/phân phối file.
+      type: [object, "null"]
+      required: [kind, forbidRedistribution, includeAttribution]
+      properties:
+        kind:
+          description: personal, commercial.
+          type: string
+        forbidRedistribution:
+          type: boolean
+        includeAttribution:
+          type: boolean
+    SetFileRightsRequest:
+      type: object
+      required: [source, version]
+      properties:
+        source:
+          $ref: "#/components/schemas/FileSourceDto"
+        version:
+          type: integer
+          format: int64
+        license:
+          $ref: "#/components/schemas/SaleLicenseDto"
+    FileVersionView:
+      type: object
+      required: [number, uploadId, sha256, size, kind, fileName, createdBy, createdAt]
+      properties:
+        number:
+          type: integer
+          format: int32
+        uploadId:
+          type: string
+          format: uuid
+        sha256:
+          type: string
+        size:
+          type: integer
+          format: int64
+        kind:
+          type: string
+        fileName:
+          type: string
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    DigitalFileView:
+      type: object
+      required: [id, productId, variantId, name, version, versions, source, license]
+      properties:
+        id:
+          type: string
+          format: uuid
+        productId:
+          type: string
+          format: uuid
+        variantId:
+          type: [string, "null"]
+          format: uuid
+        name:
+          type: string
+        version:
+          type: integer
+          format: int64
+        versions:
+          type: array
+          items:
+            $ref: "#/components/schemas/FileVersionView"
+        source:
+          $ref: "#/components/schemas/FileSourceDto"
+        license:
+          $ref: "#/components/schemas/SaleLicenseDto"
     Problem:
       type: object
       required: [type, title, status]

@@ -124,23 +124,12 @@ SELECT count(*) FROM taxon WHERE kind = @kind AND archived_at IS NULL AND id = A
 SELECT id FROM taxon WHERE kind = @kind AND id = ANY(@ids::uuid[]);
 
 -- name: CountReadyEvidence :one
-SELECT count(*) FROM file_upload WHERE id = ANY(@ids::uuid[]) AND purpose = 'evidence' AND status = 'ready';
+-- @owner rỗng = không kiểm người tải lên.
+SELECT count(*) FROM file_upload
+WHERE id = ANY(@ids::uuid[]) AND purpose = 'evidence' AND status = 'ready' AND (@owner::text = '' OR created_by = @owner::text);
 
 -- name: ProductHasMedia :one
 SELECT EXISTS (SELECT 1 FROM product_media WHERE product_id = $1);
-
--- name: ListFileRightsBlockers :many
--- File số của sản phẩm thiếu hồ sơ quyền để bán: chưa có nguồn; hoặc nguồn bên thứ ba thiếu bằng chứng, không có quyền in để bán,
--- hết hạn trước @today, hay có giấy phép bán kèm file mà nguồn không cho phân phối file (như DigitalFile.PublishBlocker của bản .NET).
-SELECT f.id
-FROM digital_file f
-LEFT JOIN file_source s ON s.file_id = f.id
-LEFT JOIN file_sale_license l ON l.file_id = f.id
-WHERE f.product_id = @product_id
-  AND (s.file_id IS NULL
-       OR s.kind <> 'own' AND (s.evidence_upload_id IS NULL OR NOT s.print_for_sale OR s.valid_until < @today::date
-                               OR l.file_id IS NOT NULL AND NOT s.distribute_file))
-ORDER BY f.created_at, f.id;
 
 -- name: GetProductDetail :one
 -- Chi tiết quản trị: giá trị thuộc tính gom theo thuộc tính theo thứ tự trong nhóm (giá trị sắp theo mã), tổ hợp biến thể theo thứ

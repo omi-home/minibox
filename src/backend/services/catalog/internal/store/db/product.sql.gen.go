@@ -8,8 +8,6 @@ package db
 import (
 	"context"
 	"time"
-
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const countActiveTaxa = `-- name: CountActiveTaxa :one
@@ -29,11 +27,18 @@ func (q *Queries) CountActiveTaxa(ctx context.Context, arg CountActiveTaxaParams
 }
 
 const countReadyEvidence = `-- name: CountReadyEvidence :one
-SELECT count(*) FROM file_upload WHERE id = ANY($1::uuid[]) AND purpose = 'evidence' AND status = 'ready'
+SELECT count(*) FROM file_upload
+WHERE id = ANY($1::uuid[]) AND purpose = 'evidence' AND status = 'ready' AND ($2::text = '' OR created_by = $2::text)
 `
 
-func (q *Queries) CountReadyEvidence(ctx context.Context, ids []string) (int64, error) {
-	row := q.db.QueryRow(ctx, countReadyEvidence, ids)
+type CountReadyEvidenceParams struct {
+	Ids   []string
+	Owner string
+}
+
+// @owner rỗng = không kiểm người tải lên.
+func (q *Queries) CountReadyEvidence(ctx context.Context, arg CountReadyEvidenceParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countReadyEvidence, arg.Ids, arg.Owner)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -595,45 +600,6 @@ func (q *Queries) InsertVariantPrice(ctx context.Context, arg InsertVariantPrice
 		arg.ChangedAt,
 	)
 	return err
-}
-
-const listFileRightsBlockers = `-- name: ListFileRightsBlockers :many
-SELECT f.id
-FROM digital_file f
-LEFT JOIN file_source s ON s.file_id = f.id
-LEFT JOIN file_sale_license l ON l.file_id = f.id
-WHERE f.product_id = $1
-  AND (s.file_id IS NULL
-       OR s.kind <> 'own' AND (s.evidence_upload_id IS NULL OR NOT s.print_for_sale OR s.valid_until < $2::date
-                               OR l.file_id IS NOT NULL AND NOT s.distribute_file))
-ORDER BY f.created_at, f.id
-`
-
-type ListFileRightsBlockersParams struct {
-	ProductID string
-	Today     pgtype.Date
-}
-
-// File số của sản phẩm thiếu hồ sơ quyền để bán: chưa có nguồn; hoặc nguồn bên thứ ba thiếu bằng chứng, không có quyền in để bán,
-// hết hạn trước @today, hay có giấy phép bán kèm file mà nguồn không cho phân phối file (như DigitalFile.PublishBlocker của bản .NET).
-func (q *Queries) ListFileRightsBlockers(ctx context.Context, arg ListFileRightsBlockersParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, listFileRightsBlockers, arg.ProductID, arg.Today)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const listPublicPrices = `-- name: ListPublicPrices :many

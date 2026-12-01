@@ -20,6 +20,9 @@ import (
 	"minibox/pkg/currentuser"
 	"minibox/pkg/migrate"
 	"minibox/services/catalog/internal/app"
+	"minibox/services/catalog/internal/app/command"
+	"minibox/services/catalog/internal/integrations/malware"
+	"minibox/services/catalog/internal/integrations/storage"
 )
 
 var adminConnectionString string
@@ -292,6 +295,19 @@ func (client apiClient) productType(id string) productTypeRow {
 // trên role catalog_app; trả server và chuỗi kết nối role migrator để kiểm/chuẩn bị dữ liệu. Dọn khi test xong.
 func startCatalog(t *testing.T) (*httptest.Server, string) {
 	t.Helper()
+	// Kho không tới được: test không chạm upload thật; test upload dùng startCatalogWithStorage với SeaweedFS.
+	objects, err := storage.New(storage.Config{ServiceURL: "http://127.0.0.1:1", AccessKey: "test", SecretKey: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server, migratorConnectionString, _ := startCatalogWithStorage(t, objects)
+	return server, migratorConnectionString
+}
+
+// startCatalogWithStorage chạy catalog trên DB mới đã migrate với kho objects và bộ quét giả (EICAR); trả thêm handler upload
+// để test tự chạy bước kiểm nền (không đợi worker).
+func startCatalogWithStorage(t *testing.T, objects *storage.Storage) (*httptest.Server, string, *command.Uploads) {
+	t.Helper()
 	migratorConnectionString, appConnectionString := pgtest.ServiceDB(t, adminConnectionString, serviceName)
 	for range 2 {
 		if err := migrate.Migrate(context.Background(), migratorConnectionString, serviceName, database.Scripts); err != nil {
@@ -303,13 +319,14 @@ func startCatalog(t *testing.T) (*httptest.Server, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	handler, err := newAPI(pool, fakeAuthenticate)
+	uploads := newUploads(pool, objects, malware.Fake{})
+	handler, err := newAPI(pool, fakeAuthenticate, uploads)
 	if err != nil {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
-	return server, migratorConnectionString
+	return server, migratorConnectionString, uploads
 }
 
 // Service catalog (phần 1: danh mục, bộ sưu tập/thẻ, nhóm sản phẩm) đi trọn đường trên DB đã bootstrap + migrate với role

@@ -156,6 +156,65 @@ var (
 	ErrRevisionNotFound = apperr.New(apperr.NotFound, "Product.RevisionNotFound", "Sản phẩm không có bản sửa đang mở.")
 )
 
+// Lỗi của FileUpload.
+var (
+	// ErrUploadNotFound: không có upload theo id.
+	ErrUploadNotFound = apperr.New(apperr.NotFound, "Upload.NotFound", "Không tìm thấy upload.")
+	// ErrUploadFileNameInvalid: tên file rỗng, quá dài hoặc chứa ký tự điều khiển/dấu phân cách đường dẫn.
+	ErrUploadFileNameInvalid = apperr.New(apperr.Validation, "Upload.FileNameInvalid",
+		fmt.Sprintf("Tên file 1..%d ký tự, không chứa ký tự điều khiển, '/' hay '\\'.", UploadFileNameMaxLength))
+	// ErrUploadPurposeInvalid: mục đích upload lạ.
+	ErrUploadPurposeInvalid = apperr.New(apperr.Validation, "Upload.PurposeInvalid",
+		fmt.Sprintf("Mục đích upload thuộc %s/%s.", UploadPurposePrintFile, UploadPurposeEvidence))
+	// ErrUploadTypeNotAllowed: Content-Type không thuộc loại nhận của mục đích.
+	ErrUploadTypeNotAllowed = apperr.New(apperr.Validation, "Upload.TypeNotAllowed",
+		"Loại file không được nhận: file in STL/3MF/STEP, tệp căn cứ PNG/JPEG/PDF.")
+	// ErrUploadSizeInvalid: dung lượng khai ngoài giới hạn.
+	ErrUploadSizeInvalid = apperr.New(apperr.Validation, "Upload.SizeInvalid", fmt.Sprintf("Dung lượng file 1..%d byte.", UploadMaxBytes))
+	// ErrUploadAlreadyInspected: upload đã có kết quả kiểm, không báo xong lại được.
+	ErrUploadAlreadyInspected = apperr.New(apperr.Conflict, "Upload.AlreadyInspected", "Upload đã được kiểm xong.")
+)
+
+// Lỗi của DigitalFile.
+var (
+	// ErrDigitalFileNotFound: không có file số theo id.
+	ErrDigitalFileNotFound = apperr.New(apperr.NotFound, "DigitalFile.NotFound", "Không tìm thấy file số.")
+	// ErrDigitalFileNameInvalid: tên rỗng hoặc quá dài.
+	ErrDigitalFileNameInvalid = apperr.New(apperr.Validation, "DigitalFile.NameInvalid",
+		fmt.Sprintf("Tên file số 1..%d ký tự.", DigitalFileNameMaxLength))
+	// ErrDigitalFileUploadNotReady: upload không có, không phải file in hoặc chưa đạt kiểm.
+	ErrDigitalFileUploadNotReady = apperr.New(apperr.Validation, "DigitalFile.UploadNotReady",
+		"Phiên bản file phải là file in đã tải lên và đạt kiểm (status 'ready').")
+	// ErrDigitalFileUploadAlreadyUsed: upload đã là nội dung của một phiên bản file.
+	ErrDigitalFileUploadAlreadyUsed = apperr.New(apperr.Conflict, "DigitalFile.UploadAlreadyUsed", "Upload này đã được dùng cho một phiên bản file.")
+	// ErrDigitalFileVariantNotInProduct: biến thể không thuộc sản phẩm.
+	ErrDigitalFileVariantNotInProduct = apperr.New(apperr.Validation, "DigitalFile.VariantNotInProduct", "Biến thể không thuộc sản phẩm.")
+	// ErrFileSourceInvalid: hồ sơ nguồn/giấy phép bán sai (loại, thiếu chủ sở hữu/giấy phép với nguồn bên thứ ba, URL, độ dài).
+	ErrFileSourceInvalid = apperr.New(apperr.Validation, "DigitalFile.SourceInvalid",
+		fmt.Sprintf("Hồ sơ nguồn không hợp lệ: nguồn bên thứ ba cần chủ sở hữu và giấy phép, URL http(s), mỗi trường tối đa %d ký tự.", FileSourceTextMaxLength))
+	// ErrFileEvidenceInvalid: tệp bằng chứng không có, không phải tệp căn cứ đã đạt kiểm hoặc không thuộc người gọi/file.
+	ErrFileEvidenceInvalid = apperr.New(apperr.Validation, "DigitalFile.EvidenceInvalid",
+		"Bằng chứng giấy phép phải là tệp căn cứ đã tải lên và đạt kiểm (status 'ready').")
+	// ErrLicenseBroaderThanSource: giấy phép bán cho người mua nhiều quyền hơn nguồn cấp.
+	ErrLicenseBroaderThanSource = apperr.New(apperr.Validation, "DigitalFile.LicenseBroaderThanSource",
+		"Giấy phép bán kèm file rộng hơn quyền của nguồn (phân phối file, cấp quyền in-bán hoặc chia sẻ lại).")
+	// ErrLicenseNarrowerThanSource: giấy phép bán bỏ điều khoản nguồn bắt buộc giữ (ghi công, chia sẻ tương tự).
+	ErrLicenseNarrowerThanSource = apperr.New(apperr.Validation, "DigitalFile.LicenseNarrowerThanSource",
+		"Giấy phép bán kèm file hẹp hơn trái phép so với giấy phép nguồn (thiếu ghi công hoặc cấm chia sẻ khi nguồn buộc chia sẻ tương tự).")
+)
+
+// Lỗi của ProductGallery.
+var (
+	// ErrProductMediaInvalid: thiếu id media, alt sai (locale, độ dài, thiếu DefaultLocale) hoặc quá nhiều mục.
+	ErrProductMediaInvalid = apperr.New(apperr.Validation, "ProductMedia.MediaInvalid",
+		fmt.Sprintf("Media không hợp lệ: cần id ảnh, tối đa %d mục, alt theo locale có '%s' và tối đa %d ký tự.", GalleryMaxItems, DefaultLocale, MediaAltMaxLength))
+	// ErrProductPreviewInvalid: mã băm asset xem trước không phải SHA-256 hex thường.
+	ErrProductPreviewInvalid = apperr.New(apperr.Validation, "ProductMedia.PreviewInvalid",
+		fmt.Sprintf("Asset xem trước cần SHA-256 hex thường 64 ký tự, tối đa %d mục; không nhận key hay đường dẫn.", GalleryMaxItems))
+	// ErrProductMediaVariantNotInProduct: biến thể không thuộc sản phẩm.
+	ErrProductMediaVariantNotInProduct = apperr.New(apperr.Validation, "ProductMedia.VariantNotInProduct", "Biến thể không thuộc sản phẩm.")
+)
+
 // SubmissionIncomplete trả lỗi Product.SubmissionIncomplete (409) kèm danh sách mã còn thiếu gaps ở Details.
 func SubmissionIncomplete(gaps []string) error {
 	err := apperr.New(apperr.Conflict, "Product.SubmissionIncomplete", "Sản phẩm chưa đủ điều kiện: "+strings.Join(gaps, ", ")+".")

@@ -34,6 +34,9 @@ sql:
       - ../../../../../../database/schemas/catalog/tables/available_stock.sql
       - ../../../../../../database/schemas/catalog/tables/product_gallery.sql
       - ../../../../../../database/schemas/catalog/tables/product_media.sql
+      - ../../../../../../database/schemas/catalog/tables/product_media_alt.sql
+      - ../../../../../../database/schemas/catalog/tables/product_preview.sql
+      - ../../../../../../database/schemas/catalog/tables/file_version.sql
       - ../../../../../../database/schemas/catalog/tables/digital_file.sql
       - ../../../../../../database/schemas/catalog/tables/file_source.sql
       - ../../../../../../database/schemas/catalog/tables/file_sale_license.sql
