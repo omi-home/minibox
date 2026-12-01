@@ -40,6 +40,17 @@ type UnitOfWork interface {
 	Do(ctx context.Context, work func(ctx context.Context) error) error
 }
 
+// EventPublisher ghi sự kiện tích hợp (struct trong contracts) để gửi sau khi transaction commit (outbox); gọi trong
+// UnitOfWork.Do.
+type EventPublisher interface {
+	Publish(ctx context.Context, messageType string, event any) error
+}
+
+// LocaleReplicaWriter ghi đè bản sao một locale của localization (bảng locale_replica) theo Code; gọi trong UnitOfWork.Do.
+type LocaleReplicaWriter interface {
+	Upsert(ctx context.Context, replica domain.LocaleReplicaRecord) error
+}
+
 // CategoryNode là vị trí một danh mục trong cây, đọc khi đã khoá cây; ParentID rỗng = gốc.
 type CategoryNode struct {
 	ID       string

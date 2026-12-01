@@ -74,16 +74,18 @@ services:
       ClamAv__Host: infra-clamav
       OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4317
 
+  # Binary Go (src/backend/go.Dockerfile, #624): đọc DATABASE_URL, RABBITMQ_URL, STORAGE_ACCESS_KEY, STORAGE_SECRET_KEY từ
+  # /run/secrets/<TÊN>; trace OTLP/HTTP (4318).
   backend-catalog:
     <<: *backend
     image: ghcr.io/omi-home/minibox/backend-catalog:${MINIBOX_TAG:-latest}
     environment:
-      Identity__Authority: http://backend-identity:8080
-      # File in (spec §7.1): S3 nội bộ để kiểm/chuyển; PublicUrl = địa chỉ trình duyệt PUT presigned (Caddy route tới SeaweedFS S3).
-      Storage__ServiceUrl: http://infra-seaweedfs:8333
-      Storage__PublicUrl: ${CATALOG_STORAGE_PUBLIC_URL:-}
-      ClamAv__Host: infra-clamav
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4317
+      JWT_ISSUER: http://backend-identity:8080
+      # File in (spec §7.1): S3 nội bộ để kiểm/chuyển; STORAGE_PUBLIC_URL = địa chỉ trình duyệt PUT presigned (Caddy route tới SeaweedFS S3).
+      STORAGE_SERVICE_URL: http://infra-seaweedfs:8333
+      STORAGE_PUBLIC_URL: ${CATALOG_STORAGE_PUBLIC_URL:-}
+      CLAMAV_ADDRESS: infra-clamav:3310
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4318
 
   # BFF Go của app admin (src/backend/go.Dockerfile, #606): Caddy route admin.<domain>/api/* tới đây; giữ phiên (ADMIN_SESSION_KEY
   # từ /run/secrets), gọi identity/localization. Không DB, không RabbitMQ.

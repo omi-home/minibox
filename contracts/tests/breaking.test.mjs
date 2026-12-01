@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { root } from "../../scripts/run.mjs";
 import { breakingErrors, checkAgainst } from "../breaking.mjs";
 
-const catalog = () => JSON.parse(readFileSync(join(root, "contracts", "openapi", "catalog.json"), "utf8"));
+// Fixture JSON: hợp đồng do .NET sinh còn lại (content; catalog chuyển sang YAML spec-first ở #624).
+const catalog = () => JSON.parse(readFileSync(join(root, "contracts", "openapi", "content.json"), "utf8"));
 const withoutLastPath = () => {
   const s = catalog();
   delete s.paths[Object.keys(s.paths).pop()];

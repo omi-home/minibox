@@ -40,3 +40,4 @@ ACL cho `tag:ci` chỉ vào được cổng 22 của homeserver. Node CI là nod
 - Khoá công khai của `DEPLOY_SSH_KEY` thêm vào `/root/.ssh/authorized_keys`. Deploy phải chạy bằng root để đổi chủ file secret sang uid user trong image.
 - Secret ban đầu theo `deploy/<env>/.env.example`. Các file `*.connection`, `*rabbitmq*`, `identity_mfa.key`, `admin_session.key` do `deploy.mjs` tự sinh.
 - Deploy bị ngắt giữa chừng sẽ để lại `/srv/minibox/<env>/deploy.lock`. Xoá file này trước khi chạy lại.
+- Lần đầu deploy bản Go của một service từng chạy .NET (catalog từ #624): migration `NNNN_outbox-inbox.sql` tự chặn nếu outbox/inbox Wolverine còn message, khi đó chạy lại bản .NET tới khi rỗng rồi deploy lại. Sau khi bản Go chạy ổn, xoá queue Wolverine cũ trên RabbitMQ (catalog: `catalog.localization.LocaleChanged.v1`), vì queue này vẫn bind vào exchange fanout và sẽ dồn message mãi.

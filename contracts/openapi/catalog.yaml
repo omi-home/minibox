@@ -1,7 +1,6 @@
 # Hợp đồng HTTP của service catalog bản Go (spec-first, spec §6.5; chuyển từ catalog.json do .NET sinh, giữ nguyên path,
 # tham số và schema). Sửa spec trước rồi `go generate ./...` trong src/backend để sinh lại internal/api/gen.
-# Port theo phần (#608 → #622 → #623 → #624): file này chỉ có route đã port sang Go; catalog.json vẫn là hợp đồng của bản
-# .NET đang chạy tới #624 (lúc đó catalog.json bị xoá và file này đủ mọi route).
+# Port theo phần (#608 → #622 → #623 → #624) đã xong: file này đủ mọi route, catalog.json và bản .NET đã gỡ ở #624.
 # 2.0.0: số nguyên chỉ còn kiểu number của JSON (bản .NET khai thêm "chuỗi số" do ASP.NET tự sinh, không client nào dùng);
 # Idempotency-Key dài 16–128 ký tự (pkg/idempotency, như bản .NET kiểm lúc chạy).
 # Route POST tạo mới bắt buộc header Idempotency-Key (POST chuyển trạng thái dựa vào version như bản .NET); route /admin/*
@@ -18,6 +17,8 @@ tags:
   - name: Products
   - name: Uploads
   - name: Files
+  - name: Search
+  - name: Slugs
 paths:
   /categories:
     get:
@@ -927,8 +928,169 @@ paths:
                 $ref: "#/components/schemas/VariantSupplyView"
         default:
           $ref: "#/components/responses/Problem"
+  /products/{slug}:
+    get:
+      operationId: getPublicProduct
+      tags: [Products]
+      summary: Chi tiết sản phẩm published theo slug hiện hành ở một locale thuộc chuỗi fallback (công khai; chỉ trường hiển thị, không khoá bucket catalog-files).
+      parameters:
+        - $ref: "#/components/parameters/Slug"
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicProductView"
+        default:
+          $ref: "#/components/responses/Problem"
+  /products/{id}/safety:
+    get:
+      operationId: getPublicProductSafety
+      tags: [Products]
+      summary: Cảnh báo của nhóm, thông tin sử dụng và tuyên bố an toàn của sản phẩm published theo locale có fallback (công khai; không lộ tệp căn cứ).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductSafetyView"
+        default:
+          $ref: "#/components/responses/Problem"
+  /search:
+    get:
+      operationId: searchCatalog
+      tags: [Search]
+      summary: Tìm biến thể đang bán theo SKU chính xác → tên chứa cụm tìm (bỏ dấu) → gợi ý gần đúng (pg_trgm); lọc và sắp xếp (công khai). Cần q hoặc categoryId.
+      parameters: &searchParameters
+        - name: q
+          in: query
+          description: Cụm tìm (có/không dấu, hoa/thường); rỗng = chỉ lọc (trang danh mục).
+          schema:
+            type: string
+            maxLength: 100
+        - $ref: "#/components/parameters/Locale"
+        - name: limit
+          in: query
+          description: Số kết quả tối đa; vắng = 20.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 50
+        - name: categoryId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: minPrice
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: maxPrice
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: attributeId
+          in: query
+          description: Thuộc tính lọc, đi cùng attributeValue.
+          schema:
+            type: string
+            format: uuid
+        - name: attributeValue
+          in: query
+          schema:
+            type: string
+            maxLength: 2000
+        - name: inStock
+          in: query
+          description: true = còn hàng có sẵn.
+          schema:
+            type: boolean
+        - name: needsPrint
+          in: query
+          description: true = cần in (made_to_order, stock_then_make).
+          schema:
+            type: boolean
+        - name: hasFile
+          in: query
+          description: true = có file số.
+          schema:
+            type: boolean
+        - name: sort
+          in: query
+          description: Vắng = relevance; SKU khớp chính xác luôn đứng đầu.
+          schema:
+            type: string
+            enum: [relevance, price_asc, price_desc, newest, bestseller, rating]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SearchHit"
+        default:
+          $ref: "#/components/responses/Problem"
+  /search/facets:
+    get:
+      operationId: searchCatalogFacets
+      tags: [Search]
+      summary: Facet đếm biến thể trên đúng tập kết quả của /search cùng tham số (trước khi cắt limit; công khai).
+      parameters: *searchParameters
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchFacets"
+        default:
+          $ref: "#/components/responses/Problem"
+  /slug-redirects/{kind}/{slug}:
+    get:
+      operationId: resolveSlugRedirect
+      tags: [Slugs]
+      summary: Slug hiện hành của đối tượng công khai từng dùng slug cũ (shop redirect 301); 404 nếu slug đang là slug hiện hành, không có trong lịch sử hoặc đối tượng không công khai.
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [product, category, collection, tag]
+        - $ref: "#/components/parameters/Slug"
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocaleSlug"
+        default:
+          $ref: "#/components/responses/Problem"
 components:
   parameters:
+    Slug:
+      name: slug
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
     Id:
       name: id
       in: path
@@ -2147,6 +2309,189 @@ components:
           $ref: "#/components/schemas/FileSourceDto"
         license:
           $ref: "#/components/schemas/SaleLicenseDto"
+    PublicVariantView:
+      type: object
+      required: [id, sku, options, price]
+      properties:
+        id:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/VariantOptionDto"
+        price:
+          description: Giá bán hiện hành (VND); null = chưa đặt giá.
+          type: [integer, "null"]
+          format: int64
+    PublicMediaView:
+      type: object
+      required: [mediaId, variantId, alt]
+      properties:
+        mediaId:
+          type: string
+          format: uuid
+        variantId:
+          description: Biến thể gắn ảnh; null = ảnh chung.
+          type: [string, "null"]
+          format: uuid
+        alt:
+          description: Alt theo chuỗi fallback của locale.
+          type: [string, "null"]
+    LocaleSlug:
+      type: object
+      required: [locale, slug]
+      properties:
+        locale:
+          type: string
+        slug:
+          type: string
+    PublicProductView:
+      type: object
+      required: [id, locale, name, description, slug, seoTitle, seoDescription, categoryId, taxonIds, attributes, variants, media, alternates]
+      properties:
+        id:
+          type: string
+          format: uuid
+        locale:
+          description: Locale của bản dịch đang hiển thị; khác locale yêu cầu là fallback (trang đặt noindex).
+          type: string
+        name:
+          type: string
+        description:
+          description: Nguyên văn, shop phải escape.
+          type: [string, "null"]
+        slug:
+          description: Slug theo locale; khác slug trong URL thì shop chuyển về slug này.
+          type: string
+        seoTitle:
+          type: [string, "null"]
+        seoDescription:
+          type: [string, "null"]
+        categoryId:
+          type: string
+          format: uuid
+        taxonIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        attributes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductAttributeDto"
+        variants:
+          description: Biến thể đang hoạt động.
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicVariantView"
+        media:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicMediaView"
+        alternates:
+          description: Slug ở mọi locale có bản dịch (hreflang).
+          type: array
+          items:
+            $ref: "#/components/schemas/LocaleSlug"
+    SafetyClaimView:
+      type: object
+      required: [kind, statement]
+      properties:
+        kind:
+          type: string
+        statement:
+          type: string
+    ProductSafetyView:
+      type: object
+      required: [warning, usage, claims]
+      properties:
+        warning:
+          description: Cảnh báo chung của nhóm; null = không có.
+          type: [string, "null"]
+        usage:
+          description: Thông tin sử dụng/an toàn; null = không có.
+          type: [string, "null"]
+        claims:
+          type: array
+          items:
+            $ref: "#/components/schemas/SafetyClaimView"
+    SearchHit:
+      type: object
+      required: [variantId, productId, sku, name, match, score, price]
+      properties:
+        variantId:
+          type: string
+          format: uuid
+        productId:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        name:
+          description: Tên theo locale tìm.
+          type: string
+        match:
+          description: sku (SKU khớp chính xác), text (tên chứa cụm tìm hoặc duyệt danh mục), suggestion (gần đúng).
+          type: string
+        score:
+          description: Độ giống tên 0..1.
+          type: number
+          format: float
+        price:
+          type: [integer, "null"]
+          format: int64
+    CategoryFacet:
+      type: object
+      required: [categoryId, count]
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+        count:
+          type: integer
+          format: int32
+    AttributeFacet:
+      type: object
+      required: [attributeId, value, count]
+      properties:
+        attributeId:
+          type: string
+          format: uuid
+        value:
+          type: string
+        count:
+          type: integer
+          format: int32
+    FlagFacets:
+      type: object
+      required: [inStock, needsPrint, hasFile]
+      properties:
+        inStock:
+          type: integer
+          format: int32
+        needsPrint:
+          type: integer
+          format: int32
+        hasFile:
+          type: integer
+          format: int32
+    SearchFacets:
+      type: object
+      required: [categories, attributes, flags]
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryFacet"
+        attributes:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttributeFacet"
+        flags:
+          $ref: "#/components/schemas/FlagFacets"
     Problem:
       type: object
       required: [type, title, status]

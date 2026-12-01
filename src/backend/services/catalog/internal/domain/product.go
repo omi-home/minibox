@@ -81,6 +81,10 @@ var productTransitions = map[string]map[string]string{
 // ProductAggregateType là AggregateType của mọi event của Product.
 const ProductAggregateType = "Product"
 
+// VariantChangedAction là Action của event ghi nhận khi biến thể được tạo, sửa dữ liệu riêng hoặc vô hiệu/kích hoạt lại;
+// Payload là VariantPayload. App phát thêm sự kiện tích hợp catalog.VariantChanged.v1 từ event này.
+const VariantChangedAction = "ProductVariantChanged"
+
 // errProductTypeMismatch là lỗi lập trình: nhóm truyền vào không phải nhóm của sản phẩm.
 var errProductTypeMismatch = errors.New("domain: nhóm không khớp sản phẩm")
 
@@ -631,7 +635,7 @@ func (product *Product) variantIndex(variantID string) int {
 }
 
 func (product *Product) recordVariant(variant Variant) {
-	product.record("ProductVariantChanged", ProductAggregateType, product.id, VariantPayload{ProductID: product.id, VariantID: variant.ID, SKU: variant.SKU,
+	product.record(VariantChangedAction, ProductAggregateType, product.id, VariantPayload{ProductID: product.id, VariantID: variant.ID, SKU: variant.SKU,
 		Options: slices.Clone(variant.Options), Active: variant.Active, VariantData: variant.Data})
 }
 

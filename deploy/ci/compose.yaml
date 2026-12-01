@@ -58,10 +58,13 @@ services:
   backend-catalog:
     extends: { file: apps.yaml, service: backend-catalog }
     container_name: minibox-ci-backend-catalog
-    build: { context: .., dockerfile: src/backend/Dockerfile, args: { SERVICE: catalog, PROJECT: Catalog } }
+    build: { context: .., dockerfile: src/backend/go.Dockerfile, args: { TARGET: services/catalog/cmd/catalog } }
     environment:
-      ConnectionStrings__App: ${CATALOG_APP_CONNECTION:-}
-      ConnectionStrings__RabbitMq: *amqp
+      DATABASE_URL: ${CATALOG_APP_CONNECTION:-}
+      RABBITMQ_URL: *amqp
+      # Smoke không upload: khoá S3 giả chỉ để khởi động (kho chỉ kết nối khi ký URL/kiểm upload).
+      STORAGE_ACCESS_KEY: ci-catalog
+      STORAGE_SECRET_KEY: ci-catalog-secret
 
   bff-admin:
     extends: { file: apps.yaml, service: bff-admin }

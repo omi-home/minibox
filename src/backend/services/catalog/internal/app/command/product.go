@@ -7,6 +7,7 @@ import (
 
 	"minibox/pkg/authz"
 	"minibox/pkg/currentuser"
+	"minibox/services/catalog/contracts"
 	"minibox/services/catalog/internal/app"
 	"minibox/services/catalog/internal/domain"
 )
@@ -101,6 +102,7 @@ type Products struct {
 	taxa       app.TaxonRepository
 	evidence   app.ProductEvidence
 	files      app.DigitalFileRepository
+	events     app.EventPublisher
 	now        app.Clock
 }
 
@@ -114,13 +116,14 @@ type ProductPorts struct {
 	Taxa       app.TaxonRepository
 	Evidence   app.ProductEvidence
 	Files      app.DigitalFileRepository
+	Events     app.EventPublisher
 	Now        app.Clock
 }
 
 // NewProducts ghép handler từ các port (gọi ở cmd/catalog).
 func NewProducts(ports ProductPorts) *Products {
 	return &Products{unitOfWork: ports.UnitOfWork, products: ports.Products, revisions: ports.Revisions, types: ports.Types,
-		categories: ports.Categories, taxa: ports.Taxa, evidence: ports.Evidence, files: ports.Files, now: ports.Now}
+		categories: ports.Categories, taxa: ports.Taxa, evidence: ports.Evidence, files: ports.Files, events: ports.Events, now: ports.Now}
 }
 
 // Create tạo sản phẩm nháp; trả id mới. Lỗi: domain.ErrValidationFailed; authz.ErrForbidden; domain.ErrProductTypeNotFound,
@@ -152,7 +155,7 @@ func (handler *Products) Create(ctx context.Context, input CreateProductInput) (
 			return err
 		}
 		id = product.ID()
-		return writeEvents(ctx, product.PullEvents())
+		return handler.writeProductEvents(ctx, product.PullEvents())
 	})
 	return id, err
 }
@@ -222,7 +225,7 @@ func (handler *Products) SetTaxa(ctx context.Context, input SetProductTaxaInput)
 		if err := handler.products.Update(ctx, product); err != nil {
 			return err
 		}
-		return writeEvents(ctx, product.PullEvents())
+		return handler.writeProductEvents(ctx, product.PullEvents())
 	})
 }
 
@@ -328,6 +331,26 @@ func (handler *Products) ensureSlugsFree(ctx context.Context, product *domain.Pr
 	return nil
 }
 
+// writeProductEvents ghi audit mỗi event của sản phẩm và phát catalog.VariantChanged.v1 qua outbox cho mỗi event biến thể,
+// cùng transaction đang mở ở ctx.
+func (handler *Products) writeProductEvents(ctx context.Context, events []domain.Event) error {
+	if err := writeEvents(ctx, events); err != nil {
+		return err
+	}
+	for _, event := range events {
+		payload, ok := event.Payload.(domain.VariantPayload)
+		if event.Action != domain.VariantChangedAction || !ok {
+			continue
+		}
+		if err := handler.events.Publish(ctx, contracts.VariantChangedType, contracts.VariantChangedV1{VariantID: payload.VariantID,
+			ProductID: payload.ProductID, SKU: payload.SKU, TrackingMode: payload.TrackingMode, Active: payload.Active,
+			WeightGrams: payload.WeightGrams, LengthMm: payload.LengthMm, WidthMm: payload.WidthMm, HeightMm: payload.HeightMm}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // save lưu sản phẩm khi version là phiên bản client đang có, rồi ghi audit.
 func (handler *Products) save(ctx context.Context, product *domain.Product, version int64) error {
 	if product.Version() != version {
@@ -336,7 +359,7 @@ func (handler *Products) save(ctx context.Context, product *domain.Product, vers
 	if err := handler.products.Update(ctx, product); err != nil {
 		return err
 	}
-	return writeEvents(ctx, product.PullEvents())
+	return handler.writeProductEvents(ctx, product.PullEvents())
 }
 
 // stage ghi thay đổi vào bản sửa đang mở của sản phẩm đang bán (mở bản mới nếu chưa có), không đụng bản đang bán.

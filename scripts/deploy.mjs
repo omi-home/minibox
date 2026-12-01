@@ -23,7 +23,7 @@ const readSecret = (dir, file) => {
 };
 
 /** Service backend đã chuyển sang Go (CR #595): binary đọc DATABASE_URL/RABBITMQ_URL, chuỗi kết nối dạng URL của pgx. */
-export const GO_SERVICES = new Set(["identity", "localization"]);
+export const GO_SERVICES = new Set(["identity", "localization", "catalog"]);
 
 /**
  * Chuỗi kết nối PostgreSQL của role `<svc>_<kind>` tới database-postgres trong mạng Compose: URL cho service Go (pgx),

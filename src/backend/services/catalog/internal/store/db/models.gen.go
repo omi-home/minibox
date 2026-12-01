@@ -213,6 +213,12 @@ type ProductSlugHistory struct {
 	ReplacedAt time.Time
 }
 
+type ProductStat struct {
+	ProductID string
+	SoldCount int32
+	Rating    pgtype.Numeric
+}
+
 type ProductStatusHistory struct {
 	ID         string
 	ProductID  string
