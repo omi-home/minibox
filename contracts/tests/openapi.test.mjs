@@ -14,7 +14,7 @@ const services = readdirSync(join(root, "src", "backend", "services"), { withFil
   .filter((svc) => existsSync(join(root, "src", "backend", "services", svc, "src", `Minibox.${svc[0].toUpperCase()}${svc.slice(1)}.Api`)));
 
 test("ac212_1 mỗi service có Api đều có OpenAPI sinh lúc build trong contracts/openapi", () => {
-  assert.ok(services.includes("catalog"));
+  assert.ok(services.includes("content")); // service .NET còn lại (catalog chuyển Go ở #624)
   for (const svc of services) assert.ok(existsSync(join(root, "contracts", "openapi", `${svc}.json`)), `thiếu contracts/openapi/${svc}.json`);
 });
 
