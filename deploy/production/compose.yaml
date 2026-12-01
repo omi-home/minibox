@@ -50,8 +50,8 @@ services:
     container_name: minibox-production-backend-localization
     networks: [default, otel]
     secrets:
-      - { source: localization_app_connection, target: ConnectionStrings__App }
-      - { source: backend_rabbitmq_uri, target: ConnectionStrings__RabbitMq }
+      - { source: localization_app_connection, target: DATABASE_URL }
+      - { source: backend_rabbitmq_uri, target: RABBITMQ_URL }
 
   backend-content:
     extends: { file: apps.yaml, service: backend-content }

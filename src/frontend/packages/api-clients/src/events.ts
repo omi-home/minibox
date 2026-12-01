@@ -1,7 +1,7 @@
 import { connect } from "amqplib";
 import type { MessagesPublished } from "./localization";
 
-/** Exchange fanout mà localization phát `localization.MessagesPublished.v1` (khai cùng tên ở Program.cs của localization). */
+/** Exchange fanout mà localization phát `localization.MessagesPublished.v1` (cùng tên `MessagesPublishedType` ở services/localization/contracts). */
 export const MESSAGES_PUBLISHED_EXCHANGE = "localization.MessagesPublished.v1";
 
 /** Phần của amqplib mà consumer dùng; thay được trong test. */
@@ -21,7 +21,7 @@ type Model = {
 /**
  * Đọc thân message RabbitMQ thành `MessagesPublished`.
  *
- * @param content - Thân message (JSON của `MessagesPublishedV1` do Wolverine phát).
+ * @param content - Thân message (JSON của `MessagesPublishedV1` do outbox của localization phát).
  * @returns Sự kiện; `undefined` nếu không đúng hợp đồng.
  */
 export function parseMessagesPublished(content: Uint8Array): MessagesPublished | undefined {

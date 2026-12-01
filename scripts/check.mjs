@@ -17,6 +17,9 @@ const scriptTestFiles = () =>
     readdirSync(join(root, d)).filter((f) => f.endsWith(".test.mjs")).map((f) => `${d}/${f}`),
   );
 
+/** Service đã chuyển sang Go (có cmd/<svc>): test bằng go test cả module thay vì dotnet test. */
+const isGoService = (svc) => existsSync(join(backend, "services", svc, "cmd"));
+
 const serviceTests = (svc) => {
   const dir = join(backend, "services", svc, "tests");
   if (!existsSync(dir)) return null;
@@ -38,6 +41,8 @@ export function select(files) {
     if (goFile.test(f)) {
       sel.go = true;
       if (!f.endsWith(".go")) referencing(f).forEach((t) => sel.scripts.add(t)); // go.mod, go.Dockerfile có test tĩnh
+    } else if ((m = f.match(/^src\/backend\/services\/([^/]+)\//)) && isGoService(m[1])) {
+      sel.go = true; // sqlc.yaml, queries/*.sql, oapi-codegen.yaml: go generate/codegencheck và test tích hợp của service
     } else if ((m = f.match(/^src\/backend\/services\/([^/]+)\//))) {
       addDotnet(serviceTests(m[1]));
       sel.contracts = true;
@@ -53,7 +58,10 @@ export function select(files) {
     } else if (tests.includes(f)) {
       sel.scripts.add(f);
     } else if (f.startsWith("database/")) {
-      if ((m = f.match(/^database\/schemas\/([^/]+)\//))) addDotnet(serviceTests(m[1]));
+      if ((m = f.match(/^database\/schemas\/([^/]+)\//))) {
+        if (isGoService(m[1]) || f === "database/schemas/go.mod") sel.go = true; // migration nhúng vào binary Go (embed.go)
+        else addDotnet(serviceTests(m[1]));
+      }
       tests.filter((t) => t.startsWith("database/")).forEach((t) => sel.scripts.add(t));
       referencing(f).forEach((t) => sel.scripts.add(t));
     } else if (/^(scripts|deploy|\.github)\//.test(f)) {
@@ -101,7 +109,8 @@ export function ciOutputs(sel) {
     frontend: frontendJob,
     scripts: sel.scripts.size > 0,
     e2e: frontendJob,
-    images: backendJob || frontendJob || sel.deploy,
+    // Image service Go (go.Dockerfile) build từ cả module: đổi Go thì build lại image + smoke.
+    images: backendJob || frontendJob || sel.deploy || sel.go,
   };
 }
 

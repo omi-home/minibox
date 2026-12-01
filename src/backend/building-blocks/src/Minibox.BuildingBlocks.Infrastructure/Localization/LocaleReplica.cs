@@ -16,7 +16,7 @@ namespace Minibox.BuildingBlocks.Infrastructure.Localization;
 /// <param name="SortOrder">Thứ tự hiển thị.</param>
 /// <param name="FallbackCode">Locale rơi về; <c>null</c> = <c>vi</c>.</param>
 /// <remarks>Building block không tham chiếu project service, nên khai lại record và gắn cùng tên message Wolverine với
-/// <c>Minibox.Localization.Contracts.Events.LocaleChangedMessage</c> (test ở localization giữ hai bên khớp).</remarks>
+/// sự kiện <c>localization.LocaleChanged.v1</c> do localization phát (test #604 ở LocaleReplicaTests gửi message như pkg/outbox của Go).</remarks>
 [Wolverine.Attributes.MessageIdentity(LocaleReplicaSetup.LocaleChangedMessageType)]
 public sealed record LocaleChangedMessage(string Code, string Name, bool Enabled, int SortOrder, string? FallbackCode);
 
@@ -121,8 +121,9 @@ public static class LocaleReplicaSetup
     /// <summary>Exchange fanout, durable mà localization phát <c>localization.LocaleChanged.v1</c>.</summary>
     public const string LocaleChangedExchange = "localization.LocaleChanged.v1";
 
-    /// <summary>Tên message Wolverine của sự kiện: tên đầy đủ của <c>LocaleChangedV1</c> ở <c>Minibox.Localization.Contracts</c>.</summary>
-    public const string LocaleChangedMessageType = "Minibox.Localization.Contracts.Events.LocaleChangedV1";
+    /// <summary>Tên message Wolverine của sự kiện: trùng tên sự kiện, vì localization (Go, #604) gửi qua pkg/outbox với
+    /// thuộc tính AMQP <c>type</c> = tên sự kiện, không có header Wolverine.</summary>
+    public const string LocaleChangedMessageType = LocaleChangedExchange;
 
     /// <summary>Đăng ký <see cref="ILocaleReplica"/> và <see cref="ILocaleReplicaWriter"/> trên DbContext của service.</summary>
     /// <typeparam name="TContext">DbContext đã áp <see cref="LocaleReplicaConfiguration"/> trong <c>OnModelCreating</c>.</typeparam>

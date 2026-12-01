@@ -93,7 +93,7 @@ test("ac217_1 compose ci: image app build tại chỗ từ Dockerfile, chỉ adm
   const c = JSON.parse(execFileSync("docker", [...composeArgs("ci"), "config", "--format", "json"], { cwd: root, encoding: "utf8" }));
   assert.equal(c.name, "minibox-ci");
   for (const svc of ["backend-identity", "backend-localization", "backend-catalog", "backend-content", "frontend-admin", "frontend-shop"]) {
-    assert.match(c.services[svc].build?.dockerfile ?? "", /src\/(backend|frontend)\/Dockerfile$/, svc);
+    assert.match(c.services[svc].build?.dockerfile ?? "", /src\/(backend|frontend)\/(go\.)?Dockerfile$/, svc);
     assert.ok(c.services[svc].healthcheck?.test, `${svc} thiếu healthcheck`);
   }
   const published = Object.entries(c.services).filter(([, s]) => s.ports?.length).map(([n, s]) => [n, s.ports.map((p) => p.host_ip)]);

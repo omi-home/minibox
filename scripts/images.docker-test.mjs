@@ -1,4 +1,4 @@
-// Build image app (src/backend/Dockerfile, src/frontend/Dockerfile) và kiểm nội dung. Cần Docker; chạy ở job CI `images`
+// Build image app (src/backend/Dockerfile, src/backend/go.Dockerfile, src/frontend/Dockerfile) và kiểm nội dung. Cần Docker; chạy ở job CI `images`
 // (node --test scripts/images.docker-test.mjs), không nằm trong scripts/*.test.mjs vì build 4 image tốn vài phút.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -13,7 +13,20 @@ const build = (name, dockerfile, args) => {
   return tag;
 };
 
-for (const [svc, project] of [["identity", "Identity"], ["localization", "Localization"], ["catalog", "Catalog"], ["content", "Content"]]) {
+// Service Go (CR #595): image chung go.Dockerfile, TARGET = gói main của service.
+for (const svc of ["localization"]) {
+  test(`#604 image Go backend-${svc}: user không phải root, binary tĩnh, health check, thiếu cấu hình thì dừng`, () => {
+    const image = build(`backend-${svc}`, "src/backend/go.Dockerfile", { TARGET: `services/${svc}/cmd/${svc}` });
+    assert.notEqual(inImage(image, "id -u"), "0");
+    assert.equal(inImage(image, "ls /app"), "app");
+    assert.match(docker(["image", "inspect", "-f", "{{json .Config.Healthcheck}}", image]), /health\/ready/);
+    let out = "";
+    try { docker(["run", "--rm", image]); } catch (e) { out = `${e.stdout}${e.stderr}`; }
+    assert.match(out, /thiếu cấu hình DATABASE_URL/);
+  });
+}
+
+for (const [svc, project] of [["identity", "Identity"], ["catalog", "Catalog"], ["content", "Content"]]) {
   test(`ac220_1 image backend-${svc}: user không phải root, không XML doc/pdb, health check`, () => {
     const image = build(`backend-${svc}`, "src/backend/Dockerfile", { SERVICE: svc, PROJECT: project });
     assert.notEqual(inImage(image, "id -u"), "0");

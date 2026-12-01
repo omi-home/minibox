@@ -28,9 +28,9 @@ test("#539 building-blocks/props backend → dotnet test cả solution", () => {
 });
 
 test("#539 migration database/schemas/<svc> → test service đó + database/tests", () => {
-  const sel = select(["database/schemas/localization/0002_x.sql"]);
+  const sel = select(["database/schemas/identity/0002_x.sql"]);
   const all = cmds(checkSteps(sel));
-  assert.ok(all.some((c) => c.includes("services/localization/tests/")));
+  assert.ok(all.some((c) => c.includes("services/identity/tests/")));
   assert.ok(all.some((c) => c.startsWith("node --test") && c.includes("database/tests/seed.test.mjs")));
   assert.equal(ciOutputs(sel).backend, true);
   assert.equal(ciOutputs(sel).scripts, true);
@@ -106,7 +106,7 @@ test("#598 file Go (kể cả trong thư mục service .NET) → go vet + go tes
     const all = cmds(checkSteps(sel));
     assert.ok(all.includes("go vet ./...") && all.includes("go test ./..."), `${f}: ${all.join(" | ")}`);
     assert.ok(!all.some((c) => c.startsWith("dotnet")), `${f}: ${all.join(" | ")}`);
-    assert.deepEqual(ciOutputs(sel), { backend: false, go: true, frontend: false, scripts: f.endsWith("go.mod"), e2e: false, images: false }, f);
+    assert.deepEqual(ciOutputs(sel), { backend: false, go: true, frontend: false, scripts: f.endsWith("go.mod"), e2e: false, images: true }, f); // image Go build từ cả module (#604)
   }
 });
 
@@ -114,4 +114,15 @@ test("#598 go.Dockerfile → test tĩnh của Dockerfile Go, CI chạy job go", 
   const sel = select(["src/backend/go.Dockerfile"]);
   assert.ok(cmds(checkSteps(sel)).some((c) => c.startsWith("node --test") && c.includes("scripts/backend-go.test.mjs")));
   assert.equal(ciOutputs(sel).go, true);
+});
+
+test("#604 service Go (localization): file trong service hoặc migration của nó → go vet + go test, không dotnet; CI build lại image", () => {
+  for (const f of ["src/backend/services/localization/internal/store/queries/locale.sql", "database/schemas/localization/scripts/migrations/0099_x.sql"]) {
+    const sel = select([f]);
+    const all = cmds(checkSteps(sel));
+    assert.ok(all.includes("go vet ./..."), f);
+    assert.ok(!all.some((c) => c.startsWith("dotnet")), f);
+    assert.equal(ciOutputs(sel).go, true, f);
+    assert.equal(ciOutputs(sel).images, true, f);
+  }
 });

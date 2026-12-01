@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { argon2Sync, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { bootstrap, composePsql, ensurePasswords } from "../database/bootstrap/run.mjs";
+import { connectionString } from "./deploy.mjs";
 import { composeArgs } from "./dev.mjs";
 import { frontend, isMain, root } from "./run.mjs";
 
@@ -24,8 +25,8 @@ export const argon2id = (password, salt = randomBytes(16)) => {
   return `$argon2id$v=19$m=19456,t=2,p=1$${b64(salt)}$${b64(hash)}`;
 };
 
-/** Chuỗi kết nối role `<svc>_app` trong mạng Compose (mật khẩu bootstrap là base64url nên không chèn được tham số Npgsql). */
-const appConnection = (svc, passwords) => `Host=database-postgres;Database=minibox;Username=${svc}_app;Password=${passwords[`${svc}_app`]}`;
+/** Chuỗi kết nối role `<svc>_<kind>` trong mạng Compose (URL cho service Go, dạng Npgsql cho .NET). */
+const appConnection = (svc, passwords, kind = "app") => connectionString(svc, kind, passwords[`${svc}_${kind}`]);
 
 const sh = (cmd, args, { env = {}, input, cwd = root } = {}) => {
   console.log(`\n> ${[cmd, ...args].join(" ")}`);
@@ -53,7 +54,7 @@ export function smoke() {
       CATALOG_APP_CONNECTION: appConnection("catalog", passwords),
       CONTENT_APP_CONNECTION: appConnection("content", passwords) };
     for (const svc of BACKENDS) {
-      const migrator = `Host=database-postgres;Database=minibox;Username=${svc}_migrator;Password=${passwords[`${svc}_migrator`]}`;
+      const migrator = appConnection(svc, passwords, "migrator");
       if (run(["run", "--rm", "--no-deps", "-e", "MINIBOX_MIGRATOR_CONNECTION", `backend-${svc}`, "--migrate"], { MINIBOX_MIGRATOR_CONNECTION: migrator })) return 1;
     }
     const insert = `INSERT INTO identity.account (id, kind, email, password_hash) VALUES ('${randomUUID()}', 'staff', '${email}', '${argon2id(password)}');`;
