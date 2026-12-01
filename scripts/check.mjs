@@ -17,7 +17,8 @@ const scriptTestFiles = () =>
     readdirSync(join(root, d)).filter((f) => f.endsWith(".test.mjs")).map((f) => `${d}/${f}`),
   );
 
-/** Service đã chuyển sang Go (có cmd/<svc>): test bằng go test cả module thay vì dotnet test. */
+/** Service đã có bản Go (có cmd/<svc>): file ngoài src/, tests/ test bằng go test cả module. Service đang port theo phần
+ * còn src/, tests/ của bản .NET: file trong đó vẫn chạy dotnet test. */
 const isGoService = (svc) => existsSync(join(backend, "services", svc, "cmd"));
 
 const serviceTests = (svc) => {
@@ -44,7 +45,7 @@ export function select(files) {
     } else if (goFile.test(f)) {
       sel.go = true;
       if (!f.endsWith(".go")) referencing(f).forEach((t) => sel.scripts.add(t)); // go.mod, go.Dockerfile có test tĩnh
-    } else if ((m = f.match(/^src\/backend\/services\/([^/]+)\//)) && isGoService(m[1])) {
+    } else if ((m = f.match(/^src\/backend\/services\/([^/]+)\/(?!src\/|tests\/)/)) && isGoService(m[1])) {
       sel.go = true; // sqlc.yaml, queries/*.sql, oapi-codegen.yaml: go generate/codegencheck và test tích hợp của service
     } else if ((m = f.match(/^src\/backend\/services\/([^/]+)\//))) {
       addDotnet(serviceTests(m[1]));
@@ -63,7 +64,8 @@ export function select(files) {
     } else if (f.startsWith("database/")) {
       if ((m = f.match(/^database\/schemas\/([^/]+)\//))) {
         if (isGoService(m[1]) || f === "database/schemas/go.mod") sel.go = true; // migration nhúng vào binary Go (embed.go)
-        else addDotnet(serviceTests(m[1]));
+        // Service đang port theo phần (CR #595) còn bản .NET (tests/*.csproj) dùng chung schema: test cả hai.
+        if (!isGoService(m[1]) || serviceTests(m[1])?.length) addDotnet(serviceTests(m[1]));
       }
       tests.filter((t) => t.startsWith("database/")).forEach((t) => sel.scripts.add(t));
       referencing(f).forEach((t) => sel.scripts.add(t));

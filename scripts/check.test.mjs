@@ -32,6 +32,8 @@ test("#539 migration database/schemas/<svc> → test service đó + database/tes
   const all = cmds(checkSteps(sel));
   assert.ok(all.some((c) => c.includes("services/catalog/tests/")));
   assert.ok(all.some((c) => c.startsWith("node --test") && c.includes("database/tests/seed.test.mjs")));
+  // catalog đang port theo phần (#608–#624): có cả bản Go dùng chung schema → chạy cả go test.
+  assert.ok(all.includes("go test ./..."), all.join(" | "));
   assert.equal(ciOutputs(sel).backend, true);
   assert.equal(ciOutputs(sel).scripts, true);
 });
