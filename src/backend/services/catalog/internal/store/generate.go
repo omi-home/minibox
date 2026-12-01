@@ -7,6 +7,9 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"minibox/pkg/uow"
 	"minibox/services/catalog/internal/domain"
@@ -23,6 +26,22 @@ func queriesInTransaction(ctx context.Context) (*db.Queries, error) {
 		return nil, ErrNoTransaction
 	}
 	return db.New(tx), nil
+}
+
+// uniqueViolation là SQLSTATE khi ghi trùng khoá unique.
+const uniqueViolation = "23505"
+
+// writeError trả taken khi err là unique_violation trên constraint (hai lệnh song song cùng lọt bước kiểm trước khi ghi, finding
+// 595.52), ngược lại bọc err với action; err nil trả nil.
+func writeError(err error, constraint string, taken error, action string) error {
+	if err == nil {
+		return nil
+	}
+	var postgresError *pgconn.PgError
+	if errors.As(err, &postgresError) && postgresError.Code == uniqueViolation && postgresError.ConstraintName == constraint {
+		return taken
+	}
+	return fmt.Errorf("store: %s: %w", action, err)
 }
 
 // nullable đổi chuỗi rỗng (quy ước "không có" của domain) thành NULL của cột.

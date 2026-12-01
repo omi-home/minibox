@@ -123,7 +123,7 @@ func writeCategoryChildren(ctx context.Context, queries *db.Queries, category *d
 	for _, text := range category.Translations() {
 		if err := queries.InsertCategoryTranslation(ctx, db.InsertCategoryTranslationParams{CategoryID: category.ID(), Locale: text.Locale,
 			Name: text.Name, Description: nullable(text.Description), Slug: text.Slug}); err != nil {
-			return fmt.Errorf("store: ghi bản dịch danh mục: %w", err)
+			return writeError(err, "category_translation_slug", domain.ErrCategorySlugTaken, "ghi bản dịch danh mục")
 		}
 	}
 	for _, redirect := range category.SlugHistory() {

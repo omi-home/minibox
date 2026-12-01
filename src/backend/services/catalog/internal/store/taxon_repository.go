@@ -102,7 +102,7 @@ func writeTaxonChildren(ctx context.Context, queries *db.Queries, taxon *domain.
 	for _, text := range taxon.Translations() {
 		if err := queries.InsertTaxonTranslation(ctx, db.InsertTaxonTranslationParams{TaxonID: taxon.ID(), Locale: text.Locale,
 			Name: text.Name, Description: nullable(text.Description), Slug: text.Slug}); err != nil {
-			return fmt.Errorf("store: ghi bản dịch taxon: %w", err)
+			return writeError(err, "taxon_translation_slug", domain.ErrTaxonSlugTaken, "ghi bản dịch taxon")
 		}
 	}
 	for _, redirect := range taxon.SlugHistory() {
@@ -112,4 +112,33 @@ func writeTaxonChildren(ctx context.Context, queries *db.Queries, taxon *domain.
 		}
 	}
 	return nil
+}
+
+// CountActive cài app.TaxonRepository: đếm taxon đang hoạt động thuộc kind trong ids.
+func (TaxonRepository) CountActive(ctx context.Context, kind string, ids []string) (int, error) {
+	queries, err := queriesInTransaction(ctx)
+	if err != nil {
+		return 0, err
+	}
+	count, err := queries.CountActiveTaxa(ctx, db.CountActiveTaxaParams{Kind: kind, Ids: ids})
+	if err != nil {
+		return 0, fmt.Errorf("store: đếm taxon: %w", err)
+	}
+	return int(count), nil
+}
+
+// OfKind cài app.TaxonRepository: trả id trong ids là taxon thuộc kind.
+func (TaxonRepository) OfKind(ctx context.Context, kind string, ids []string) ([]string, error) {
+	queries, err := queriesInTransaction(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	found, err := queries.TaxaOfKind(ctx, db.TaxaOfKindParams{Kind: kind, Ids: ids})
+	if err != nil {
+		return nil, fmt.Errorf("store: đọc loại taxon: %w", err)
+	}
+	return found, nil
 }

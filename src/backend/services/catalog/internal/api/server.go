@@ -6,8 +6,10 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
+	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/google/uuid"
 	nethttpmiddleware "github.com/oapi-codegen/nethttp-middleware"
@@ -33,49 +35,78 @@ const public = ""
 // routePermissions khai quyền của từng route (mẫu ServeMux "METHOD /path"); public = công khai. Route không có trong bảng
 // bị chặn 403 (fail-closed); TestMoiRouteCoQuyen bắt route mới quên khai.
 var routePermissions = map[string]string{
-	"GET /categories":                      public,
-	"GET /collections":                     public,
-	"GET /tags":                            public,
-	"GET /admin/categories":                app.PermissionCategoryManage,
-	"POST /admin/categories":               app.PermissionCategoryManage,
-	"PUT /admin/categories/{id}":           app.PermissionCategoryManage,
-	"DELETE /admin/categories/{id}":        app.PermissionCategoryManage,
-	"PUT /admin/categories/{id}/parent":    app.PermissionCategoryManage,
-	"GET /admin/collections":               app.PermissionCollectionManage,
-	"POST /admin/collections":              app.PermissionCollectionManage,
-	"PUT /admin/collections/{id}":          app.PermissionCollectionManage,
-	"DELETE /admin/collections/{id}":       app.PermissionCollectionManage,
-	"GET /admin/tags":                      app.PermissionCollectionManage,
-	"POST /admin/tags":                     app.PermissionCollectionManage,
-	"PUT /admin/tags/{id}":                 app.PermissionCollectionManage,
-	"DELETE /admin/tags/{id}":              app.PermissionCollectionManage,
-	"GET /admin/product-types":             app.PermissionAttributeManage,
-	"POST /admin/product-types":            app.PermissionAttributeManage,
-	"PUT /admin/product-types/{id}":        app.PermissionAttributeManage,
-	"DELETE /admin/product-types/{id}":     app.PermissionAttributeManage,
-	"PUT /admin/product-types/{id}/safety": app.PermissionAttributeManage,
+	"GET /categories":                                       public,
+	"GET /collections":                                      public,
+	"GET /tags":                                             public,
+	"GET /admin/categories":                                 app.PermissionCategoryManage,
+	"POST /admin/categories":                                app.PermissionCategoryManage,
+	"PUT /admin/categories/{id}":                            app.PermissionCategoryManage,
+	"DELETE /admin/categories/{id}":                         app.PermissionCategoryManage,
+	"PUT /admin/categories/{id}/parent":                     app.PermissionCategoryManage,
+	"GET /admin/collections":                                app.PermissionCollectionManage,
+	"POST /admin/collections":                               app.PermissionCollectionManage,
+	"PUT /admin/collections/{id}":                           app.PermissionCollectionManage,
+	"DELETE /admin/collections/{id}":                        app.PermissionCollectionManage,
+	"GET /admin/tags":                                       app.PermissionCollectionManage,
+	"POST /admin/tags":                                      app.PermissionCollectionManage,
+	"PUT /admin/tags/{id}":                                  app.PermissionCollectionManage,
+	"DELETE /admin/tags/{id}":                               app.PermissionCollectionManage,
+	"GET /admin/product-types":                              app.PermissionAttributeManage,
+	"POST /admin/product-types":                             app.PermissionAttributeManage,
+	"PUT /admin/product-types/{id}":                         app.PermissionAttributeManage,
+	"DELETE /admin/product-types/{id}":                      app.PermissionAttributeManage,
+	"PUT /admin/product-types/{id}/safety":                  app.PermissionAttributeManage,
+	"GET /variants/prices":                                  public,
+	"GET /variants/{variantId}/supply":                      public,
+	"POST /admin/products":                                  app.PermissionProductManage,
+	"GET /admin/products/{id}":                              app.PermissionProductManage,
+	"PUT /admin/products/{id}":                              app.PermissionProductManage,
+	"PUT /admin/products/{id}/collections":                  app.PermissionCollectionManage,
+	"PUT /admin/products/{id}/tags":                         app.PermissionCollectionManage,
+	"POST /admin/products/{id}/variants":                    app.PermissionProductManage,
+	"PUT /admin/products/{id}/variants/{variantId}":         app.PermissionProductManage,
+	"PUT /admin/products/{id}/variants/{variantId}/active":  app.PermissionProductManage,
+	"GET /admin/products/{id}/variants/{variantId}/barcode": app.PermissionProductManage,
+	"PUT /admin/products/{id}/variants/{variantId}/price":   app.PermissionPriceWrite,
+	"GET /admin/products/{id}/variants/{variantId}/prices":  app.PermissionPriceWrite,
+	"GET /admin/products/{id}/variants/{variantId}/cost":    app.PermissionPriceWrite,
+	"PUT /admin/products/{id}/variants/{variantId}/cost":    app.PermissionPriceWrite,
+	"GET /admin/products/{id}/status-history":               app.PermissionProductManage,
+	"POST /admin/products/{id}/submit":                      app.PermissionProductSubmit,
+	"POST /admin/products/{id}/review":                      app.PermissionProductApprove,
+	"POST /admin/products/review-batch":                     app.PermissionProductApprove,
+	"GET /admin/products/{id}/revision":                     app.PermissionProductManage,
+	"POST /admin/products/{id}/revision/submit":             app.PermissionProductSubmit,
+	"POST /admin/products/{id}/revision/review":             app.PermissionProductApprove,
+	"GET /admin/products/{id}/safety":                       app.PermissionProductManage,
+	"PUT /admin/products/{id}/safety":                       app.PermissionProductManage,
+}
+
+// Handlers là các handler app mà Server gọi (ghép ở cmd/catalog).
+type Handlers struct {
+	CategoryCommands    *command.Categories
+	TaxonCommands       *command.Taxa
+	ProductTypeCommands *command.ProductTypes
+	ProductCommands     *command.Products
+	CategoryQueries     *query.Categories
+	TaxonQueries        *query.Taxa
+	ProductTypeQueries  *query.ProductTypes
+	ProductQueries      *query.Products
 }
 
 // Server cài gen.StrictServerInterface bằng các handler của app.
 type Server struct {
-	categoryCommands    *command.Categories
-	taxonCommands       *command.Taxa
-	productTypeCommands *command.ProductTypes
-	categoryQueries     *query.Categories
-	taxonQueries        *query.Taxa
-	productTypeQueries  *query.ProductTypes
+	handlers Handlers
 }
 
 // NewServer ghép Server từ handler app (gọi ở cmd/catalog).
-func NewServer(categoryCommands *command.Categories, taxonCommands *command.Taxa, productTypeCommands *command.ProductTypes,
-	categoryQueries *query.Categories, taxonQueries *query.Taxa, productTypeQueries *query.ProductTypes) *Server {
-	return &Server{categoryCommands: categoryCommands, taxonCommands: taxonCommands, productTypeCommands: productTypeCommands,
-		categoryQueries: categoryQueries, taxonQueries: taxonQueries, productTypeQueries: productTypeQueries}
+func NewServer(handlers Handlers) *Server {
+	return &Server{handlers: handlers}
 }
 
 // Handler trả http.Handler của API. Mỗi route chạy theo thứ tự cố định: httpx.Guard(authz.Permission(quyền của route), bỏ
-// qua với route công khai) → idempotency.Middleware (route POST tạo mới, cùng unitOfWork với handler; như bản .NET, PUT/DELETE
-// dựa vào version) → validate request theo OpenAPI → handler. Recover, OpenTelemetry và authn bọc ngoài ở cmd/catalog.
+// qua với route công khai) → idempotency.Middleware (route khai header Idempotency-Key trong spec, tức POST tạo mới; cùng
+// unitOfWork với handler; như bản .NET, route sửa/chuyển trạng thái dựa vào version) → validate request theo OpenAPI → handler. Recover, OpenTelemetry và authn bọc ngoài ở cmd/catalog.
 // Middleware của từng route dựng một lần ở đây, không dựng lại mỗi request (finding 595.36).
 func (server *Server) Handler(unitOfWork *uow.UnitOfWork) (http.Handler, error) {
 	spec, err := gen.GetSwagger()
@@ -120,6 +151,18 @@ func (server *Server) Handler(unitOfWork *uow.UnitOfWork) (http.Handler, error) 
 		Middlewares:      []gen.MiddlewareFunc{route},
 		ErrorHandlerFunc: writeRequestInvalid,
 	}), nil
+}
+
+// requiresIdempotencyKey báo operation của pattern ("METHOD /path") khai header Idempotency-Key trong spec.
+func requiresIdempotencyKey(spec *openapi3.T, pattern string) bool {
+	method, path, _ := strings.Cut(pattern, " ")
+	item := spec.Paths.Value(path)
+	if item == nil || item.GetOperation(method) == nil {
+		return false
+	}
+	return slices.ContainsFunc(item.GetOperation(method).Parameters, func(parameter *openapi3.ParameterRef) bool {
+		return parameter.Value != nil && parameter.Value.In == openapi3.ParameterInHeader && parameter.Value.Name == idempotency.HeaderName
+	})
 }
 
 // writeRequestInvalid trả 400 ErrRequestInvalid kèm mô tả lỗi kiểm hợp đồng (chỉ nói về request của chính client).
@@ -255,7 +298,7 @@ func toLocalizedTexts(items []gen.LocalizedTextDto) []domain.LocalizedText {
 
 // GetCategoryTree cài GET /categories.
 func (server *Server) GetCategoryTree(ctx context.Context, request gen.GetCategoryTreeRequestObject) (gen.GetCategoryTreeResponseObject, error) {
-	tree, err := server.categoryQueries.Tree(ctx, localeOrDefault(request.Params.Locale))
+	tree, err := server.handlers.CategoryQueries.Tree(ctx, localeOrDefault(request.Params.Locale))
 	if err != nil {
 		return nil, err
 	}
@@ -285,7 +328,7 @@ func categoryTreeNodes(tree []query.CategoryTreeNode) ([]gen.CategoryTreeNode, e
 
 // ListCategoryTree cài GET /admin/categories.
 func (server *Server) ListCategoryTree(ctx context.Context, _ gen.ListCategoryTreeRequestObject) (gen.ListCategoryTreeResponseObject, error) {
-	tree, err := server.categoryQueries.AdminTree(ctx)
+	tree, err := server.handlers.CategoryQueries.AdminTree(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -319,7 +362,7 @@ func categoryAdminNodes(tree []query.CategoryAdminNode) ([]gen.CategoryAdminNode
 
 // CreateCategory cài POST /admin/categories.
 func (server *Server) CreateCategory(ctx context.Context, request gen.CreateCategoryRequestObject) (gen.CreateCategoryResponseObject, error) {
-	id, err := server.categoryCommands.Create(ctx, command.CreateCategoryInput{ParentID: idOf(request.Body.ParentId), SortOrder: request.Body.SortOrder,
+	id, err := server.handlers.CategoryCommands.Create(ctx, command.CreateCategoryInput{ParentID: idOf(request.Body.ParentId), SortOrder: request.Body.SortOrder,
 		Translations: toTranslations(request.Body.Translations)})
 	if err != nil {
 		return nil, err
@@ -329,7 +372,7 @@ func (server *Server) CreateCategory(ctx context.Context, request gen.CreateCate
 
 // UpdateCategory cài PUT /admin/categories/{id}.
 func (server *Server) UpdateCategory(ctx context.Context, request gen.UpdateCategoryRequestObject) (gen.UpdateCategoryResponseObject, error) {
-	err := server.categoryCommands.Update(ctx, command.UpdateCategoryInput{ID: request.Id.String(), SortOrder: request.Body.SortOrder,
+	err := server.handlers.CategoryCommands.Update(ctx, command.UpdateCategoryInput{ID: request.Id.String(), SortOrder: request.Body.SortOrder,
 		Translations: toTranslations(request.Body.Translations), Version: request.Body.Version})
 	if err != nil {
 		return nil, err
@@ -339,7 +382,7 @@ func (server *Server) UpdateCategory(ctx context.Context, request gen.UpdateCate
 
 // MoveCategory cài PUT /admin/categories/{id}/parent.
 func (server *Server) MoveCategory(ctx context.Context, request gen.MoveCategoryRequestObject) (gen.MoveCategoryResponseObject, error) {
-	err := server.categoryCommands.Move(ctx, command.MoveCategoryInput{ID: request.Id.String(), ParentID: idOf(request.Body.ParentId), Version: request.Body.Version})
+	err := server.handlers.CategoryCommands.Move(ctx, command.MoveCategoryInput{ID: request.Id.String(), ParentID: idOf(request.Body.ParentId), Version: request.Body.Version})
 	if err != nil {
 		return nil, err
 	}
@@ -348,7 +391,7 @@ func (server *Server) MoveCategory(ctx context.Context, request gen.MoveCategory
 
 // ArchiveCategory cài DELETE /admin/categories/{id}.
 func (server *Server) ArchiveCategory(ctx context.Context, request gen.ArchiveCategoryRequestObject) (gen.ArchiveCategoryResponseObject, error) {
-	if err := server.categoryCommands.Archive(ctx, command.ArchiveCategoryInput{ID: request.Id.String(), Version: request.Params.Version}); err != nil {
+	if err := server.handlers.CategoryCommands.Archive(ctx, command.ArchiveCategoryInput{ID: request.Id.String(), Version: request.Params.Version}); err != nil {
 		return nil, err
 	}
 	return gen.ArchiveCategory204Response{}, nil
@@ -357,7 +400,7 @@ func (server *Server) ArchiveCategory(ctx context.Context, request gen.ArchiveCa
 // ---- Bộ sưu tập và thẻ: hai bộ route cùng handler theo loại ----
 
 func (server *Server) publicTaxa(ctx context.Context, kind string, locale *string) (gen.TaxonViewsJSONResponse, error) {
-	views, err := server.taxonQueries.Public(ctx, kind, localeOrDefault(locale))
+	views, err := server.handlers.TaxonQueries.Public(ctx, kind, localeOrDefault(locale))
 	if err != nil {
 		return nil, err
 	}
@@ -373,7 +416,7 @@ func (server *Server) publicTaxa(ctx context.Context, kind string, locale *strin
 }
 
 func (server *Server) adminTaxa(ctx context.Context, kind string) (gen.TaxonAdminRowsJSONResponse, error) {
-	rows, err := server.taxonQueries.Admin(ctx, kind)
+	rows, err := server.handlers.TaxonQueries.Admin(ctx, kind)
 	if err != nil {
 		return nil, err
 	}
@@ -390,17 +433,17 @@ func (server *Server) adminTaxa(ctx context.Context, kind string) (gen.TaxonAdmi
 }
 
 func (server *Server) createTaxon(ctx context.Context, kind string, body *gen.CreateTaxonRequest) (gen.CreatedIdJSONResponse, error) {
-	id, err := server.taxonCommands.Create(ctx, command.CreateTaxonInput{Kind: kind, SortOrder: body.SortOrder, Translations: toTranslations(body.Translations)})
+	id, err := server.handlers.TaxonCommands.Create(ctx, command.CreateTaxonInput{Kind: kind, SortOrder: body.SortOrder, Translations: toTranslations(body.Translations)})
 	return gen.CreatedIdJSONResponse(id), err
 }
 
 func (server *Server) updateTaxon(ctx context.Context, kind string, id uuid.UUID, body *gen.UpdateTaxonRequest) error {
-	return server.taxonCommands.Update(ctx, command.UpdateTaxonInput{Kind: kind, ID: id.String(), SortOrder: body.SortOrder,
+	return server.handlers.TaxonCommands.Update(ctx, command.UpdateTaxonInput{Kind: kind, ID: id.String(), SortOrder: body.SortOrder,
 		Translations: toTranslations(body.Translations), Version: body.Version})
 }
 
 func (server *Server) archiveTaxon(ctx context.Context, kind string, id uuid.UUID, version int64) error {
-	return server.taxonCommands.Archive(ctx, command.ArchiveTaxonInput{Kind: kind, ID: id.String(), Version: version})
+	return server.handlers.TaxonCommands.Archive(ctx, command.ArchiveTaxonInput{Kind: kind, ID: id.String(), Version: version})
 }
 
 // GetCollections cài GET /collections.
@@ -493,7 +536,7 @@ func (server *Server) ArchiveTag(ctx context.Context, request gen.ArchiveTagRequ
 
 // ListProductTypes cài GET /admin/product-types.
 func (server *Server) ListProductTypes(ctx context.Context, _ gen.ListProductTypesRequestObject) (gen.ListProductTypesResponseObject, error) {
-	rows, err := server.productTypeQueries.Admin(ctx)
+	rows, err := server.handlers.ProductTypeQueries.Admin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -532,7 +575,7 @@ func (server *Server) ListProductTypes(ctx context.Context, _ gen.ListProductTyp
 
 // CreateProductType cài POST /admin/product-types.
 func (server *Server) CreateProductType(ctx context.Context, request gen.CreateProductTypeRequestObject) (gen.CreateProductTypeResponseObject, error) {
-	id, err := server.productTypeCommands.Create(ctx, command.CreateProductTypeInput{Code: request.Body.Code, SortOrder: request.Body.SortOrder,
+	id, err := server.handlers.ProductTypeCommands.Create(ctx, command.CreateProductTypeInput{Code: request.Body.Code, SortOrder: request.Body.SortOrder,
 		Names: toLabels(request.Body.Names), Attributes: toAttributeSpecs(request.Body.Attributes)})
 	if err != nil {
 		return nil, err
@@ -542,7 +585,7 @@ func (server *Server) CreateProductType(ctx context.Context, request gen.CreateP
 
 // UpdateProductType cài PUT /admin/product-types/{id}.
 func (server *Server) UpdateProductType(ctx context.Context, request gen.UpdateProductTypeRequestObject) (gen.UpdateProductTypeResponseObject, error) {
-	err := server.productTypeCommands.Update(ctx, command.UpdateProductTypeInput{ID: request.Id.String(), SortOrder: request.Body.SortOrder,
+	err := server.handlers.ProductTypeCommands.Update(ctx, command.UpdateProductTypeInput{ID: request.Id.String(), SortOrder: request.Body.SortOrder,
 		Names: toLabels(request.Body.Names), Attributes: toAttributeSpecs(request.Body.Attributes), Version: request.Body.Version})
 	if err != nil {
 		return nil, err
@@ -552,7 +595,7 @@ func (server *Server) UpdateProductType(ctx context.Context, request gen.UpdateP
 
 // SetProductTypeSafety cài PUT /admin/product-types/{id}/safety.
 func (server *Server) SetProductTypeSafety(ctx context.Context, request gen.SetProductTypeSafetyRequestObject) (gen.SetProductTypeSafetyResponseObject, error) {
-	err := server.productTypeCommands.SetSafety(ctx, command.SetProductTypeSafetyInput{ID: request.Id.String(), RequiresSafetyInfo: request.Body.RequiresSafetyInfo,
+	err := server.handlers.ProductTypeCommands.SetSafety(ctx, command.SetProductTypeSafetyInput{ID: request.Id.String(), RequiresSafetyInfo: request.Body.RequiresSafetyInfo,
 		Warnings: toLocalizedTexts(request.Body.Warnings), Version: request.Body.Version})
 	if err != nil {
 		return nil, err
@@ -562,7 +605,7 @@ func (server *Server) SetProductTypeSafety(ctx context.Context, request gen.SetP
 
 // ArchiveProductType cài DELETE /admin/product-types/{id}.
 func (server *Server) ArchiveProductType(ctx context.Context, request gen.ArchiveProductTypeRequestObject) (gen.ArchiveProductTypeResponseObject, error) {
-	if err := server.productTypeCommands.Archive(ctx, command.ArchiveProductTypeInput{ID: request.Id.String(), Version: request.Params.Version}); err != nil {
+	if err := server.handlers.ProductTypeCommands.Archive(ctx, command.ArchiveProductTypeInput{ID: request.Id.String(), Version: request.Params.Version}); err != nil {
 		return nil, err
 	}
 	return gen.ArchiveProductType204Response{}, nil

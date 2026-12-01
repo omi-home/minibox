@@ -12,15 +12,45 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for GetVariantBarcodeParamsKind.
+const (
+	Code128 GetVariantBarcodeParamsKind = "code128"
+	Qr      GetVariantBarcodeParamsKind = "qr"
+)
+
+// Valid indicates whether the value is a known member of the GetVariantBarcodeParamsKind enum.
+func (e GetVariantBarcodeParamsKind) Valid() bool {
+	switch e {
+	case Code128:
+		return true
+	case Qr:
+		return true
+	default:
+		return false
+	}
+}
+
+// AddVariantRequest defines model for AddVariantRequest.
+type AddVariantRequest struct {
+	Data    VariantDataDto     `json:"data"`
+	Options []VariantOptionDto `json:"options"`
+
+	// Sku 1..64 ký tự chữ/số ASCII, '.', '_', '-', bắt đầu bằng chữ hoặc số; lưu chữ hoa.
+	Sku     string `json:"sku"`
+	Version int64  `json:"version"`
+}
 
 // AttributeDto defines model for AttributeDto.
 type AttributeDto struct {
@@ -87,6 +117,14 @@ type CreateCategoryRequest struct {
 	Translations []CategoryTranslationDto `json:"translations"`
 }
 
+// CreateProductRequest defines model for CreateProductRequest.
+type CreateProductRequest struct {
+	Attributes    []ProductAttributeDto   `json:"attributes"`
+	CategoryId    openapi_types.UUID      `json:"categoryId"`
+	ProductTypeId openapi_types.UUID      `json:"productTypeId"`
+	Translations  []ProductTranslationDto `json:"translations"`
+}
+
 // CreateProductTypeRequest defines model for CreateProductTypeRequest.
 type CreateProductTypeRequest struct {
 	Attributes []AttributeDto `json:"attributes"`
@@ -120,6 +158,15 @@ type MoveCategoryRequest struct {
 	Version  int64               `json:"version"`
 }
 
+// PriceDiff defines model for PriceDiff.
+type PriceDiff struct {
+	// Current Giá đang bán; null = chưa có giá.
+	Current   *int64             `json:"current"`
+	Proposed  int64              `json:"proposed"`
+	Sku       string             `json:"sku"`
+	VariantId openapi_types.UUID `json:"variantId"`
+}
+
 // Problem defines model for Problem.
 type Problem struct {
 	Code   *string   `json:"code,omitempty"`
@@ -128,6 +175,74 @@ type Problem struct {
 	Status int       `json:"status"`
 	Title  string    `json:"title"`
 	Type   string    `json:"type"`
+}
+
+// ProductAdminDetail defines model for ProductAdminDetail.
+type ProductAdminDetail struct {
+	Attributes    []ProductAttributeDto `json:"attributes"`
+	CategoryId    openapi_types.UUID    `json:"categoryId"`
+	Id            openapi_types.UUID    `json:"id"`
+	ProductTypeId openapi_types.UUID    `json:"productTypeId"`
+
+	// Status draft, in_review, published, rejected, paused, archived.
+	Status       string                  `json:"status"`
+	TaxonIds     []openapi_types.UUID    `json:"taxonIds"`
+	Translations []ProductTranslationDto `json:"translations"`
+	Variants     []ProductVariantDto     `json:"variants"`
+	Version      int64                   `json:"version"`
+}
+
+// ProductAttributeDto defines model for ProductAttributeDto.
+type ProductAttributeDto struct {
+	Code string `json:"code"`
+
+	// Values Một giá trị, trừ multi_select (một hoặc nhiều mã cho phép). Number trả dạng chuẩn hoá (bỏ số 0 thừa).
+	Values []string `json:"values"`
+}
+
+// ProductRevisionDiff defines model for ProductRevisionDiff.
+type ProductRevisionDiff struct {
+	CreatedBy    string             `json:"createdBy"`
+	Id           openapi_types.UUID `json:"id"`
+	Prices       []PriceDiff        `json:"prices"`
+	RejectReason *string            `json:"rejectReason"`
+
+	// Safety Khác biệt hồ sơ an toàn; null = bản sửa không đổi hồ sơ an toàn.
+	Safety *SafetyDiff `json:"safety"`
+
+	// Status draft, in_review, rejected.
+	Status  string `json:"status"`
+	Version int64  `json:"version"`
+}
+
+// ProductSafetyAdminView defines model for ProductSafetyAdminView.
+type ProductSafetyAdminView struct {
+	Claims             []SafetyClaimDto   `json:"claims"`
+	RequiresSafetyInfo bool               `json:"requiresSafetyInfo"`
+	Usage              []LocalizedTextDto `json:"usage"`
+	Warnings           []LocalizedTextDto `json:"warnings"`
+}
+
+// ProductStatusChangeRow defines model for ProductStatusChangeRow.
+type ProductStatusChangeRow struct {
+	Actor      string    `json:"actor"`
+	ChangedAt  time.Time `json:"changedAt"`
+	FromStatus string    `json:"fromStatus"`
+	Reason     *string   `json:"reason"`
+	ToStatus   string    `json:"toStatus"`
+}
+
+// ProductTranslationDto defines model for ProductTranslationDto.
+type ProductTranslationDto struct {
+	// Description Mô tả; null hoặc vắng = không có.
+	Description    *string `json:"description"`
+	Locale         string  `json:"locale"`
+	Name           string  `json:"name"`
+	SeoDescription *string `json:"seoDescription"`
+
+	// SeoTitle Tiêu đề SEO; null hoặc vắng = dùng tên.
+	SeoTitle *string `json:"seoTitle"`
+	Slug     string  `json:"slug"`
 }
 
 // ProductTypeAdminRow defines model for ProductTypeAdminRow.
@@ -162,11 +277,114 @@ type ProductTypeValueRow struct {
 	Labels []LabelDto         `json:"labels"`
 }
 
+// ProductVariantDto defines model for ProductVariantDto.
+type ProductVariantDto struct {
+	Active  bool               `json:"active"`
+	Data    VariantDataDto     `json:"data"`
+	Id      openapi_types.UUID `json:"id"`
+	Options []VariantOptionDto `json:"options"`
+
+	// Price Giá bán hiện hành (VND); null = chưa đặt giá.
+	Price *int64 `json:"price"`
+	Sku   string `json:"sku"`
+}
+
+// ReviewItem defines model for ReviewItem.
+type ReviewItem struct {
+	ProductId openapi_types.UUID `json:"productId"`
+	Version   int64              `json:"version"`
+}
+
+// ReviewItemResult defines model for ReviewItemResult.
+type ReviewItemResult struct {
+	// Code Mã lỗi ổn định; null khi thành công.
+	Code      *string            `json:"code"`
+	Details   *[]string          `json:"details"`
+	Message   *string            `json:"message"`
+	ProductId openapi_types.UUID `json:"productId"`
+	Succeeded bool               `json:"succeeded"`
+}
+
+// ReviewProductRequest defines model for ReviewProductRequest.
+type ReviewProductRequest struct {
+	// Action Sản phẩm approve, reject, pause, resume, archive; bản sửa approve, reject.
+	Action string `json:"action"`
+
+	// Reason Lý do (bắt buộc với reject/pause, tối đa 1000 ký tự); null hoặc vắng = không có.
+	Reason  *string `json:"reason"`
+	Version int64   `json:"version"`
+}
+
+// ReviewProductsRequest defines model for ReviewProductsRequest.
+type ReviewProductsRequest struct {
+	Action string `json:"action"`
+
+	// Items 1..100 sản phẩm, không lặp.
+	Items  []ReviewItem `json:"items"`
+	Reason *string      `json:"reason"`
+}
+
+// SafetyClaimDto defines model for SafetyClaimDto.
+type SafetyClaimDto struct {
+	// EvidenceUploadId Upload tệp căn cứ (purpose evidence) đã đạt kiểm.
+	EvidenceUploadId openapi_types.UUID `json:"evidenceUploadId"`
+
+	// Kind aquatic_safety, material.
+	Kind       string             `json:"kind"`
+	Statements []LocalizedTextDto `json:"statements"`
+}
+
+// SafetyDiff Khác biệt hồ sơ an toàn; null = bản sửa không đổi hồ sơ an toàn.
+type SafetyDiff struct {
+	CurrentClaims  []SafetyClaimDto   `json:"currentClaims"`
+	CurrentUsage   []LocalizedTextDto `json:"currentUsage"`
+	ProposedClaims []SafetyClaimDto   `json:"proposedClaims"`
+	ProposedUsage  []LocalizedTextDto `json:"proposedUsage"`
+}
+
+// SetProductSafetyRequest defines model for SetProductSafetyRequest.
+type SetProductSafetyRequest struct {
+	Claims  []SafetyClaimDto   `json:"claims"`
+	Usage   []LocalizedTextDto `json:"usage"`
+	Version int64              `json:"version"`
+}
+
+// SetProductTaxaRequest defines model for SetProductTaxaRequest.
+type SetProductTaxaRequest struct {
+	// Ids Trọn danh sách bộ sưu tập (hoặc thẻ) mới, tối đa 100; trùng được bỏ.
+	Ids []openapi_types.UUID `json:"ids"`
+}
+
 // SetProductTypeSafetyRequest defines model for SetProductTypeSafetyRequest.
 type SetProductTypeSafetyRequest struct {
 	RequiresSafetyInfo bool               `json:"requiresSafetyInfo"`
 	Version            int64              `json:"version"`
 	Warnings           []LocalizedTextDto `json:"warnings"`
+}
+
+// SetVariantActiveRequest defines model for SetVariantActiveRequest.
+type SetVariantActiveRequest struct {
+	Active  bool  `json:"active"`
+	Version int64 `json:"version"`
+}
+
+// SetVariantCostRequest defines model for SetVariantCostRequest.
+type SetVariantCostRequest struct {
+	Labor          int64 `json:"labor"`
+	Machine        int64 `json:"machine"`
+	Material       int64 `json:"material"`
+	Packaging      int64 `json:"packaging"`
+	Parts          int64 `json:"parts"`
+	PostProcessing int64 `json:"postProcessing"`
+	Version        int64 `json:"version"`
+	Waste          int64 `json:"waste"`
+}
+
+// SetVariantPriceRequest defines model for SetVariantPriceRequest.
+type SetVariantPriceRequest struct {
+	// Price Giá bán VND, 1..1000000000000.
+	Price   int64 `json:"price"`
+	Version int64 `json:"version"`
 }
 
 // TaxonAdminRow defines model for TaxonAdminRow.
@@ -205,6 +423,15 @@ type UpdateCategoryRequest struct {
 	Version      int64                    `json:"version"`
 }
 
+// UpdateProductRequest defines model for UpdateProductRequest.
+type UpdateProductRequest struct {
+	Attributes    []ProductAttributeDto   `json:"attributes"`
+	CategoryId    openapi_types.UUID      `json:"categoryId"`
+	ProductTypeId openapi_types.UUID      `json:"productTypeId"`
+	Translations  []ProductTranslationDto `json:"translations"`
+	Version       int64                   `json:"version"`
+}
+
 // UpdateProductTypeRequest defines model for UpdateProductTypeRequest.
 type UpdateProductTypeRequest struct {
 	Attributes []AttributeDto `json:"attributes"`
@@ -220,6 +447,82 @@ type UpdateTaxonRequest struct {
 	Version      int64                 `json:"version"`
 }
 
+// UpdateVariantRequest defines model for UpdateVariantRequest.
+type UpdateVariantRequest struct {
+	Data    VariantDataDto `json:"data"`
+	Version int64          `json:"version"`
+}
+
+// VariantCostView defines model for VariantCostView.
+type VariantCostView struct {
+	Labor          int64 `json:"labor"`
+	Machine        int64 `json:"machine"`
+	Material       int64 `json:"material"`
+	Packaging      int64 `json:"packaging"`
+	Parts          int64 `json:"parts"`
+	PostProcessing int64 `json:"postProcessing"`
+	Total          int64 `json:"total"`
+	Waste          int64 `json:"waste"`
+}
+
+// VariantDataDto defines model for VariantDataDto.
+type VariantDataDto struct {
+	HeightMm *int32 `json:"heightMm"`
+
+	// Images Khoá object ảnh trong bucket catalog-files theo thứ tự hiển thị (tối đa 20).
+	Images   []string `json:"images"`
+	LengthMm *int32   `json:"lengthMm"`
+
+	// SupplyMethod stock_only, made_to_order, stock_then_make.
+	SupplyMethod string `json:"supplyMethod"`
+
+	// TrackingMode sku, lot, serial.
+	TrackingMode string `json:"trackingMode"`
+
+	// WeightGrams Khối lượng (gram, > 0); null hoặc vắng = chưa có.
+	WeightGrams *int32 `json:"weightGrams"`
+	WidthMm     *int32 `json:"widthMm"`
+}
+
+// VariantOptionDto defines model for VariantOptionDto.
+type VariantOptionDto struct {
+	// Code Mã thuộc tính tạo biến thể của nhóm.
+	Code string `json:"code"`
+
+	// Value Mã giá trị cho phép.
+	Value string `json:"value"`
+}
+
+// VariantPriceHistoryRow defines model for VariantPriceHistoryRow.
+type VariantPriceHistoryRow struct {
+	ChangedAt time.Time `json:"changedAt"`
+	ChangedBy string    `json:"changedBy"`
+	Price     int64     `json:"price"`
+}
+
+// VariantPriceView defines model for VariantPriceView.
+type VariantPriceView struct {
+	Price     int64              `json:"price"`
+	VariantId openapi_types.UUID `json:"variantId"`
+}
+
+// VariantSupplyView defines model for VariantSupplyView.
+type VariantSupplyView struct {
+	Available int32 `json:"available"`
+	FromStock int32 `json:"fromStock"`
+
+	// Labels in_stock, made_to_order, out_of_stock.
+	Labels       []string `json:"labels"`
+	SupplyMethod string   `json:"supplyMethod"`
+	ToMake       int32    `json:"toMake"`
+	Unavailable  int32    `json:"unavailable"`
+}
+
+// VersionRequest defines model for VersionRequest.
+type VersionRequest struct {
+	Version int64 `json:"version"`
+}
+
 // Id defines model for Id.
 type Id = openapi_types.UUID
 
@@ -228,6 +531,9 @@ type IdempotencyKey = string
 
 // Locale defines model for Locale.
 type Locale = string
+
+// VariantId defines model for VariantId.
+type VariantId = openapi_types.UUID
 
 // Version defines model for Version.
 type Version = int64
@@ -244,8 +550,17 @@ type TaxonViews = []TaxonView
 // CreateTaxon defines model for CreateTaxon.
 type CreateTaxon = CreateTaxonRequest
 
+// ReviewBody defines model for ReviewBody.
+type ReviewBody = ReviewProductRequest
+
+// SetProductTaxa defines model for SetProductTaxa.
+type SetProductTaxa = SetProductTaxaRequest
+
 // UpdateTaxon defines model for UpdateTaxon.
 type UpdateTaxon = UpdateTaxonRequest
+
+// VersionBody defines model for VersionBody.
+type VersionBody = VersionRequest
 
 // CreateCategoryParams defines parameters for CreateCategory.
 type CreateCategoryParams struct {
@@ -280,6 +595,24 @@ type ArchiveProductTypeParams struct {
 	Version Version `form:"version" json:"version"`
 }
 
+// CreateProductParams defines parameters for CreateProduct.
+type CreateProductParams struct {
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// AddVariantParams defines parameters for AddVariant.
+type AddVariantParams struct {
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// GetVariantBarcodeParams defines parameters for GetVariantBarcode.
+type GetVariantBarcodeParams struct {
+	Kind GetVariantBarcodeParamsKind `form:"kind" json:"kind"`
+}
+
+// GetVariantBarcodeParamsKind defines parameters for GetVariantBarcode.
+type GetVariantBarcodeParamsKind string
+
 // CreateTagParams defines parameters for CreateTag.
 type CreateTagParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
@@ -309,6 +642,17 @@ type GetTagsParams struct {
 	Locale *Locale `form:"locale,omitempty" json:"locale,omitempty"`
 }
 
+// GetVariantPricesParams defines parameters for GetVariantPrices.
+type GetVariantPricesParams struct {
+	Ids []openapi_types.UUID `form:"ids" json:"ids"`
+}
+
+// GetVariantSupplyParams defines parameters for GetVariantSupply.
+type GetVariantSupplyParams struct {
+	// Quantity Số lượng; vắng = 1.
+	Quantity *int32 `form:"quantity,omitempty" json:"quantity,omitempty"`
+}
+
 // CreateCategoryJSONRequestBody defines body for CreateCategory for application/json ContentType.
 type CreateCategoryJSONRequestBody = CreateCategoryRequest
 
@@ -332,6 +676,51 @@ type UpdateProductTypeJSONRequestBody = UpdateProductTypeRequest
 
 // SetProductTypeSafetyJSONRequestBody defines body for SetProductTypeSafety for application/json ContentType.
 type SetProductTypeSafetyJSONRequestBody = SetProductTypeSafetyRequest
+
+// CreateProductJSONRequestBody defines body for CreateProduct for application/json ContentType.
+type CreateProductJSONRequestBody = CreateProductRequest
+
+// ReviewProductsJSONRequestBody defines body for ReviewProducts for application/json ContentType.
+type ReviewProductsJSONRequestBody = ReviewProductsRequest
+
+// UpdateProductJSONRequestBody defines body for UpdateProduct for application/json ContentType.
+type UpdateProductJSONRequestBody = UpdateProductRequest
+
+// SetProductCollectionsJSONRequestBody defines body for SetProductCollections for application/json ContentType.
+type SetProductCollectionsJSONRequestBody = SetProductTaxaRequest
+
+// ReviewProductJSONRequestBody defines body for ReviewProduct for application/json ContentType.
+type ReviewProductJSONRequestBody = ReviewProductRequest
+
+// ReviewProductRevisionJSONRequestBody defines body for ReviewProductRevision for application/json ContentType.
+type ReviewProductRevisionJSONRequestBody = ReviewProductRequest
+
+// SubmitProductRevisionJSONRequestBody defines body for SubmitProductRevision for application/json ContentType.
+type SubmitProductRevisionJSONRequestBody = VersionRequest
+
+// SetProductSafetyJSONRequestBody defines body for SetProductSafety for application/json ContentType.
+type SetProductSafetyJSONRequestBody = SetProductSafetyRequest
+
+// SubmitProductJSONRequestBody defines body for SubmitProduct for application/json ContentType.
+type SubmitProductJSONRequestBody = VersionRequest
+
+// SetProductTagsJSONRequestBody defines body for SetProductTags for application/json ContentType.
+type SetProductTagsJSONRequestBody = SetProductTaxaRequest
+
+// AddVariantJSONRequestBody defines body for AddVariant for application/json ContentType.
+type AddVariantJSONRequestBody = AddVariantRequest
+
+// UpdateVariantJSONRequestBody defines body for UpdateVariant for application/json ContentType.
+type UpdateVariantJSONRequestBody = UpdateVariantRequest
+
+// SetVariantActiveJSONRequestBody defines body for SetVariantActive for application/json ContentType.
+type SetVariantActiveJSONRequestBody = SetVariantActiveRequest
+
+// SetVariantCostJSONRequestBody defines body for SetVariantCost for application/json ContentType.
+type SetVariantCostJSONRequestBody = SetVariantCostRequest
+
+// SetVariantPriceJSONRequestBody defines body for SetVariantPrice for application/json ContentType.
+type SetVariantPriceJSONRequestBody = SetVariantPriceRequest
 
 // CreateTagJSONRequestBody defines body for CreateTag for application/json ContentType.
 type CreateTagJSONRequestBody = CreateTaxonRequest
@@ -383,6 +772,72 @@ type ServerInterface interface {
 	// SetProductTypeSafety Đặt cờ bắt buộc thông tin an toàn và cảnh báo chung của nhóm (cần quyền catalog.attribute.manage).
 	// (PUT /admin/product-types/{id}/safety)
 	SetProductTypeSafety(w http.ResponseWriter, r *http.Request, id Id)
+	// CreateProduct Tạo sản phẩm nháp trong nhóm + danh mục đang hoạt động (cần quyền catalog.product.manage); trả Id.
+	// (POST /admin/products)
+	CreateProduct(w http.ResponseWriter, r *http.Request, params CreateProductParams)
+	// ReviewProducts Duyệt hàng loạt (cần quyền catalog.product.approve); mỗi sản phẩm một transaction, trả kết quả từng sản phẩm theo thứ tự gửi.
+	// (POST /admin/products/review-batch)
+	ReviewProducts(w http.ResponseWriter, r *http.Request)
+	// GetProduct Chi tiết quản trị của sản phẩm kèm biến thể (cần quyền catalog.product.manage).
+	// (GET /admin/products/{id})
+	GetProduct(w http.ResponseWriter, r *http.Request, id Id)
+	// UpdateProduct Sửa nhóm, danh mục, bản dịch, giá trị thuộc tính (thay trọn) (cần quyền catalog.product.manage).
+	// (PUT /admin/products/{id})
+	UpdateProduct(w http.ResponseWriter, r *http.Request, id Id)
+	// SetProductCollections Thay trọn bộ sưu tập của sản phẩm, không đụng thẻ (cần quyền catalog.collection.manage).
+	// (PUT /admin/products/{id}/collections)
+	SetProductCollections(w http.ResponseWriter, r *http.Request, id Id)
+	// ReviewProduct Duyệt/từ chối/tạm dừng/mở bán lại/lưu trữ; người gửi không tự duyệt (cần quyền catalog.product.approve).
+	// (POST /admin/products/{id}/review)
+	ReviewProduct(w http.ResponseWriter, r *http.Request, id Id)
+	// GetProductRevision Bản sửa đang mở của sản phẩm đang bán kèm khác biệt so với bản đang bán (cần quyền catalog.product.manage).
+	// (GET /admin/products/{id}/revision)
+	GetProductRevision(w http.ResponseWriter, r *http.Request, id Id)
+	// ReviewProductRevision Duyệt (áp vào bản đang bán) hoặc từ chối bản sửa; người gửi không tự duyệt (cần quyền catalog.product.approve).
+	// (POST /admin/products/{id}/revision/review)
+	ReviewProductRevision(w http.ResponseWriter, r *http.Request, id Id)
+	// SubmitProductRevision Gửi duyệt bản sửa đang mở (cần quyền catalog.product.submit).
+	// (POST /admin/products/{id}/revision/submit)
+	SubmitProductRevision(w http.ResponseWriter, r *http.Request, id Id)
+	// GetProductSafety Hồ sơ an toàn quản trị (cảnh báo của nhóm, thông tin sử dụng, tuyên bố) (cần quyền catalog.product.manage).
+	// (GET /admin/products/{id}/safety)
+	GetProductSafety(w http.ResponseWriter, r *http.Request, id Id)
+	// SetProductSafety Thay thông tin sử dụng và tuyên bố an toàn; sản phẩm đang bán thì vào bản sửa chờ duyệt (cần quyền catalog.product.manage).
+	// (PUT /admin/products/{id}/safety)
+	SetProductSafety(w http.ResponseWriter, r *http.Request, id Id)
+	// GetProductStatusHistory Lịch sử chuyển trạng thái theo thời gian (cần quyền catalog.product.manage).
+	// (GET /admin/products/{id}/status-history)
+	GetProductStatusHistory(w http.ResponseWriter, r *http.Request, id Id)
+	// SubmitProduct Gửi duyệt; thiếu biến thể/giá/media/thuộc tính/thông tin an toàn/quyền file thì 409 kèm danh sách mã (cần quyền catalog.product.submit).
+	// (POST /admin/products/{id}/submit)
+	SubmitProduct(w http.ResponseWriter, r *http.Request, id Id)
+	// SetProductTags Thay trọn thẻ của sản phẩm, không đụng bộ sưu tập (cần quyền catalog.collection.manage).
+	// (PUT /admin/products/{id}/tags)
+	SetProductTags(w http.ResponseWriter, r *http.Request, id Id)
+	// AddVariant Thêm biến thể cho một tổ hợp được chọn (cần quyền catalog.product.manage); trả Id.
+	// (POST /admin/products/{id}/variants)
+	AddVariant(w http.ResponseWriter, r *http.Request, id Id, params AddVariantParams)
+	// UpdateVariant Sửa dữ liệu riêng của biến thể (thay trọn; SKU và tổ hợp không đổi) (cần quyền catalog.product.manage).
+	// (PUT /admin/products/{id}/variants/{variantId})
+	UpdateVariant(w http.ResponseWriter, r *http.Request, id Id, variantId VariantId)
+	// SetVariantActive Vô hiệu hoặc kích hoạt lại biến thể (cần quyền catalog.product.manage).
+	// (PUT /admin/products/{id}/variants/{variantId}/active)
+	SetVariantActive(w http.ResponseWriter, r *http.Request, id Id, variantId VariantId)
+	// GetVariantBarcode Mã vạch Code128 hoặc QR (SVG) sinh từ SKU của biến thể (cần quyền catalog.product.manage).
+	// (GET /admin/products/{id}/variants/{variantId}/barcode)
+	GetVariantBarcode(w http.ResponseWriter, r *http.Request, id Id, variantId VariantId, params GetVariantBarcodeParams)
+	// GetVariantCost Cấu phần chi phí ước tính của biến thể (cần quyền catalog.price.write).
+	// (GET /admin/products/{id}/variants/{variantId}/cost)
+	GetVariantCost(w http.ResponseWriter, r *http.Request, id Id, variantId VariantId)
+	// SetVariantCost Thay trọn cấu phần chi phí ước tính, không đổi giá bán (cần quyền catalog.price.write).
+	// (PUT /admin/products/{id}/variants/{variantId}/cost)
+	SetVariantCost(w http.ResponseWriter, r *http.Request, id Id, variantId VariantId)
+	// SetVariantPrice Đặt giá bán VND của biến thể, ghi lịch sử; sản phẩm đang bán thì vào bản sửa chờ duyệt (cần quyền catalog.price.write).
+	// (PUT /admin/products/{id}/variants/{variantId}/price)
+	SetVariantPrice(w http.ResponseWriter, r *http.Request, id Id, variantId VariantId)
+	// GetVariantPriceHistory Lịch sử đặt giá của biến thể, mới nhất trước (cần quyền catalog.price.write).
+	// (GET /admin/products/{id}/variants/{variantId}/prices)
+	GetVariantPriceHistory(w http.ResponseWriter, r *http.Request, id Id, variantId VariantId)
 	// ListTags Thẻ kể cả đã xóa, mọi bản dịch (cần quyền catalog.collection.manage).
 	// (GET /admin/tags)
 	ListTags(w http.ResponseWriter, r *http.Request)
@@ -404,6 +859,12 @@ type ServerInterface interface {
 	// GetTags Thẻ đang hoạt động theo locale, bản dịch theo chuỗi fallback (công khai).
 	// (GET /tags)
 	GetTags(w http.ResponseWriter, r *http.Request, params GetTagsParams)
+	// GetVariantPrices Giá hiện hành của biến thể đang bán thuộc sản phẩm published (công khai, cho order/shop); biến thể khác bị bỏ.
+	// (GET /variants/prices)
+	GetVariantPrices(w http.ResponseWriter, r *http.Request, params GetVariantPricesParams)
+	// GetVariantSupply Tách số lượng lấy từ tồn/in theo đơn/không đáp ứng và nhãn theo phương thức cung cấp (công khai; biến thể đang bán của sản phẩm published).
+	// (GET /variants/{variantId}/supply)
+	GetVariantSupply(w http.ResponseWriter, r *http.Request, variantId VariantId, params GetVariantSupplyParams)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -848,6 +1309,692 @@ func (siw *ServerInterfaceWrapper) SetProductTypeSafety(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// CreateProduct operation middleware
+func (siw *ServerInterfaceWrapper) CreateProduct(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateProductParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateProduct(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReviewProducts operation middleware
+func (siw *ServerInterfaceWrapper) ReviewProducts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReviewProducts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProduct operation middleware
+func (siw *ServerInterfaceWrapper) GetProduct(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProduct(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateProduct operation middleware
+func (siw *ServerInterfaceWrapper) UpdateProduct(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateProduct(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetProductCollections operation middleware
+func (siw *ServerInterfaceWrapper) SetProductCollections(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetProductCollections(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReviewProduct operation middleware
+func (siw *ServerInterfaceWrapper) ReviewProduct(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReviewProduct(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProductRevision operation middleware
+func (siw *ServerInterfaceWrapper) GetProductRevision(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProductRevision(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReviewProductRevision operation middleware
+func (siw *ServerInterfaceWrapper) ReviewProductRevision(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReviewProductRevision(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SubmitProductRevision operation middleware
+func (siw *ServerInterfaceWrapper) SubmitProductRevision(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SubmitProductRevision(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProductSafety operation middleware
+func (siw *ServerInterfaceWrapper) GetProductSafety(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProductSafety(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetProductSafety operation middleware
+func (siw *ServerInterfaceWrapper) SetProductSafety(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetProductSafety(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProductStatusHistory operation middleware
+func (siw *ServerInterfaceWrapper) GetProductStatusHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProductStatusHistory(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SubmitProduct operation middleware
+func (siw *ServerInterfaceWrapper) SubmitProduct(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SubmitProduct(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetProductTags operation middleware
+func (siw *ServerInterfaceWrapper) SetProductTags(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetProductTags(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddVariant operation middleware
+func (siw *ServerInterfaceWrapper) AddVariant(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AddVariantParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddVariant(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateVariant operation middleware
+func (siw *ServerInterfaceWrapper) UpdateVariant(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "variantId" -------------
+	var variantId VariantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "variantId", r.PathValue("variantId"), &variantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "variantId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateVariant(w, r, id, variantId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetVariantActive operation middleware
+func (siw *ServerInterfaceWrapper) SetVariantActive(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "variantId" -------------
+	var variantId VariantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "variantId", r.PathValue("variantId"), &variantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "variantId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetVariantActive(w, r, id, variantId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetVariantBarcode operation middleware
+func (siw *ServerInterfaceWrapper) GetVariantBarcode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "variantId" -------------
+	var variantId VariantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "variantId", r.PathValue("variantId"), &variantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "variantId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetVariantBarcodeParams
+
+	// ------------- Required query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVariantBarcode(w, r, id, variantId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetVariantCost operation middleware
+func (siw *ServerInterfaceWrapper) GetVariantCost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "variantId" -------------
+	var variantId VariantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "variantId", r.PathValue("variantId"), &variantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "variantId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVariantCost(w, r, id, variantId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetVariantCost operation middleware
+func (siw *ServerInterfaceWrapper) SetVariantCost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "variantId" -------------
+	var variantId VariantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "variantId", r.PathValue("variantId"), &variantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "variantId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetVariantCost(w, r, id, variantId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetVariantPrice operation middleware
+func (siw *ServerInterfaceWrapper) SetVariantPrice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "variantId" -------------
+	var variantId VariantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "variantId", r.PathValue("variantId"), &variantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "variantId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetVariantPrice(w, r, id, variantId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetVariantPriceHistory operation middleware
+func (siw *ServerInterfaceWrapper) GetVariantPriceHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "variantId" -------------
+	var variantId VariantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "variantId", r.PathValue("variantId"), &variantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "variantId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVariantPriceHistory(w, r, id, variantId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTags operation middleware
 func (siw *ServerInterfaceWrapper) ListTags(w http.ResponseWriter, r *http.Request) {
 
@@ -1074,6 +2221,81 @@ func (siw *ServerInterfaceWrapper) GetTags(w http.ResponseWriter, r *http.Reques
 	handler.ServeHTTP(w, r)
 }
 
+// GetVariantPrices operation middleware
+func (siw *ServerInterfaceWrapper) GetVariantPrices(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetVariantPricesParams
+
+	// ------------- Required query parameter "ids" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "ids", r.URL.Query(), &params.Ids, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ids"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ids", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVariantPrices(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetVariantSupply operation middleware
+func (siw *ServerInterfaceWrapper) GetVariantSupply(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "variantId" -------------
+	var variantId VariantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "variantId", r.PathValue("variantId"), &variantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "variantId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetVariantSupplyParams
+
+	// ------------- Optional query parameter "quantity" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "quantity", r.URL.Query(), &params.Quantity, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "quantity"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "quantity", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVariantSupply(w, r, variantId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -1215,6 +2437,30 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/admin/product-types/{id}", wrapper.ArchiveProductType)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/product-types/{id}", wrapper.UpdateProductType)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/product-types/{id}/safety", wrapper.SetProductTypeSafety)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/products", wrapper.CreateProduct)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/products/review-batch", wrapper.ReviewProducts)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/products/{id}", wrapper.GetProduct)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/products/{id}", wrapper.UpdateProduct)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/products/{id}/collections", wrapper.SetProductCollections)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/products/{id}/tags", wrapper.SetProductTags)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/products/{id}/variants", wrapper.AddVariant)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/products/{id}/variants/{variantId}", wrapper.UpdateVariant)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/products/{id}/variants/{variantId}/active", wrapper.SetVariantActive)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/products/{id}/variants/{variantId}/barcode", wrapper.GetVariantBarcode)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/products/{id}/variants/{variantId}/price", wrapper.SetVariantPrice)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/products/{id}/variants/{variantId}/prices", wrapper.GetVariantPriceHistory)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/products/{id}/variants/{variantId}/cost", wrapper.GetVariantCost)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/products/{id}/variants/{variantId}/cost", wrapper.SetVariantCost)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/products/{id}/status-history", wrapper.GetProductStatusHistory)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/products/{id}/submit", wrapper.SubmitProduct)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/products/{id}/review", wrapper.ReviewProduct)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/products/{id}/revision", wrapper.GetProductRevision)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/products/{id}/revision/submit", wrapper.SubmitProductRevision)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/products/{id}/revision/review", wrapper.ReviewProductRevision)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/products/{id}/safety", wrapper.GetProductSafety)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/products/{id}/safety", wrapper.SetProductSafety)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/variants/prices", wrapper.GetVariantPrices)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/variants/{variantId}/supply", wrapper.GetVariantSupply)
 
 	return m
 }
@@ -1733,6 +2979,821 @@ func (response SetProductTypeSafetydefaultApplicationProblemPlusJSONResponse) Vi
 	return err
 }
 
+type CreateProductRequestObject struct {
+	Params CreateProductParams
+	Body   *CreateProductJSONRequestBody
+}
+
+type CreateProductResponseObject interface {
+	VisitCreateProductResponse(w http.ResponseWriter) error
+}
+
+type CreateProduct200JSONResponse struct{ CreatedIdJSONResponse }
+
+func (response CreateProduct200JSONResponse) VisitCreateProductResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.CreatedIdJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProductdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateProductdefaultApplicationProblemPlusJSONResponse) VisitCreateProductResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewProductsRequestObject struct {
+	Body *ReviewProductsJSONRequestBody
+}
+
+type ReviewProductsResponseObject interface {
+	VisitReviewProductsResponse(w http.ResponseWriter) error
+}
+
+type ReviewProducts200JSONResponse []ReviewItemResult
+
+func (response ReviewProducts200JSONResponse) VisitReviewProductsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewProductsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ReviewProductsdefaultApplicationProblemPlusJSONResponse) VisitReviewProductsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProductRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type GetProductResponseObject interface {
+	VisitGetProductResponse(w http.ResponseWriter) error
+}
+
+type GetProduct200JSONResponse ProductAdminDetail
+
+func (response GetProduct200JSONResponse) VisitGetProductResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProductdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetProductdefaultApplicationProblemPlusJSONResponse) VisitGetProductResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProductRequestObject struct {
+	Id   Id `json:"id"`
+	Body *UpdateProductJSONRequestBody
+}
+
+type UpdateProductResponseObject interface {
+	VisitUpdateProductResponse(w http.ResponseWriter) error
+}
+
+type UpdateProduct204Response struct {
+}
+
+func (response UpdateProduct204Response) VisitUpdateProductResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UpdateProductdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateProductdefaultApplicationProblemPlusJSONResponse) VisitUpdateProductResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetProductCollectionsRequestObject struct {
+	Id   Id `json:"id"`
+	Body *SetProductCollectionsJSONRequestBody
+}
+
+type SetProductCollectionsResponseObject interface {
+	VisitSetProductCollectionsResponse(w http.ResponseWriter) error
+}
+
+type SetProductCollections204Response struct {
+}
+
+func (response SetProductCollections204Response) VisitSetProductCollectionsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetProductCollectionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetProductCollectionsdefaultApplicationProblemPlusJSONResponse) VisitSetProductCollectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewProductRequestObject struct {
+	Id   Id `json:"id"`
+	Body *ReviewProductJSONRequestBody
+}
+
+type ReviewProductResponseObject interface {
+	VisitReviewProductResponse(w http.ResponseWriter) error
+}
+
+type ReviewProduct204Response struct {
+}
+
+func (response ReviewProduct204Response) VisitReviewProductResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ReviewProductdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ReviewProductdefaultApplicationProblemPlusJSONResponse) VisitReviewProductResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProductRevisionRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type GetProductRevisionResponseObject interface {
+	VisitGetProductRevisionResponse(w http.ResponseWriter) error
+}
+
+type GetProductRevision200JSONResponse ProductRevisionDiff
+
+func (response GetProductRevision200JSONResponse) VisitGetProductRevisionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProductRevisiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetProductRevisiondefaultApplicationProblemPlusJSONResponse) VisitGetProductRevisionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewProductRevisionRequestObject struct {
+	Id   Id `json:"id"`
+	Body *ReviewProductRevisionJSONRequestBody
+}
+
+type ReviewProductRevisionResponseObject interface {
+	VisitReviewProductRevisionResponse(w http.ResponseWriter) error
+}
+
+type ReviewProductRevision204Response struct {
+}
+
+func (response ReviewProductRevision204Response) VisitReviewProductRevisionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ReviewProductRevisiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ReviewProductRevisiondefaultApplicationProblemPlusJSONResponse) VisitReviewProductRevisionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitProductRevisionRequestObject struct {
+	Id   Id `json:"id"`
+	Body *SubmitProductRevisionJSONRequestBody
+}
+
+type SubmitProductRevisionResponseObject interface {
+	VisitSubmitProductRevisionResponse(w http.ResponseWriter) error
+}
+
+type SubmitProductRevision204Response struct {
+}
+
+func (response SubmitProductRevision204Response) VisitSubmitProductRevisionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SubmitProductRevisiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SubmitProductRevisiondefaultApplicationProblemPlusJSONResponse) VisitSubmitProductRevisionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProductSafetyRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type GetProductSafetyResponseObject interface {
+	VisitGetProductSafetyResponse(w http.ResponseWriter) error
+}
+
+type GetProductSafety200JSONResponse ProductSafetyAdminView
+
+func (response GetProductSafety200JSONResponse) VisitGetProductSafetyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProductSafetydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetProductSafetydefaultApplicationProblemPlusJSONResponse) VisitGetProductSafetyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetProductSafetyRequestObject struct {
+	Id   Id `json:"id"`
+	Body *SetProductSafetyJSONRequestBody
+}
+
+type SetProductSafetyResponseObject interface {
+	VisitSetProductSafetyResponse(w http.ResponseWriter) error
+}
+
+type SetProductSafety204Response struct {
+}
+
+func (response SetProductSafety204Response) VisitSetProductSafetyResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetProductSafetydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetProductSafetydefaultApplicationProblemPlusJSONResponse) VisitSetProductSafetyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProductStatusHistoryRequestObject struct {
+	Id Id `json:"id"`
+}
+
+type GetProductStatusHistoryResponseObject interface {
+	VisitGetProductStatusHistoryResponse(w http.ResponseWriter) error
+}
+
+type GetProductStatusHistory200JSONResponse []ProductStatusChangeRow
+
+func (response GetProductStatusHistory200JSONResponse) VisitGetProductStatusHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProductStatusHistorydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetProductStatusHistorydefaultApplicationProblemPlusJSONResponse) VisitGetProductStatusHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitProductRequestObject struct {
+	Id   Id `json:"id"`
+	Body *SubmitProductJSONRequestBody
+}
+
+type SubmitProductResponseObject interface {
+	VisitSubmitProductResponse(w http.ResponseWriter) error
+}
+
+type SubmitProduct204Response struct {
+}
+
+func (response SubmitProduct204Response) VisitSubmitProductResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SubmitProductdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SubmitProductdefaultApplicationProblemPlusJSONResponse) VisitSubmitProductResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetProductTagsRequestObject struct {
+	Id   Id `json:"id"`
+	Body *SetProductTagsJSONRequestBody
+}
+
+type SetProductTagsResponseObject interface {
+	VisitSetProductTagsResponse(w http.ResponseWriter) error
+}
+
+type SetProductTags204Response struct {
+}
+
+func (response SetProductTags204Response) VisitSetProductTagsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetProductTagsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetProductTagsdefaultApplicationProblemPlusJSONResponse) VisitSetProductTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddVariantRequestObject struct {
+	Id     Id `json:"id"`
+	Params AddVariantParams
+	Body   *AddVariantJSONRequestBody
+}
+
+type AddVariantResponseObject interface {
+	VisitAddVariantResponse(w http.ResponseWriter) error
+}
+
+type AddVariant200JSONResponse struct{ CreatedIdJSONResponse }
+
+func (response AddVariant200JSONResponse) VisitAddVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.CreatedIdJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddVariantdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AddVariantdefaultApplicationProblemPlusJSONResponse) VisitAddVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVariantRequestObject struct {
+	Id        Id        `json:"id"`
+	VariantId VariantId `json:"variantId"`
+	Body      *UpdateVariantJSONRequestBody
+}
+
+type UpdateVariantResponseObject interface {
+	VisitUpdateVariantResponse(w http.ResponseWriter) error
+}
+
+type UpdateVariant204Response struct {
+}
+
+func (response UpdateVariant204Response) VisitUpdateVariantResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UpdateVariantdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateVariantdefaultApplicationProblemPlusJSONResponse) VisitUpdateVariantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetVariantActiveRequestObject struct {
+	Id        Id        `json:"id"`
+	VariantId VariantId `json:"variantId"`
+	Body      *SetVariantActiveJSONRequestBody
+}
+
+type SetVariantActiveResponseObject interface {
+	VisitSetVariantActiveResponse(w http.ResponseWriter) error
+}
+
+type SetVariantActive204Response struct {
+}
+
+func (response SetVariantActive204Response) VisitSetVariantActiveResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetVariantActivedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetVariantActivedefaultApplicationProblemPlusJSONResponse) VisitSetVariantActiveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVariantBarcodeRequestObject struct {
+	Id        Id        `json:"id"`
+	VariantId VariantId `json:"variantId"`
+	Params    GetVariantBarcodeParams
+}
+
+type GetVariantBarcodeResponseObject interface {
+	VisitGetVariantBarcodeResponse(w http.ResponseWriter) error
+}
+
+type GetVariantBarcode200ImagesvgXmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetVariantBarcode200ImagesvgXmlResponse) VisitGetVariantBarcodeResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "image/svg+xml")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetVariantBarcodedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetVariantBarcodedefaultApplicationProblemPlusJSONResponse) VisitGetVariantBarcodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVariantCostRequestObject struct {
+	Id        Id        `json:"id"`
+	VariantId VariantId `json:"variantId"`
+}
+
+type GetVariantCostResponseObject interface {
+	VisitGetVariantCostResponse(w http.ResponseWriter) error
+}
+
+type GetVariantCost200JSONResponse VariantCostView
+
+func (response GetVariantCost200JSONResponse) VisitGetVariantCostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVariantCostdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetVariantCostdefaultApplicationProblemPlusJSONResponse) VisitGetVariantCostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetVariantCostRequestObject struct {
+	Id        Id        `json:"id"`
+	VariantId VariantId `json:"variantId"`
+	Body      *SetVariantCostJSONRequestBody
+}
+
+type SetVariantCostResponseObject interface {
+	VisitSetVariantCostResponse(w http.ResponseWriter) error
+}
+
+type SetVariantCost204Response struct {
+}
+
+func (response SetVariantCost204Response) VisitSetVariantCostResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetVariantCostdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetVariantCostdefaultApplicationProblemPlusJSONResponse) VisitSetVariantCostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetVariantPriceRequestObject struct {
+	Id        Id        `json:"id"`
+	VariantId VariantId `json:"variantId"`
+	Body      *SetVariantPriceJSONRequestBody
+}
+
+type SetVariantPriceResponseObject interface {
+	VisitSetVariantPriceResponse(w http.ResponseWriter) error
+}
+
+type SetVariantPrice204Response struct {
+}
+
+func (response SetVariantPrice204Response) VisitSetVariantPriceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetVariantPricedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetVariantPricedefaultApplicationProblemPlusJSONResponse) VisitSetVariantPriceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVariantPriceHistoryRequestObject struct {
+	Id        Id        `json:"id"`
+	VariantId VariantId `json:"variantId"`
+}
+
+type GetVariantPriceHistoryResponseObject interface {
+	VisitGetVariantPriceHistoryResponse(w http.ResponseWriter) error
+}
+
+type GetVariantPriceHistory200JSONResponse []VariantPriceHistoryRow
+
+func (response GetVariantPriceHistory200JSONResponse) VisitGetVariantPriceHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVariantPriceHistorydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetVariantPriceHistorydefaultApplicationProblemPlusJSONResponse) VisitGetVariantPriceHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListTagsRequestObject struct {
 }
 
@@ -1996,6 +4057,85 @@ func (response GetTagsdefaultApplicationProblemPlusJSONResponse) VisitGetTagsRes
 	return err
 }
 
+type GetVariantPricesRequestObject struct {
+	Params GetVariantPricesParams
+}
+
+type GetVariantPricesResponseObject interface {
+	VisitGetVariantPricesResponse(w http.ResponseWriter) error
+}
+
+type GetVariantPrices200JSONResponse []VariantPriceView
+
+func (response GetVariantPrices200JSONResponse) VisitGetVariantPricesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVariantPricesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetVariantPricesdefaultApplicationProblemPlusJSONResponse) VisitGetVariantPricesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVariantSupplyRequestObject struct {
+	VariantId VariantId `json:"variantId"`
+	Params    GetVariantSupplyParams
+}
+
+type GetVariantSupplyResponseObject interface {
+	VisitGetVariantSupplyResponse(w http.ResponseWriter) error
+}
+
+type GetVariantSupply200JSONResponse VariantSupplyView
+
+func (response GetVariantSupply200JSONResponse) VisitGetVariantSupplyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVariantSupplydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetVariantSupplydefaultApplicationProblemPlusJSONResponse) VisitGetVariantSupplyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// ListCategoryTree Cây danh mục quản trị, kể cả đã xóa, mọi bản dịch (cần quyền catalog.category.manage).
@@ -2040,6 +4180,72 @@ type StrictServerInterface interface {
 	// SetProductTypeSafety Đặt cờ bắt buộc thông tin an toàn và cảnh báo chung của nhóm (cần quyền catalog.attribute.manage).
 	// (PUT /admin/product-types/{id}/safety)
 	SetProductTypeSafety(ctx context.Context, request SetProductTypeSafetyRequestObject) (SetProductTypeSafetyResponseObject, error)
+	// CreateProduct Tạo sản phẩm nháp trong nhóm + danh mục đang hoạt động (cần quyền catalog.product.manage); trả Id.
+	// (POST /admin/products)
+	CreateProduct(ctx context.Context, request CreateProductRequestObject) (CreateProductResponseObject, error)
+	// ReviewProducts Duyệt hàng loạt (cần quyền catalog.product.approve); mỗi sản phẩm một transaction, trả kết quả từng sản phẩm theo thứ tự gửi.
+	// (POST /admin/products/review-batch)
+	ReviewProducts(ctx context.Context, request ReviewProductsRequestObject) (ReviewProductsResponseObject, error)
+	// GetProduct Chi tiết quản trị của sản phẩm kèm biến thể (cần quyền catalog.product.manage).
+	// (GET /admin/products/{id})
+	GetProduct(ctx context.Context, request GetProductRequestObject) (GetProductResponseObject, error)
+	// UpdateProduct Sửa nhóm, danh mục, bản dịch, giá trị thuộc tính (thay trọn) (cần quyền catalog.product.manage).
+	// (PUT /admin/products/{id})
+	UpdateProduct(ctx context.Context, request UpdateProductRequestObject) (UpdateProductResponseObject, error)
+	// SetProductCollections Thay trọn bộ sưu tập của sản phẩm, không đụng thẻ (cần quyền catalog.collection.manage).
+	// (PUT /admin/products/{id}/collections)
+	SetProductCollections(ctx context.Context, request SetProductCollectionsRequestObject) (SetProductCollectionsResponseObject, error)
+	// ReviewProduct Duyệt/từ chối/tạm dừng/mở bán lại/lưu trữ; người gửi không tự duyệt (cần quyền catalog.product.approve).
+	// (POST /admin/products/{id}/review)
+	ReviewProduct(ctx context.Context, request ReviewProductRequestObject) (ReviewProductResponseObject, error)
+	// GetProductRevision Bản sửa đang mở của sản phẩm đang bán kèm khác biệt so với bản đang bán (cần quyền catalog.product.manage).
+	// (GET /admin/products/{id}/revision)
+	GetProductRevision(ctx context.Context, request GetProductRevisionRequestObject) (GetProductRevisionResponseObject, error)
+	// ReviewProductRevision Duyệt (áp vào bản đang bán) hoặc từ chối bản sửa; người gửi không tự duyệt (cần quyền catalog.product.approve).
+	// (POST /admin/products/{id}/revision/review)
+	ReviewProductRevision(ctx context.Context, request ReviewProductRevisionRequestObject) (ReviewProductRevisionResponseObject, error)
+	// SubmitProductRevision Gửi duyệt bản sửa đang mở (cần quyền catalog.product.submit).
+	// (POST /admin/products/{id}/revision/submit)
+	SubmitProductRevision(ctx context.Context, request SubmitProductRevisionRequestObject) (SubmitProductRevisionResponseObject, error)
+	// GetProductSafety Hồ sơ an toàn quản trị (cảnh báo của nhóm, thông tin sử dụng, tuyên bố) (cần quyền catalog.product.manage).
+	// (GET /admin/products/{id}/safety)
+	GetProductSafety(ctx context.Context, request GetProductSafetyRequestObject) (GetProductSafetyResponseObject, error)
+	// SetProductSafety Thay thông tin sử dụng và tuyên bố an toàn; sản phẩm đang bán thì vào bản sửa chờ duyệt (cần quyền catalog.product.manage).
+	// (PUT /admin/products/{id}/safety)
+	SetProductSafety(ctx context.Context, request SetProductSafetyRequestObject) (SetProductSafetyResponseObject, error)
+	// GetProductStatusHistory Lịch sử chuyển trạng thái theo thời gian (cần quyền catalog.product.manage).
+	// (GET /admin/products/{id}/status-history)
+	GetProductStatusHistory(ctx context.Context, request GetProductStatusHistoryRequestObject) (GetProductStatusHistoryResponseObject, error)
+	// SubmitProduct Gửi duyệt; thiếu biến thể/giá/media/thuộc tính/thông tin an toàn/quyền file thì 409 kèm danh sách mã (cần quyền catalog.product.submit).
+	// (POST /admin/products/{id}/submit)
+	SubmitProduct(ctx context.Context, request SubmitProductRequestObject) (SubmitProductResponseObject, error)
+	// SetProductTags Thay trọn thẻ của sản phẩm, không đụng bộ sưu tập (cần quyền catalog.collection.manage).
+	// (PUT /admin/products/{id}/tags)
+	SetProductTags(ctx context.Context, request SetProductTagsRequestObject) (SetProductTagsResponseObject, error)
+	// AddVariant Thêm biến thể cho một tổ hợp được chọn (cần quyền catalog.product.manage); trả Id.
+	// (POST /admin/products/{id}/variants)
+	AddVariant(ctx context.Context, request AddVariantRequestObject) (AddVariantResponseObject, error)
+	// UpdateVariant Sửa dữ liệu riêng của biến thể (thay trọn; SKU và tổ hợp không đổi) (cần quyền catalog.product.manage).
+	// (PUT /admin/products/{id}/variants/{variantId})
+	UpdateVariant(ctx context.Context, request UpdateVariantRequestObject) (UpdateVariantResponseObject, error)
+	// SetVariantActive Vô hiệu hoặc kích hoạt lại biến thể (cần quyền catalog.product.manage).
+	// (PUT /admin/products/{id}/variants/{variantId}/active)
+	SetVariantActive(ctx context.Context, request SetVariantActiveRequestObject) (SetVariantActiveResponseObject, error)
+	// GetVariantBarcode Mã vạch Code128 hoặc QR (SVG) sinh từ SKU của biến thể (cần quyền catalog.product.manage).
+	// (GET /admin/products/{id}/variants/{variantId}/barcode)
+	GetVariantBarcode(ctx context.Context, request GetVariantBarcodeRequestObject) (GetVariantBarcodeResponseObject, error)
+	// GetVariantCost Cấu phần chi phí ước tính của biến thể (cần quyền catalog.price.write).
+	// (GET /admin/products/{id}/variants/{variantId}/cost)
+	GetVariantCost(ctx context.Context, request GetVariantCostRequestObject) (GetVariantCostResponseObject, error)
+	// SetVariantCost Thay trọn cấu phần chi phí ước tính, không đổi giá bán (cần quyền catalog.price.write).
+	// (PUT /admin/products/{id}/variants/{variantId}/cost)
+	SetVariantCost(ctx context.Context, request SetVariantCostRequestObject) (SetVariantCostResponseObject, error)
+	// SetVariantPrice Đặt giá bán VND của biến thể, ghi lịch sử; sản phẩm đang bán thì vào bản sửa chờ duyệt (cần quyền catalog.price.write).
+	// (PUT /admin/products/{id}/variants/{variantId}/price)
+	SetVariantPrice(ctx context.Context, request SetVariantPriceRequestObject) (SetVariantPriceResponseObject, error)
+	// GetVariantPriceHistory Lịch sử đặt giá của biến thể, mới nhất trước (cần quyền catalog.price.write).
+	// (GET /admin/products/{id}/variants/{variantId}/prices)
+	GetVariantPriceHistory(ctx context.Context, request GetVariantPriceHistoryRequestObject) (GetVariantPriceHistoryResponseObject, error)
 	// ListTags Thẻ kể cả đã xóa, mọi bản dịch (cần quyền catalog.collection.manage).
 	// (GET /admin/tags)
 	ListTags(ctx context.Context, request ListTagsRequestObject) (ListTagsResponseObject, error)
@@ -2061,6 +4267,12 @@ type StrictServerInterface interface {
 	// GetTags Thẻ đang hoạt động theo locale, bản dịch theo chuỗi fallback (công khai).
 	// (GET /tags)
 	GetTags(ctx context.Context, request GetTagsRequestObject) (GetTagsResponseObject, error)
+	// GetVariantPrices Giá hiện hành của biến thể đang bán thuộc sản phẩm published (công khai, cho order/shop); biến thể khác bị bỏ.
+	// (GET /variants/prices)
+	GetVariantPrices(ctx context.Context, request GetVariantPricesRequestObject) (GetVariantPricesResponseObject, error)
+	// GetVariantSupply Tách số lượng lấy từ tồn/in theo đơn/không đáp ứng và nhãn theo phương thức cung cấp (công khai; biến thể đang bán của sản phẩm published).
+	// (GET /variants/{variantId}/supply)
+	GetVariantSupply(ctx context.Context, request GetVariantSupplyRequestObject) (GetVariantSupplyResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -2522,6 +4734,690 @@ func (sh *strictHandler) SetProductTypeSafety(w http.ResponseWriter, r *http.Req
 	}
 }
 
+// CreateProduct operation middleware
+func (sh *strictHandler) CreateProduct(w http.ResponseWriter, r *http.Request, params CreateProductParams) {
+	var request CreateProductRequestObject
+
+	request.Params = params
+
+	var body CreateProductJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateProduct(ctx, request.(CreateProductRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateProduct")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateProductResponseObject); ok {
+		if err := validResponse.VisitCreateProductResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReviewProducts operation middleware
+func (sh *strictHandler) ReviewProducts(w http.ResponseWriter, r *http.Request) {
+	var request ReviewProductsRequestObject
+
+	var body ReviewProductsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReviewProducts(ctx, request.(ReviewProductsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReviewProducts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReviewProductsResponseObject); ok {
+		if err := validResponse.VisitReviewProductsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProduct operation middleware
+func (sh *strictHandler) GetProduct(w http.ResponseWriter, r *http.Request, id Id) {
+	var request GetProductRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProduct(ctx, request.(GetProductRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProduct")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProductResponseObject); ok {
+		if err := validResponse.VisitGetProductResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateProduct operation middleware
+func (sh *strictHandler) UpdateProduct(w http.ResponseWriter, r *http.Request, id Id) {
+	var request UpdateProductRequestObject
+
+	request.Id = id
+
+	var body UpdateProductJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateProduct(ctx, request.(UpdateProductRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateProduct")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateProductResponseObject); ok {
+		if err := validResponse.VisitUpdateProductResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetProductCollections operation middleware
+func (sh *strictHandler) SetProductCollections(w http.ResponseWriter, r *http.Request, id Id) {
+	var request SetProductCollectionsRequestObject
+
+	request.Id = id
+
+	var body SetProductCollectionsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetProductCollections(ctx, request.(SetProductCollectionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetProductCollections")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetProductCollectionsResponseObject); ok {
+		if err := validResponse.VisitSetProductCollectionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReviewProduct operation middleware
+func (sh *strictHandler) ReviewProduct(w http.ResponseWriter, r *http.Request, id Id) {
+	var request ReviewProductRequestObject
+
+	request.Id = id
+
+	var body ReviewProductJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReviewProduct(ctx, request.(ReviewProductRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReviewProduct")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReviewProductResponseObject); ok {
+		if err := validResponse.VisitReviewProductResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProductRevision operation middleware
+func (sh *strictHandler) GetProductRevision(w http.ResponseWriter, r *http.Request, id Id) {
+	var request GetProductRevisionRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProductRevision(ctx, request.(GetProductRevisionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProductRevision")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProductRevisionResponseObject); ok {
+		if err := validResponse.VisitGetProductRevisionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReviewProductRevision operation middleware
+func (sh *strictHandler) ReviewProductRevision(w http.ResponseWriter, r *http.Request, id Id) {
+	var request ReviewProductRevisionRequestObject
+
+	request.Id = id
+
+	var body ReviewProductRevisionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReviewProductRevision(ctx, request.(ReviewProductRevisionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReviewProductRevision")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReviewProductRevisionResponseObject); ok {
+		if err := validResponse.VisitReviewProductRevisionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubmitProductRevision operation middleware
+func (sh *strictHandler) SubmitProductRevision(w http.ResponseWriter, r *http.Request, id Id) {
+	var request SubmitProductRevisionRequestObject
+
+	request.Id = id
+
+	var body SubmitProductRevisionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SubmitProductRevision(ctx, request.(SubmitProductRevisionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubmitProductRevision")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SubmitProductRevisionResponseObject); ok {
+		if err := validResponse.VisitSubmitProductRevisionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProductSafety operation middleware
+func (sh *strictHandler) GetProductSafety(w http.ResponseWriter, r *http.Request, id Id) {
+	var request GetProductSafetyRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProductSafety(ctx, request.(GetProductSafetyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProductSafety")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProductSafetyResponseObject); ok {
+		if err := validResponse.VisitGetProductSafetyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetProductSafety operation middleware
+func (sh *strictHandler) SetProductSafety(w http.ResponseWriter, r *http.Request, id Id) {
+	var request SetProductSafetyRequestObject
+
+	request.Id = id
+
+	var body SetProductSafetyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetProductSafety(ctx, request.(SetProductSafetyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetProductSafety")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetProductSafetyResponseObject); ok {
+		if err := validResponse.VisitSetProductSafetyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProductStatusHistory operation middleware
+func (sh *strictHandler) GetProductStatusHistory(w http.ResponseWriter, r *http.Request, id Id) {
+	var request GetProductStatusHistoryRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProductStatusHistory(ctx, request.(GetProductStatusHistoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProductStatusHistory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProductStatusHistoryResponseObject); ok {
+		if err := validResponse.VisitGetProductStatusHistoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubmitProduct operation middleware
+func (sh *strictHandler) SubmitProduct(w http.ResponseWriter, r *http.Request, id Id) {
+	var request SubmitProductRequestObject
+
+	request.Id = id
+
+	var body SubmitProductJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SubmitProduct(ctx, request.(SubmitProductRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubmitProduct")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SubmitProductResponseObject); ok {
+		if err := validResponse.VisitSubmitProductResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetProductTags operation middleware
+func (sh *strictHandler) SetProductTags(w http.ResponseWriter, r *http.Request, id Id) {
+	var request SetProductTagsRequestObject
+
+	request.Id = id
+
+	var body SetProductTagsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetProductTags(ctx, request.(SetProductTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetProductTags")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetProductTagsResponseObject); ok {
+		if err := validResponse.VisitSetProductTagsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddVariant operation middleware
+func (sh *strictHandler) AddVariant(w http.ResponseWriter, r *http.Request, id Id, params AddVariantParams) {
+	var request AddVariantRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body AddVariantJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddVariant(ctx, request.(AddVariantRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddVariant")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddVariantResponseObject); ok {
+		if err := validResponse.VisitAddVariantResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateVariant operation middleware
+func (sh *strictHandler) UpdateVariant(w http.ResponseWriter, r *http.Request, id Id, variantId VariantId) {
+	var request UpdateVariantRequestObject
+
+	request.Id = id
+	request.VariantId = variantId
+
+	var body UpdateVariantJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateVariant(ctx, request.(UpdateVariantRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateVariant")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateVariantResponseObject); ok {
+		if err := validResponse.VisitUpdateVariantResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetVariantActive operation middleware
+func (sh *strictHandler) SetVariantActive(w http.ResponseWriter, r *http.Request, id Id, variantId VariantId) {
+	var request SetVariantActiveRequestObject
+
+	request.Id = id
+	request.VariantId = variantId
+
+	var body SetVariantActiveJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetVariantActive(ctx, request.(SetVariantActiveRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetVariantActive")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetVariantActiveResponseObject); ok {
+		if err := validResponse.VisitSetVariantActiveResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVariantBarcode operation middleware
+func (sh *strictHandler) GetVariantBarcode(w http.ResponseWriter, r *http.Request, id Id, variantId VariantId, params GetVariantBarcodeParams) {
+	var request GetVariantBarcodeRequestObject
+
+	request.Id = id
+	request.VariantId = variantId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetVariantBarcode(ctx, request.(GetVariantBarcodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVariantBarcode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVariantBarcodeResponseObject); ok {
+		if err := validResponse.VisitGetVariantBarcodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVariantCost operation middleware
+func (sh *strictHandler) GetVariantCost(w http.ResponseWriter, r *http.Request, id Id, variantId VariantId) {
+	var request GetVariantCostRequestObject
+
+	request.Id = id
+	request.VariantId = variantId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetVariantCost(ctx, request.(GetVariantCostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVariantCost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVariantCostResponseObject); ok {
+		if err := validResponse.VisitGetVariantCostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetVariantCost operation middleware
+func (sh *strictHandler) SetVariantCost(w http.ResponseWriter, r *http.Request, id Id, variantId VariantId) {
+	var request SetVariantCostRequestObject
+
+	request.Id = id
+	request.VariantId = variantId
+
+	var body SetVariantCostJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetVariantCost(ctx, request.(SetVariantCostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetVariantCost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetVariantCostResponseObject); ok {
+		if err := validResponse.VisitSetVariantCostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetVariantPrice operation middleware
+func (sh *strictHandler) SetVariantPrice(w http.ResponseWriter, r *http.Request, id Id, variantId VariantId) {
+	var request SetVariantPriceRequestObject
+
+	request.Id = id
+	request.VariantId = variantId
+
+	var body SetVariantPriceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetVariantPrice(ctx, request.(SetVariantPriceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetVariantPrice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetVariantPriceResponseObject); ok {
+		if err := validResponse.VisitSetVariantPriceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVariantPriceHistory operation middleware
+func (sh *strictHandler) GetVariantPriceHistory(w http.ResponseWriter, r *http.Request, id Id, variantId VariantId) {
+	var request GetVariantPriceHistoryRequestObject
+
+	request.Id = id
+	request.VariantId = variantId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetVariantPriceHistory(ctx, request.(GetVariantPriceHistoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVariantPriceHistory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVariantPriceHistoryResponseObject); ok {
+		if err := validResponse.VisitGetVariantPriceHistoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListTags operation middleware
 func (sh *strictHandler) ListTags(w http.ResponseWriter, r *http.Request) {
 	var request ListTagsRequestObject
@@ -2717,53 +5613,159 @@ func (sh *strictHandler) GetTags(w http.ResponseWriter, r *http.Request, params 
 	}
 }
 
+// GetVariantPrices operation middleware
+func (sh *strictHandler) GetVariantPrices(w http.ResponseWriter, r *http.Request, params GetVariantPricesParams) {
+	var request GetVariantPricesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetVariantPrices(ctx, request.(GetVariantPricesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVariantPrices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVariantPricesResponseObject); ok {
+		if err := validResponse.VisitGetVariantPricesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVariantSupply operation middleware
+func (sh *strictHandler) GetVariantSupply(w http.ResponseWriter, r *http.Request, variantId VariantId, params GetVariantSupplyParams) {
+	var request GetVariantSupplyRequestObject
+
+	request.VariantId = variantId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetVariantSupply(ctx, request.(GetVariantSupplyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVariantSupply")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVariantSupplyResponseObject); ok {
+		if err := validResponse.VisitGetVariantSupplyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"XTHrp2b+rWKBlK+5ElU+F26oVr+PjNN7p/83AA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

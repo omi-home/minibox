@@ -18,6 +18,14 @@ const (
 	PermissionCollectionManage = "catalog.collection.manage"
 	// PermissionAttributeManage: quản lý nhóm sản phẩm và bộ thuộc tính.
 	PermissionAttributeManage = "catalog.attribute.manage"
+	// PermissionProductManage: tạo/sửa/xem sản phẩm, biến thể, hồ sơ an toàn.
+	PermissionProductManage = "catalog.product.manage"
+	// PermissionProductSubmit: gửi duyệt sản phẩm và bản sửa.
+	PermissionProductSubmit = "catalog.product.submit"
+	// PermissionProductApprove: duyệt/từ chối/tạm dừng/mở bán/lưu trữ sản phẩm và bản sửa.
+	PermissionProductApprove = "catalog.product.approve"
+	// PermissionPriceWrite: đặt giá bán, cấu phần chi phí và xem lịch sử giá/chi phí.
+	PermissionPriceWrite = "catalog.price.write"
 )
 
 // Clock trả thời điểm hiện tại; cmd truyền time.Now, test truyền đồng hồ giả.
@@ -61,6 +69,45 @@ type TaxonRepository interface {
 	Add(ctx context.Context, taxon *domain.Taxon) error
 	// Update lưu taxon đã tải nếu version trong DB vẫn bằng taxon.Version(), nếu không trả domain.ErrVersionConflict.
 	Update(ctx context.Context, taxon *domain.Taxon) error
+	// CountActive đếm taxon đang hoạt động thuộc kind trong ids (ids không trùng).
+	CountActive(ctx context.Context, kind string, ids []string) (int, error)
+	// OfKind trả các id trong ids là taxon thuộc kind (kể cả đã xóa).
+	OfKind(ctx context.Context, kind string, ids []string) ([]string, error)
+}
+
+// ProductRepository lưu aggregate Product; mọi method chạy trong UnitOfWork.Do.
+type ProductRepository interface {
+	// GetForUpdate tải và khoá sản phẩm tới hết transaction; trả domain.ErrProductNotFound nếu không có.
+	GetForUpdate(ctx context.Context, id string) (*domain.Product, error)
+	// AnySlugTaken báo có slug nào trong texts đã được sản phẩm khác productID dùng ở cùng locale.
+	AnySlugTaken(ctx context.Context, productID string, texts []domain.ProductText) (bool, error)
+	// SKUTaken báo SKU đã được biến thể khác variantID dùng (toàn hệ thống).
+	SKUTaken(ctx context.Context, variantID, sku string) (bool, error)
+	// Add lưu sản phẩm mới.
+	Add(ctx context.Context, product *domain.Product) error
+	// Update lưu sản phẩm đã tải (kể cả biến thể, lịch sử mới, hồ sơ an toàn) nếu version trong DB vẫn bằng
+	// product.Version(), nếu không trả domain.ErrVersionConflict.
+	Update(ctx context.Context, product *domain.Product) error
+}
+
+// ProductRevisionRepository lưu aggregate ProductRevision; mọi method chạy trong UnitOfWork.Do.
+type ProductRevisionRepository interface {
+	// GetOpenForUpdate tải và khoá bản sửa chưa applied của sản phẩm; trả domain.ErrRevisionNotFound nếu không có.
+	GetOpenForUpdate(ctx context.Context, productID string) (*domain.ProductRevision, error)
+	// Add lưu bản sửa mới.
+	Add(ctx context.Context, revision *domain.ProductRevision) error
+	// Update lưu bản sửa đã tải nếu version trong DB vẫn bằng revision.Version(), nếu không trả domain.ErrVersionConflict.
+	Update(ctx context.Context, revision *domain.ProductRevision) error
+}
+
+// ProductEvidence đọc dữ liệu của phần upload/media/file số mà lệnh sản phẩm cần kiểm; chạy trong UnitOfWork.Do.
+type ProductEvidence interface {
+	// EvidenceReady báo mọi uploadIDs là upload tệp căn cứ (purpose evidence) đã đạt kiểm.
+	EvidenceReady(ctx context.Context, uploadIDs []string) (bool, error)
+	// HasMedia báo sản phẩm có ít nhất một ảnh công khai.
+	HasMedia(ctx context.Context, productID string) (bool, error)
+	// FileRightsBlockers trả id file số của sản phẩm còn thiếu hồ sơ quyền để bán tính tới ngày today (chặn xuất bản).
+	FileRightsBlockers(ctx context.Context, productID string, today time.Time) ([]string, error)
 }
 
 // ProductTypeRepository lưu aggregate ProductType; mọi method chạy trong UnitOfWork.Do.

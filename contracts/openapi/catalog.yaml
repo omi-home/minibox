@@ -4,7 +4,8 @@
 # .NET đang chạy tới #624 (lúc đó catalog.json bị xoá và file này đủ mọi route).
 # 2.0.0: số nguyên chỉ còn kiểu number của JSON (bản .NET khai thêm "chuỗi số" do ASP.NET tự sinh, không client nào dùng);
 # Idempotency-Key dài 16–128 ký tự (pkg/idempotency, như bản .NET kiểm lúc chạy).
-# Route ghi POST bắt buộc header Idempotency-Key; route /admin/* cần quyền catalog.*; GET không có /admin là công khai.
+# Route POST tạo mới bắt buộc header Idempotency-Key (POST chuyển trạng thái dựa vào version như bản .NET); route /admin/*
+# cần quyền catalog.*; GET không có /admin là công khai.
 openapi: 3.1.1
 info:
   title: catalog
@@ -14,6 +15,7 @@ tags:
   - name: Collections
   - name: Tags
   - name: ProductTypes
+  - name: Products
 paths:
   /categories:
     get:
@@ -317,10 +319,445 @@ paths:
           description: No Content
         default:
           $ref: "#/components/responses/Problem"
+  /admin/products:
+    post:
+      operationId: createProduct
+      tags: [Products]
+      summary: Tạo sản phẩm nháp trong nhóm + danh mục đang hoạt động (cần quyền catalog.product.manage); trả Id.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProductRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/CreatedId"
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/products/review-batch:
+    post:
+      operationId: reviewProducts
+      tags: [Products]
+      summary: Duyệt hàng loạt (cần quyền catalog.product.approve); mỗi sản phẩm một transaction, trả kết quả từng sản phẩm theo thứ tự gửi.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewProductsRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReviewItemResult"
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/products/{id}:
+    get:
+      operationId: getProduct
+      tags: [Products]
+      summary: Chi tiết quản trị của sản phẩm kèm biến thể (cần quyền catalog.product.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductAdminDetail"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updateProduct
+      tags: [Products]
+      summary: Sửa nhóm, danh mục, bản dịch, giá trị thuộc tính (thay trọn) (cần quyền catalog.product.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProductRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/products/{id}/collections:
+    put:
+      operationId: setProductCollections
+      tags: [Collections]
+      summary: Thay trọn bộ sưu tập của sản phẩm, không đụng thẻ (cần quyền catalog.collection.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        $ref: "#/components/requestBodies/SetProductTaxa"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/products/{id}/tags:
+    put:
+      operationId: setProductTags
+      tags: [Tags]
+      summary: Thay trọn thẻ của sản phẩm, không đụng bộ sưu tập (cần quyền catalog.collection.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        $ref: "#/components/requestBodies/SetProductTaxa"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/products/{id}/variants:
+    post:
+      operationId: addVariant
+      tags: [Products]
+      summary: Thêm biến thể cho một tổ hợp được chọn (cần quyền catalog.product.manage); trả Id.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddVariantRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/CreatedId"
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/products/{id}/variants/{variantId}:
+    put:
+      operationId: updateVariant
+      tags: [Products]
+      summary: Sửa dữ liệu riêng của biến thể (thay trọn; SKU và tổ hợp không đổi) (cần quyền catalog.product.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/VariantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateVariantRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/products/{id}/variants/{variantId}/active:
+    put:
+      operationId: setVariantActive
+      tags: [Products]
+      summary: Vô hiệu hoặc kích hoạt lại biến thể (cần quyền catalog.product.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/VariantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetVariantActiveRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/products/{id}/variants/{variantId}/barcode:
+    get:
+      operationId: getVariantBarcode
+      tags: [Products]
+      summary: Mã vạch Code128 hoặc QR (SVG) sinh từ SKU của biến thể (cần quyền catalog.product.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/VariantId"
+        - name: kind
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [code128, qr]
+      responses:
+        "200":
+          description: OK
+          content:
+            image/svg+xml:
+              schema:
+                type: string
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/products/{id}/variants/{variantId}/price:
+    put:
+      operationId: setVariantPrice
+      tags: [Products]
+      summary: Đặt giá bán VND của biến thể, ghi lịch sử; sản phẩm đang bán thì vào bản sửa chờ duyệt (cần quyền catalog.price.write).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/VariantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetVariantPriceRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/products/{id}/variants/{variantId}/prices:
+    get:
+      operationId: getVariantPriceHistory
+      tags: [Products]
+      summary: Lịch sử đặt giá của biến thể, mới nhất trước (cần quyền catalog.price.write).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/VariantId"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VariantPriceHistoryRow"
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/products/{id}/variants/{variantId}/cost:
+    get:
+      operationId: getVariantCost
+      tags: [Products]
+      summary: Cấu phần chi phí ước tính của biến thể (cần quyền catalog.price.write).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/VariantId"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VariantCostView"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setVariantCost
+      tags: [Products]
+      summary: Thay trọn cấu phần chi phí ước tính, không đổi giá bán (cần quyền catalog.price.write).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/VariantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetVariantCostRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/products/{id}/status-history:
+    get:
+      operationId: getProductStatusHistory
+      tags: [Products]
+      summary: Lịch sử chuyển trạng thái theo thời gian (cần quyền catalog.product.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProductStatusChangeRow"
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/products/{id}/submit:
+    post:
+      operationId: submitProduct
+      tags: [Products]
+      summary: Gửi duyệt; thiếu biến thể/giá/media/thuộc tính/thông tin an toàn/quyền file thì 409 kèm danh sách mã (cần quyền catalog.product.submit).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        $ref: "#/components/requestBodies/VersionBody"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/products/{id}/review:
+    post:
+      operationId: reviewProduct
+      tags: [Products]
+      summary: Duyệt/từ chối/tạm dừng/mở bán lại/lưu trữ; người gửi không tự duyệt (cần quyền catalog.product.approve).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        $ref: "#/components/requestBodies/ReviewBody"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/products/{id}/revision:
+    get:
+      operationId: getProductRevision
+      tags: [Products]
+      summary: Bản sửa đang mở của sản phẩm đang bán kèm khác biệt so với bản đang bán (cần quyền catalog.product.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductRevisionDiff"
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/products/{id}/revision/submit:
+    post:
+      operationId: submitProductRevision
+      tags: [Products]
+      summary: Gửi duyệt bản sửa đang mở (cần quyền catalog.product.submit).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        $ref: "#/components/requestBodies/VersionBody"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/products/{id}/revision/review:
+    post:
+      operationId: reviewProductRevision
+      tags: [Products]
+      summary: Duyệt (áp vào bản đang bán) hoặc từ chối bản sửa; người gửi không tự duyệt (cần quyền catalog.product.approve).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        $ref: "#/components/requestBodies/ReviewBody"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/products/{id}/safety:
+    get:
+      operationId: getProductSafety
+      tags: [Products]
+      summary: Hồ sơ an toàn quản trị (cảnh báo của nhóm, thông tin sử dụng, tuyên bố) (cần quyền catalog.product.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductSafetyAdminView"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setProductSafety
+      tags: [Products]
+      summary: Thay thông tin sử dụng và tuyên bố an toàn; sản phẩm đang bán thì vào bản sửa chờ duyệt (cần quyền catalog.product.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetProductSafetyRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /variants/prices:
+    get:
+      operationId: getVariantPrices
+      tags: [Products]
+      summary: Giá hiện hành của biến thể đang bán thuộc sản phẩm published (công khai, cho order/shop); biến thể khác bị bỏ.
+      parameters:
+        - name: ids
+          in: query
+          required: true
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 100
+            items:
+              type: string
+              format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VariantPriceView"
+        default:
+          $ref: "#/components/responses/Problem"
+  /variants/{variantId}/supply:
+    get:
+      operationId: getVariantSupply
+      tags: [Products]
+      summary: Tách số lượng lấy từ tồn/in theo đơn/không đáp ứng và nhãn theo phương thức cung cấp (công khai; biến thể đang bán của sản phẩm published).
+      parameters:
+        - $ref: "#/components/parameters/VariantId"
+        - name: quantity
+          in: query
+          description: Số lượng; vắng = 1.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 10000
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VariantSupplyView"
+        default:
+          $ref: "#/components/responses/Problem"
 components:
   parameters:
     Id:
       name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    VariantId:
+      name: variantId
       in: path
       required: true
       schema:
@@ -361,6 +798,24 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/UpdateTaxonRequest"
+    SetProductTaxa:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/SetProductTaxaRequest"
+    VersionBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/VersionRequest"
+    ReviewBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ReviewProductRequest"
   responses:
     CreatedId:
       description: Id (UUID) của bản ghi mới (gửi lặp cùng Idempotency-Key trả lại Id lần đầu).
@@ -733,6 +1188,509 @@ components:
         version:
           type: integer
           format: int64
+    ProductTranslationDto:
+      type: object
+      required: [locale, name, slug]
+      properties:
+        locale:
+          type: string
+        name:
+          type: string
+        description:
+          description: Mô tả; null hoặc vắng = không có.
+          type: [string, "null"]
+        slug:
+          type: string
+        seoTitle:
+          description: Tiêu đề SEO; null hoặc vắng = dùng tên.
+          type: [string, "null"]
+        seoDescription:
+          type: [string, "null"]
+    ProductAttributeDto:
+      type: object
+      required: [code, values]
+      properties:
+        code:
+          type: string
+        values:
+          description: Một giá trị, trừ multi_select (một hoặc nhiều mã cho phép). Number trả dạng chuẩn hoá (bỏ số 0 thừa).
+          type: array
+          items:
+            type: string
+    VariantOptionDto:
+      type: object
+      required: [code, value]
+      properties:
+        code:
+          description: Mã thuộc tính tạo biến thể của nhóm.
+          type: string
+        value:
+          description: Mã giá trị cho phép.
+          type: string
+    VariantDataDto:
+      type: object
+      required: [trackingMode, supplyMethod, images]
+      properties:
+        trackingMode:
+          description: sku, lot, serial.
+          type: string
+        supplyMethod:
+          description: stock_only, made_to_order, stock_then_make.
+          type: string
+        weightGrams:
+          description: Khối lượng (gram, > 0); null hoặc vắng = chưa có.
+          type: [integer, "null"]
+          format: int32
+        lengthMm:
+          type: [integer, "null"]
+          format: int32
+        widthMm:
+          type: [integer, "null"]
+          format: int32
+        heightMm:
+          type: [integer, "null"]
+          format: int32
+        images:
+          description: Khoá object ảnh trong bucket catalog-files theo thứ tự hiển thị (tối đa 20).
+          type: array
+          items:
+            type: string
+    ProductVariantDto:
+      type: object
+      required: [id, sku, options, active, data, price]
+      properties:
+        id:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/VariantOptionDto"
+        active:
+          type: boolean
+        data:
+          $ref: "#/components/schemas/VariantDataDto"
+        price:
+          description: Giá bán hiện hành (VND); null = chưa đặt giá.
+          type: [integer, "null"]
+          format: int64
+    ProductAdminDetail:
+      type: object
+      required: [id, productTypeId, categoryId, status, version, translations, attributes, taxonIds, variants]
+      properties:
+        id:
+          type: string
+          format: uuid
+        productTypeId:
+          type: string
+          format: uuid
+        categoryId:
+          type: string
+          format: uuid
+        status:
+          description: draft, in_review, published, rejected, paused, archived.
+          type: string
+        version:
+          type: integer
+          format: int64
+        translations:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductTranslationDto"
+        attributes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductAttributeDto"
+        taxonIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        variants:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductVariantDto"
+    CreateProductRequest:
+      type: object
+      required: [productTypeId, categoryId, translations, attributes]
+      properties:
+        productTypeId:
+          type: string
+          format: uuid
+        categoryId:
+          type: string
+          format: uuid
+        translations:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductTranslationDto"
+        attributes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductAttributeDto"
+    UpdateProductRequest:
+      type: object
+      required: [productTypeId, categoryId, translations, attributes, version]
+      properties:
+        productTypeId:
+          type: string
+          format: uuid
+        categoryId:
+          type: string
+          format: uuid
+        translations:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductTranslationDto"
+        attributes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductAttributeDto"
+        version:
+          type: integer
+          format: int64
+    SetProductTaxaRequest:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          description: Trọn danh sách bộ sưu tập (hoặc thẻ) mới, tối đa 100; trùng được bỏ.
+          type: array
+          items:
+            type: string
+            format: uuid
+    AddVariantRequest:
+      type: object
+      required: [sku, options, data, version]
+      properties:
+        sku:
+          description: 1..64 ký tự chữ/số ASCII, '.', '_', '-', bắt đầu bằng chữ hoặc số; lưu chữ hoa.
+          type: string
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/VariantOptionDto"
+        data:
+          $ref: "#/components/schemas/VariantDataDto"
+        version:
+          type: integer
+          format: int64
+    UpdateVariantRequest:
+      type: object
+      required: [data, version]
+      properties:
+        data:
+          $ref: "#/components/schemas/VariantDataDto"
+        version:
+          type: integer
+          format: int64
+    SetVariantActiveRequest:
+      type: object
+      required: [active, version]
+      properties:
+        active:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+    SetVariantPriceRequest:
+      type: object
+      required: [price, version]
+      properties:
+        price:
+          description: Giá bán VND, 1..1000000000000.
+          type: integer
+          format: int64
+        version:
+          type: integer
+          format: int64
+    SetVariantCostRequest:
+      type: object
+      required: [material, machine, labor, parts, postProcessing, waste, packaging, version]
+      properties:
+        material:
+          type: integer
+          format: int64
+        machine:
+          type: integer
+          format: int64
+        labor:
+          type: integer
+          format: int64
+        parts:
+          type: integer
+          format: int64
+        postProcessing:
+          type: integer
+          format: int64
+        waste:
+          type: integer
+          format: int64
+        packaging:
+          type: integer
+          format: int64
+        version:
+          type: integer
+          format: int64
+    VariantCostView:
+      type: object
+      required: [material, machine, labor, parts, postProcessing, waste, packaging, total]
+      properties:
+        material:
+          type: integer
+          format: int64
+        machine:
+          type: integer
+          format: int64
+        labor:
+          type: integer
+          format: int64
+        parts:
+          type: integer
+          format: int64
+        postProcessing:
+          type: integer
+          format: int64
+        waste:
+          type: integer
+          format: int64
+        packaging:
+          type: integer
+          format: int64
+        total:
+          type: integer
+          format: int64
+    VariantPriceView:
+      type: object
+      required: [variantId, price]
+      properties:
+        variantId:
+          type: string
+          format: uuid
+        price:
+          type: integer
+          format: int64
+    VariantPriceHistoryRow:
+      type: object
+      required: [price, changedBy, changedAt]
+      properties:
+        price:
+          type: integer
+          format: int64
+        changedBy:
+          type: string
+        changedAt:
+          type: string
+          format: date-time
+    VariantSupplyView:
+      type: object
+      required: [supplyMethod, available, fromStock, toMake, unavailable, labels]
+      properties:
+        supplyMethod:
+          type: string
+        available:
+          type: integer
+          format: int32
+        fromStock:
+          type: integer
+          format: int32
+        toMake:
+          type: integer
+          format: int32
+        unavailable:
+          type: integer
+          format: int32
+        labels:
+          description: in_stock, made_to_order, out_of_stock.
+          type: array
+          items:
+            type: string
+    ProductStatusChangeRow:
+      type: object
+      required: [fromStatus, toStatus, actor, reason, changedAt]
+      properties:
+        fromStatus:
+          type: string
+        toStatus:
+          type: string
+        actor:
+          type: string
+        reason:
+          type: [string, "null"]
+        changedAt:
+          type: string
+          format: date-time
+    VersionRequest:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: integer
+          format: int64
+    ReviewProductRequest:
+      type: object
+      required: [action, version]
+      properties:
+        action:
+          description: Sản phẩm approve, reject, pause, resume, archive; bản sửa approve, reject.
+          type: string
+        reason:
+          description: Lý do (bắt buộc với reject/pause, tối đa 1000 ký tự); null hoặc vắng = không có.
+          type: [string, "null"]
+        version:
+          type: integer
+          format: int64
+    ReviewItem:
+      type: object
+      required: [productId, version]
+      properties:
+        productId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          format: int64
+    ReviewProductsRequest:
+      type: object
+      required: [action, items]
+      properties:
+        action:
+          type: string
+        reason:
+          type: [string, "null"]
+        items:
+          description: 1..100 sản phẩm, không lặp.
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewItem"
+    ReviewItemResult:
+      type: object
+      required: [productId, succeeded, code, message, details]
+      properties:
+        productId:
+          type: string
+          format: uuid
+        succeeded:
+          type: boolean
+        code:
+          description: Mã lỗi ổn định; null khi thành công.
+          type: [string, "null"]
+        message:
+          type: [string, "null"]
+        details:
+          type: [array, "null"]
+          items:
+            type: string
+    SafetyClaimDto:
+      type: object
+      required: [kind, evidenceUploadId, statements]
+      properties:
+        kind:
+          description: aquatic_safety, material.
+          type: string
+        evidenceUploadId:
+          description: Upload tệp căn cứ (purpose evidence) đã đạt kiểm.
+          type: string
+          format: uuid
+        statements:
+          type: array
+          items:
+            $ref: "#/components/schemas/LocalizedTextDto"
+    ProductSafetyAdminView:
+      type: object
+      required: [requiresSafetyInfo, warnings, usage, claims]
+      properties:
+        requiresSafetyInfo:
+          type: boolean
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/LocalizedTextDto"
+        usage:
+          type: array
+          items:
+            $ref: "#/components/schemas/LocalizedTextDto"
+        claims:
+          type: array
+          items:
+            $ref: "#/components/schemas/SafetyClaimDto"
+    SetProductSafetyRequest:
+      type: object
+      required: [usage, claims, version]
+      properties:
+        usage:
+          type: array
+          items:
+            $ref: "#/components/schemas/LocalizedTextDto"
+        claims:
+          type: array
+          items:
+            $ref: "#/components/schemas/SafetyClaimDto"
+        version:
+          type: integer
+          format: int64
+    PriceDiff:
+      type: object
+      required: [variantId, sku, current, proposed]
+      properties:
+        variantId:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        current:
+          description: Giá đang bán; null = chưa có giá.
+          type: [integer, "null"]
+          format: int64
+        proposed:
+          type: integer
+          format: int64
+    SafetyDiff:
+      description: Khác biệt hồ sơ an toàn; null = bản sửa không đổi hồ sơ an toàn.
+      type: [object, "null"]
+      required: [currentUsage, proposedUsage, currentClaims, proposedClaims]
+      properties:
+        currentUsage:
+          type: array
+          items:
+            $ref: "#/components/schemas/LocalizedTextDto"
+        proposedUsage:
+          type: array
+          items:
+            $ref: "#/components/schemas/LocalizedTextDto"
+        currentClaims:
+          type: array
+          items:
+            $ref: "#/components/schemas/SafetyClaimDto"
+        proposedClaims:
+          type: array
+          items:
+            $ref: "#/components/schemas/SafetyClaimDto"
+    ProductRevisionDiff:
+      type: object
+      required: [id, status, createdBy, rejectReason, version, prices, safety]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          description: draft, in_review, rejected.
+          type: string
+        createdBy:
+          type: string
+        rejectReason:
+          type: [string, "null"]
+        version:
+          type: integer
+          format: int64
+        prices:
+          type: array
+          items:
+            $ref: "#/components/schemas/PriceDiff"
+        safety:
+          $ref: "#/components/schemas/SafetyDiff"
     Problem:
       type: object
       required: [type, title, status]

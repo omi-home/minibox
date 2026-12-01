@@ -86,6 +86,83 @@ var (
 		fmt.Sprintf("Cảnh báo: locale BCP 47 không lặp, có '%s', mỗi bản 1..%d ký tự.", DefaultLocale, WarningMaxLength))
 )
 
+// ErrSameActor: người gửi duyệt tự duyệt/từ chối (tách người tạo và người duyệt).
+var ErrSameActor = apperr.New(apperr.Forbidden, "SeparationOfDuties.SameActor", "Người tạo/gửi không được tự duyệt.")
+
+// Lỗi của Product, biến thể và bản sửa.
+var (
+	// ErrProductNotFound: không có sản phẩm theo id.
+	ErrProductNotFound = apperr.New(apperr.NotFound, "Product.NotFound", "Không tìm thấy sản phẩm.")
+	// ErrProductTranslationInvalid: bản dịch sai (locale, tên, mô tả, SEO, slug, locale lặp).
+	ErrProductTranslationInvalid = apperr.New(apperr.Validation, "Product.TranslationInvalid",
+		fmt.Sprintf("Bản dịch không hợp lệ: locale BCP 47 không lặp, tên 1..%d ký tự, mô tả tối đa %d, SEO title tối đa %d, SEO description tối đa %d, "+
+			"slug chữ thường/số nối bằng '-' tối đa %d ký tự.", NameMaxLength, ProductDescriptionMaxLength, SeoTitleMaxLength, SeoDescriptionMaxLength, SlugMaxLength))
+	// ErrProductDefaultTranslationMissing: thiếu bản dịch DefaultLocale.
+	ErrProductDefaultTranslationMissing = apperr.New(apperr.Validation, "Product.DefaultTranslationMissing",
+		fmt.Sprintf("Sản phẩm phải có bản dịch '%s'.", DefaultLocale))
+	// ErrProductSlugTaken: slug đã được sản phẩm khác dùng ở cùng locale.
+	ErrProductSlugTaken = apperr.New(apperr.Conflict, "Product.SlugTaken", "Slug đã được dùng ở cùng ngôn ngữ.")
+	// ErrProductAttributeValueInvalid: giá trị thuộc tính mô tả sai (ngoài nhóm, lặp, là thuộc tính tạo biến thể, sai kiểu).
+	ErrProductAttributeValueInvalid = apperr.New(apperr.Validation, "Product.AttributeValueInvalid",
+		fmt.Sprintf("Giá trị thuộc tính không hợp lệ: thuộc tính phải thuộc nhóm của sản phẩm, không lặp, không phải thuộc tính tạo biến thể; "+
+			"text 1..%d ký tự, number là số, boolean 'true'/'false', select đúng một mã cho phép, multi_select ít nhất một mã cho phép.", TextValueMaxLength))
+	// ErrProductTypeLocked: đổi nhóm của sản phẩm đã có biến thể.
+	ErrProductTypeLocked = apperr.New(apperr.Conflict, "Product.ProductTypeLocked", "Sản phẩm đã có biến thể nên không đổi nhóm được.")
+	// ErrSKUInvalid: SKU sai dạng.
+	ErrSKUInvalid = apperr.New(apperr.Validation, "Product.SkuInvalid",
+		"SKU không hợp lệ: 1..64 ký tự chữ/số ASCII, '.', '_', '-', bắt đầu bằng chữ hoặc số (không phân biệt hoa thường).")
+	// ErrSKUTaken: SKU đã được biến thể khác dùng (toàn hệ thống).
+	ErrSKUTaken = apperr.New(apperr.Conflict, "Product.SkuTaken", "SKU đã được dùng.")
+	// ErrVariantOptionsInvalid: tổ hợp không đúng một giá trị cho phép cho mỗi thuộc tính tạo biến thể.
+	ErrVariantOptionsInvalid = apperr.New(apperr.Validation, "Product.VariantOptionsInvalid",
+		"Tổ hợp không hợp lệ: chọn đúng một giá trị cho phép cho mỗi thuộc tính tạo biến thể của nhóm, không thêm thuộc tính khác.")
+	// ErrVariantCombinationTaken: tổ hợp đã có biến thể.
+	ErrVariantCombinationTaken = apperr.New(apperr.Conflict, "Product.VariantCombinationTaken", "Tổ hợp này đã có biến thể.")
+	// ErrVariantDataInvalid: dữ liệu riêng của biến thể sai.
+	ErrVariantDataInvalid = apperr.New(apperr.Validation, "Product.VariantDataInvalid",
+		fmt.Sprintf("Dữ liệu biến thể không hợp lệ: chế độ theo dõi sku/lot/serial, phương thức cung cấp stock_only/made_to_order/stock_then_make, "+
+			"khối lượng/kích thước > 0, tối đa %d ảnh, khoá ảnh 1..%d ký tự.", MaxVariantImages, ImageKeyMaxLength))
+	// ErrVariantNotFound: sản phẩm không có biến thể theo id (hoặc biến thể không công khai).
+	ErrVariantNotFound = apperr.New(apperr.NotFound, "Product.VariantNotFound", "Không tìm thấy biến thể.")
+	// ErrProductTransitionInvalid: hành động không hợp lệ ở trạng thái hiện tại.
+	ErrProductTransitionInvalid = apperr.New(apperr.Conflict, "Product.TransitionInvalid", "Không thể chuyển trạng thái này từ trạng thái hiện tại.")
+	// ErrReasonRequired: từ chối/tạm dừng thiếu lý do hoặc lý do quá dài.
+	ErrReasonRequired = apperr.New(apperr.Validation, "Product.ReasonRequired",
+		fmt.Sprintf("Từ chối và tạm dừng bắt buộc có lý do (tối đa %d ký tự).", ReasonMaxLength))
+	// ErrCostInvalid: cấu phần chi phí ngoài 0..MaxPrice.
+	ErrCostInvalid = apperr.New(apperr.Validation, "Product.CostInvalid", fmt.Sprintf("Mỗi cấu phần chi phí phải là số nguyên VND từ 0 đến %d.", MaxPrice))
+	// ErrCostNotEstimated: biến thể chưa có ước tính chi phí.
+	ErrCostNotEstimated = apperr.New(apperr.NotFound, "Product.CostNotEstimated", "Biến thể chưa có ước tính chi phí.")
+	// ErrPriceInvalid: giá bán ngoài 1..MaxPrice.
+	ErrPriceInvalid = apperr.New(apperr.Validation, "Product.PriceInvalid", fmt.Sprintf("Giá bán phải là số nguyên VND từ 1 đến %d.", MaxPrice))
+	// ErrUsageInvalid: thông tin sử dụng sai.
+	ErrUsageInvalid = apperr.New(apperr.Validation, "Product.UsageInvalid",
+		fmt.Sprintf("Thông tin sử dụng: locale BCP 47 không lặp, có '%s', mỗi bản 1..%d ký tự.", DefaultLocale, UsageMaxLength))
+	// ErrClaimInvalid: tuyên bố an toàn sai (loại, số lượng, nội dung).
+	ErrClaimInvalid = apperr.New(apperr.Validation, "Product.ClaimInvalid",
+		fmt.Sprintf("Tuyên bố an toàn: loại thuộc %s, tối đa %d, nội dung có '%s', mỗi bản 1..%d ký tự.", strings.Join(ClaimKinds, "/"), MaxClaims,
+			DefaultLocale, ClaimMaxLength))
+	// ErrClaimEvidenceMissing: tuyên bố thiếu tệp căn cứ đã tải lên và đạt kiểm.
+	ErrClaimEvidenceMissing = apperr.New(apperr.Validation, "Product.ClaimEvidenceMissing",
+		"Tuyên bố an toàn thủy sinh/vật liệu phải gắn tệp căn cứ đã tải lên và đạt kiểm.")
+	// ErrSafetyInfoMissing: nhóm bắt buộc thông tin an toàn mà sản phẩm chưa có (khi áp bản sửa).
+	ErrSafetyInfoMissing = apperr.New(apperr.Conflict, "Product.SafetyInfoMissing",
+		"Nhóm sản phẩm bắt buộc thông tin sử dụng và an toàn; bổ sung trước khi gửi duyệt.")
+	// ErrRevisionLocked: bản sửa đang chờ duyệt.
+	ErrRevisionLocked = apperr.New(apperr.Conflict, "Product.RevisionLocked", "Bản sửa đang chờ duyệt, chưa sửa thêm được.")
+	// ErrRevisionTransitionInvalid: chuyển trạng thái bản sửa không hợp lệ.
+	ErrRevisionTransitionInvalid = apperr.New(apperr.Conflict, "Product.RevisionTransitionInvalid", "Không thể chuyển trạng thái bản sửa này.")
+	// ErrRevisionNotFound: sản phẩm không có bản sửa đang mở.
+	ErrRevisionNotFound = apperr.New(apperr.NotFound, "Product.RevisionNotFound", "Sản phẩm không có bản sửa đang mở.")
+)
+
+// SubmissionIncomplete trả lỗi Product.SubmissionIncomplete (409) kèm danh sách mã còn thiếu gaps ở Details.
+func SubmissionIncomplete(gaps []string) error {
+	err := apperr.New(apperr.Conflict, "Product.SubmissionIncomplete", "Sản phẩm chưa đủ điều kiện: "+strings.Join(gaps, ", ")+".")
+	err.Details = gaps
+	return err
+}
+
 // translationRules là mô tả chung của lỗi bản dịch danh mục/bộ sưu tập/thẻ.
 var translationRules = fmt.Sprintf("Bản dịch không hợp lệ: locale BCP 47 không lặp, tên 1..%d ký tự, mô tả tối đa %d, "+
 	"slug chữ thường/số nối bằng '-' tối đa %d ký tự.", NameMaxLength, DescriptionMaxLength, SlugMaxLength)
