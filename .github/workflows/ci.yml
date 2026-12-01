@@ -125,6 +125,11 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
           cache-dependency-path: src/frontend/pnpm-lock.yaml
+      # e2e admin chạy bff-admin bằng `go run` (#606).
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: src/backend/go.mod
+          cache-dependency-path: src/backend/go.mod
       # Trình duyệt Playwright theo phiên bản trong lockfile (217.2); thư viện hệ thống vẫn cài bằng --with-deps.
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:

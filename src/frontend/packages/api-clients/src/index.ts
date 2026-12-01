@@ -1,11 +1,15 @@
 import createClient, { type Client, type ClientOptions } from "openapi-fetch";
+import type { components as BffAdminComponents, paths as BffAdminPaths } from "./generated/bff-admin";
 import type { components as CatalogComponents, paths as CatalogPaths } from "./generated/catalog";
 import type { components as ContentComponents, paths as ContentPaths } from "./generated/content";
 import type { components as IdentityComponents, paths as IdentityPaths } from "./generated/identity";
 import type { components as LocalizationComponents, paths as LocalizationPaths } from "./generated/localization";
 
-export type { CatalogComponents, CatalogPaths, ContentComponents, ContentPaths, IdentityComponents, IdentityPaths, LocalizationComponents, LocalizationPaths };
+export type { BffAdminComponents, BffAdminPaths, CatalogComponents, CatalogPaths, ContentComponents, ContentPaths, IdentityComponents, IdentityPaths, LocalizationComponents, LocalizationPaths };
 export * from "./localization";
+
+/** Client có kiểu của bff-admin (API theo màn hình của app admin), sinh từ `contracts/openapi/bff-admin.yaml`. */
+export type BffAdminClient = Client<BffAdminPaths>;
 
 /** Client có kiểu của service catalog, sinh từ `contracts/openapi/catalog.json`. */
 export type CatalogClient = Client<CatalogPaths>;
@@ -78,3 +82,13 @@ export const createCatalogClient = (baseUrl: string, options?: Omit<ClientOption
  */
 export const createContentClient = (baseUrl: string, options?: Omit<ClientOptions, "baseUrl">): ContentClient =>
   createApiClient<ContentPaths>(baseUrl, options);
+
+/**
+ * Tạo client cho bff-admin; app admin chỉ gọi BFF này (spec §1.1).
+ *
+ * @param baseUrl - Gốc URL: rỗng ở trình duyệt (cùng origin), URL nội bộ của bff-admin khi gọi từ server Next.
+ * @param options - Tuỳ chọn openapi-fetch (headers chuyển tiếp như `cookie`, `origin`, `accept-language`…).
+ * @returns Client bff-admin có kiểu.
+ */
+export const createBffAdminClient = (baseUrl: string, options?: Omit<ClientOptions, "baseUrl">): BffAdminClient =>
+  createApiClient<BffAdminPaths>(baseUrl, options);

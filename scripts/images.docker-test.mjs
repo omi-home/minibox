@@ -26,6 +26,15 @@ for (const svc of ["identity", "localization"]) {
   });
 }
 
+test("#606 image Go bff-admin: user không phải root, health check, thiếu cấu hình thì dừng", () => {
+  const image = build("bff-admin", "src/backend/go.Dockerfile", { TARGET: "bff/admin/cmd/bff-admin" });
+  assert.notEqual(inImage(image, "id -u"), "0");
+  assert.match(docker(["image", "inspect", "-f", "{{json .Config.Healthcheck}}", image]), /health\/ready/);
+  let out = "";
+  try { docker(["run", "--rm", image]); } catch (e) { out = `${e.stdout}${e.stderr}`; }
+  assert.match(out, /thiếu cấu hình IDENTITY_URL/);
+});
+
 for (const [svc, project] of [["catalog", "Catalog"], ["content", "Content"]]) {
   test(`ac220_1 image backend-${svc}: user không phải root, không XML doc/pdb, health check`, () => {
     const image = build(`backend-${svc}`, "src/backend/Dockerfile", { SERVICE: svc, PROJECT: project });

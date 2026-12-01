@@ -28,15 +28,15 @@ const highlights = [
 ] as const;
 
 /**
- * Gửi JSON tới Route Handler của BFF (cùng origin, kèm cookie phiên).
+ * Gửi JSON tới bff-admin (`/api/*` cùng origin, kèm cookie phiên).
  *
  * @param url - Đường dẫn BFF.
  * @param body - Thân request.
- * @returns `ok` và dữ liệu JSON (rỗng khi 204); khi lỗi `data.code` là mã lỗi.
+ * @returns `ok` và dữ liệu JSON (rỗng khi 204); khi lỗi là ProblemDetails của bff-admin (`code` mã lỗi, `detail` câu đã dịch).
  */
 export const postJson = async <T = Record<string, unknown>,>(url: string, body: unknown = {}) => {
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-  const data = (res.status === 204 ? {} : await res.json().catch(() => ({}))) as T & { code?: string };
+  const data = (res.status === 204 ? {} : await res.json().catch(() => ({}))) as T & { code?: string; detail?: string };
   return { ok: res.ok, data };
 };
 
@@ -180,7 +180,7 @@ export const LoginForm = () => {
     const { ok, data } = await postJson("/api/auth/login", { identifier: form.get("identifier"), password: form.get("password") });
     if (ok) return router.replace("/mfa");
     setBusy(false);
-    setError(t.error(data.code));
+    setError(t.error(data));
   };
   return (
     <form onSubmit={submit} className="space-y-5">
@@ -212,7 +212,7 @@ export const MfaVerifyForm = ({ onDone, submitLabel = "auth.mfa.verify" }: { onD
     const { ok, data } = await postJson("/api/auth/mfa", { code: new FormData(e.currentTarget).get("code") });
     if (ok) return onDone();
     setBusy(false);
-    setError(t.error(data.code));
+    setError(t.error(data));
   };
   return (
     <form onSubmit={submit} className="space-y-5">
@@ -296,7 +296,7 @@ export const MfaEnroll = ({ secret, otpauthUri }: { secret: string; otpauthUri: 
     });
     setBusy(false);
     if (ok) setCodes(data.recoveryCodes);
-    else setError(t.error(data.code));
+    else setError(t.error(data));
   };
 
   if (codes && next)
@@ -407,7 +407,7 @@ export const MfaStep = () => {
     const { ok, data } = await postJson<{ secret: string; otpauthUri: string }>("/api/auth/mfa/enroll");
     setBusy(false);
     if (ok) setEnrollment(data);
-    else setError(t.error(data.code));
+    else setError(t.error(data));
   };
   if (enrollment)
     return (

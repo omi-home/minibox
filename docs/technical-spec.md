@@ -241,6 +241,7 @@ src/backend/services/<svc>/
   - Sự kiện tới consumer .NET (Wolverine) còn chạy: tên message Wolverine phía nhận (`MessageIdentity`) phải bằng tên sự kiện vì `pkg/outbox` chỉ gửi thuộc tính AMQP `type` = tên sự kiện, không header Wolverine (test mẫu: `LocaleReplicaTests` #604).
 - Cấu hình binary Go: biến môi trường, trống thì đọc file Docker secret `/run/secrets/<TÊN>`: `DATABASE_URL` (role `<svc>_app`), `RABBITMQ_URL`, `JWT_ISSUER`, `MINIBOX_ENVIRONMENT`; `--migrate` dùng `MINIBOX_MIGRATOR_CONNECTION`. Cổng cố định `:8080`. Identity thêm `MFA_ENCRYPTION_KEY` (staging/production chỉ đọc từ Docker secret), `EMAIL_PROVIDER`/`EMAIL_SMTP_ADDRESS`/`EMAIL_FROM`, `AUTH_EMAIL_VERIFICATION_URL`, `AUTH_PASSWORD_RESET_URL`, `AUTH_PHONE_LOGIN`, `SOCIAL_<GOOGLE|FACEBOOK>_{PROVIDER,CLIENT_ID,CLIENT_SECRET}` (production từ chối `fake`).
 - BFF (`bff/<app>/`) và `gateway/` theo cùng khuôn `cmd/` + `internal/`, không có `domain`; BFF gọi service bằng client Go sinh từ `contracts/openapi/<svc>.yaml`.
+- `bff-admin` (#606): `internal/api` (server sinh từ `contracts/openapi/bff-admin.yaml`, phiên, kiểm Origin, dịch lỗi), `internal/clients/{identity,localization}` (client sinh), `internal/integrations/messages` (cache chuỗi giao diện, TTL 60 giây + `If-None-Match`, tự bỏ cache khi chính nó xuất bản/sửa locale). Phiên: cookie `__Host-minibox_admin` mã hoá AES-256-GCM (AAD = tên cookie; nonce | tag | bản mã, base64url), token sắp hết hạn (< 30 giây) được làm mới trước khi gọi service, các request đồng thời cùng refresh token gom một lần gọi identity và giữ kết quả 30 giây; identity tạm lỗi thì giữ phiên cũ. Lỗi trả RFC 9457 với `detail` dịch theo chuỗi `error.<mã>` (namespace `admin`) của locale request (cookie `minibox_locale` → `Accept-Language` → `vi`), thiếu chuỗi thì giữ câu của service; 401 (trừ `step_up_required`) xoá cookie. Request ghi phải có `Origin` = `ADMIN_ORIGIN`; `Idempotency-Key` của trình duyệt được chuyển tiếp, thiếu thì BFF sinh. Cấu hình: `IDENTITY_URL`, `LOCALIZATION_URL`, `ADMIN_ORIGIN`, `ADMIN_SESSION_KEY` (staging/production chỉ từ Docker secret), `BFF_ADDRESS` (mặc định `:8080`). Next admin chỉ còn UI: `proxy.ts` hỏi `GET /api/session` (chuyển tiếp cookie mới cho trình duyệt và cho Server Component), Server Component/Action gọi BFF qua `BFF_ADMIN_URL` kèm `cookie`, `accept-language`, `origin`; không có Caddy đứng trước (dev, e2e, compose CI) thì `proxy.ts` chuyển `/api/*` tới BFF.
 
 ### 5.2 Bên trong gói
 
@@ -326,7 +327,7 @@ Domain riêng, `noindex`. Menu ba vùng theo BRD §13, lọc theo `perms` (chỉ
 
 ### 6.6 Bảo mật web và ngôn ngữ
 
-- CSP có nonce, HSTS, `frame-ancestors 'none'`. Chống CSRF: cookie `SameSite=Lax` + kiểm tra `Origin` ở Route Handler; Server Action đã kiểm origin sẵn.
+- CSP có nonce, HSTS, `frame-ancestors 'none'`. Chống CSRF: cookie `SameSite=Lax` + kiểm tra `Origin` ở BFF (bff-admin) hoặc Route Handler (shop tới khi có bff-shop); Server Action đã kiểm origin sẵn.
 
 Đa ngôn ngữ, múi giờ, tiền tệ hiển thị (CR #387):
 

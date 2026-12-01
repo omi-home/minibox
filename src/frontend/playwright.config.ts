@@ -15,6 +15,9 @@ export const LOCALIZATION_STUB = "http://127.0.0.1:3102";
 /** Identity giả (e2e/fake-identity.mjs, dữ liệu trong bộ nhớ) mà BFF admin và shop gọi; hộp thư giả ở `GET /_mail?to=`. */
 export const IDENTITY_FAKE = "http://127.0.0.1:3103";
 
+/** bff-admin (Go, src/backend) mà app admin gọi; chạy bằng `go run`, dùng identity giả và stub localization. */
+export const BFF_ADMIN = "http://127.0.0.1:3104";
+
 // E2E (spec §9.3): mỗi app chạy next dev; test tự chọn app bằng URL tuyệt đối trong APPS.
 export default defineConfig({
   testDir: "e2e",
@@ -30,6 +33,20 @@ export default defineConfig({
     { command: `node e2e/localization-stub.mjs ${new URL(LOCALIZATION_STUB).port}`, url: `${LOCALIZATION_STUB}/locales`, reuseExistingServer: !process.env.CI },
     // Không dùng lại server cũ: tài khoản giả giữ trạng thái MFA trong bộ nhớ.
     { command: "node e2e/fake-identity.mjs", port: Number(new URL(IDENTITY_FAKE).port), env: { PORT: new URL(IDENTITY_FAKE).port } },
+    {
+      command: "go run ./bff/admin/cmd/bff-admin",
+      cwd: "../backend",
+      url: `${BFF_ADMIN}/health/live`,
+      timeout: 180_000,
+      reuseExistingServer: !process.env.CI,
+      env: {
+        BFF_ADDRESS: new URL(BFF_ADMIN).host,
+        IDENTITY_URL: IDENTITY_FAKE,
+        LOCALIZATION_URL: LOCALIZATION_STUB,
+        ADMIN_SESSION_KEY: E2E_ADMIN_SESSION_KEY,
+        ADMIN_ORIGIN: APPS.admin,
+      },
+    },
     ...Object.entries(APPS).map(([app, url]) => ({
       command: `pnpm -C apps/${app} exec next dev -p ${new URL(url).port}`,
       url: `${url}/design`,
@@ -40,7 +57,7 @@ export default defineConfig({
         LOCALIZATION_URL: LOCALIZATION_STUB,
         LOCALIZATION_CACHE_TTL_MS: "1",
         IDENTITY_URL: IDENTITY_FAKE,
-        ...(app === "admin" ? { ADMIN_SESSION_KEY: E2E_ADMIN_SESSION_KEY, ADMIN_ORIGIN: url } : { SHOP_SESSION_KEY: E2E_SHOP_SESSION_KEY, SHOP_ORIGIN: url, SHOP_OAUTH_FAKE: "1" }),
+        ...(app === "admin" ? { BFF_ADMIN_URL: BFF_ADMIN } : { SHOP_SESSION_KEY: E2E_SHOP_SESSION_KEY, SHOP_ORIGIN: url, SHOP_OAUTH_FAKE: "1" }),
       },
     })),
   ],

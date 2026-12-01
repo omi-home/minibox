@@ -126,3 +126,13 @@ test("#604 service Go (localization): file trong service hoặc migration của 
     assert.equal(ciOutputs(sel).images, true, f);
   }
 });
+
+test("#606 BFF Go (bff-admin): file trong bff/ (kể cả oapi-codegen.yaml) → go vet + go test, không dotnet; CI chạy go + e2e + images", () => {
+  for (const f of ["src/backend/bff/admin/internal/api/server.go", "src/backend/bff/admin/internal/api/gen/oapi-codegen.yaml"]) {
+    const sel = select([f]);
+    const all = cmds(checkSteps(sel));
+    assert.ok(all.includes("go vet ./...") && all.includes("go test ./..."), `${f}: ${all.join(" | ")}`);
+    assert.ok(!all.some((c) => c.startsWith("dotnet")), `${f}: ${all.join(" | ")}`);
+    assert.deepEqual(ciOutputs(sel), { backend: false, go: true, frontend: false, scripts: false, e2e: true, images: true }, f);
+  }
+});

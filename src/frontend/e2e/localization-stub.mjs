@@ -19,7 +19,11 @@ const reset = () => {
   messages = [];
   const seed = {
     admin: {
-      vi: { "dashboard.title": "Tổng quan", "dashboard.description": "Việc cần xử lý hôm nay theo quyền của bạn." },
+      // error.<mã>: bff-admin dịch lỗi theo locale (seed thật: localization 0012).
+      vi: { "dashboard.title": "Tổng quan", "dashboard.description": "Việc cần xử lý hôm nay theo quyền của bạn.", "error.Identity.InvalidCredentials": "Sai email/tên đăng nhập hoặc mật khẩu.",
+        "error.Identity.InvalidMfaCode": "Mã xác thực không đúng hoặc đã được dùng.",
+        "error.Identity.MfaNotEnrolled": "Tài khoản chưa bật xác thực hai lớp. Bấm “Thiết lập ứng dụng xác thực” bên dưới.",
+        "error.Identity.MfaAlreadyEnrolled": "Tài khoản đã bật xác thực hai lớp. Nhập mã từ ứng dụng xác thực hoặc mã khôi phục." },
       en: { "dashboard.title": "Dashboard", "auth.login.title": "Sign in", "auth.login.submit": "Sign in", "auth.login.identifier": "Email or username" },
     },
     shop: {
@@ -47,7 +51,7 @@ const chain = (code) => {
 };
 
 const send = (res, status, body) => {
-  res.writeHead(status, { "content-type": "application/json" });
+  res.writeHead(status, { "content-type": status >= 400 ? "application/problem+json" : "application/json" });
   res.end(body === undefined ? "" : JSON.stringify(body));
 };
 

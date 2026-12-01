@@ -85,16 +85,35 @@ services:
       ClamAv__Host: infra-clamav
       OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4317
 
-  frontend-admin:
-    <<: *frontend
-    image: ghcr.io/omi-home/minibox/frontend-admin:${MINIBOX_TAG:-latest}
+  # BFF Go của app admin (src/backend/go.Dockerfile, #606): Caddy route admin.<domain>/api/* tới đây; giữ phiên (ADMIN_SESSION_KEY
+  # từ /run/secrets), gọi identity/localization. Không DB, không RabbitMQ.
+  bff-admin:
+    restart: unless-stopped
+    logging: *logging
+    image: ghcr.io/omi-home/minibox/bff-admin:${MINIBOX_TAG:-latest}
     depends_on:
       backend-identity: { condition: service_healthy }
       backend-localization: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     environment:
       IDENTITY_URL: http://backend-identity:8080
       LOCALIZATION_URL: http://backend-localization:8080
       ADMIN_ORIGIN: ${ADMIN_ORIGIN:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4318
+
+  # Next admin chỉ còn UI (#606): Server Component/Action gọi bff-admin qua BFF_ADMIN_URL, chuyển tiếp cookie phiên.
+  frontend-admin:
+    <<: *frontend
+    image: ghcr.io/omi-home/minibox/frontend-admin:${MINIBOX_TAG:-latest}
+    depends_on:
+      bff-admin: { condition: service_healthy }
+    environment:
+      BFF_ADMIN_URL: http://bff-admin:8080
       OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4318
 
   frontend-shop:

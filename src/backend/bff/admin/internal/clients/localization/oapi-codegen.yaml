@@ -1,0 +1,6 @@
+# oapi-codegen (spec §6.5): type + client Go để bff-admin gọi service localization.
+package: localization
+output: client.gen.go
+generate:
+  models: true
+  client: true

@@ -17,7 +17,7 @@ import {
 } from "@minibox/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, useState } from "react";
-import { isUnpublished, type KeyRow, NAMESPACES, TRANSLATIONS_TITLE, TRANSLATIONS_DESCRIPTION } from "@/features/localization/services/translations";
+import { isUnpublished, type KeyRow, type Namespace, NAMESPACES, TRANSLATIONS_TITLE, TRANSLATIONS_DESCRIPTION } from "@/features/localization/services/translations";
 import { publish, saveDraft } from "@/features/localization/actions/localization";
 
 /** Locale hiển thị ở màn bản dịch. */
@@ -26,7 +26,7 @@ export type LocaleColumn = { code: string; name: string; enabled: boolean };
 /** Thuộc tính của {@link Translations}. */
 export type TranslationsProps = {
   /** Namespace đang xem. */
-  namespace: string;
+  namespace: Namespace;
   /** Locale theo thứ tự hiển thị, mỗi locale một cột. */
   locales: LocaleColumn[];
   /** Số key thiếu và số nháp chờ xuất bản theo locale. */
@@ -244,7 +244,7 @@ const EditDialog = ({
   onClose,
   onSaved,
 }: {
-  namespace: string;
+  namespace: Namespace;
   locales: LocaleColumn[];
   row?: KeyRow;
   onClose: () => void;

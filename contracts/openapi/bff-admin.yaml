@@ -1,0 +1,485 @@
+# Hợp đồng HTTP của bff-admin (spec-first, spec §1.1, §6.5): API theo màn hình của app admin, trình duyệt gọi cùng origin
+# qua Caddy (`admin.<domain>/api/*`), Server Component/Action của Next gọi qua mạng nội bộ kèm cookie phiên. Token identity chỉ
+# nằm trong cookie phiên mã hoá `__Host-minibox_admin` (httpOnly, Secure, SameSite=Lax), không bao giờ trong thân response.
+# Lỗi theo RFC 9457: `code` là mã ổn định của service (hoặc của BFF), `detail` là câu đã dịch theo locale của request
+# (cookie `minibox_locale` → Accept-Language → vi). Request ghi phải có `Origin` trùng origin của app admin (chống CSRF);
+# `Idempotency-Key` tuỳ chọn, thiếu thì BFF tự sinh khi gọi service. `401 step_up_required` = cần xác thực lại MFA, phiên vẫn giữ.
+# Sửa spec trước rồi `go generate ./...` trong src/backend và `pnpm -C src/frontend/packages/api-clients gen`.
+openapi: 3.1.1
+info:
+  title: bff-admin
+  version: "1.0.0"
+tags:
+  - name: Session
+  - name: UI
+  - name: Settings
+paths:
+  /api/session:
+    get:
+      operationId: getSession
+      tags: [Session]
+      summary: Phiên hiện tại (đã làm mới token nếu sắp hết hạn); 401 khi chưa đăng nhập.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/auth/login:
+    post:
+      operationId: login
+      tags: [Session]
+      summary: Đăng nhập bằng mật khẩu, mở phiên pwd; nhân viên còn phải qua /api/auth/mfa.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "204":
+          description: Đặt cookie phiên.
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/auth/logout:
+    post:
+      operationId: logout
+      tags: [Session]
+      summary: Thu hồi phiên ở identity (lỗi vẫn bỏ qua) và xoá cookie.
+      responses:
+        "204":
+          description: Xoá cookie phiên.
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/auth/mfa:
+    post:
+      operationId: verifyMfa
+      tags: [Session]
+      summary: Xác minh MFA (bước hai hoặc xác thực lại khi gặp step_up_required); phiên cũ bị thay.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CodeRequest"
+      responses:
+        "204":
+          description: Đặt cookie phiên mới.
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/auth/mfa/enroll:
+    post:
+      operationId: beginMfaEnrollment
+      tags: [Session]
+      summary: Bắt đầu đăng ký MFA cho phiên vừa qua mật khẩu (secret mới thay secret đang chờ).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MfaEnrollment"
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/auth/mfa/enroll/confirm:
+    post:
+      operationId: confirmMfaEnrollment
+      tags: [Session]
+      summary: Bật MFA bằng mã đầu tiên; trả bộ mã khôi phục (chỉ một lần).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CodeRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryCodes"
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/ui:
+    get:
+      operationId: getUi
+      tags: [UI]
+      summary: Locale của request, các locale đang bật và chuỗi giao diện namespace admin đã xuất bản (công khai).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ui"
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/settings/translations:
+    get:
+      operationId: getTranslations
+      tags: [Settings]
+      summary: Màn bản dịch — chuỗi (nháp và công khai) của namespace và các locale làm cột (cần localization.message.manage).
+      parameters:
+        - name: namespace
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/Namespace"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Translations"
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/settings/translations/{namespace}/{key}/{locale}:
+    put:
+      operationId: saveTranslationDraft
+      tags: [Settings]
+      summary: Tạo hoặc sửa bản nháp một chuỗi theo version lúc tải.
+      parameters:
+        - name: namespace
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Namespace"
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: locale
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveDraftRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/settings/translations/{namespace}/{locale}/publish:
+    post:
+      operationId: publishTranslations
+      tags: [Settings]
+      summary: Xuất bản mọi bản nháp của (namespace, locale); BFF bỏ cache chuỗi của namespace.
+      parameters:
+        - name: namespace
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Namespace"
+        - name: locale
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublishResult"
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/settings/languages:
+    get:
+      operationId: getLanguages
+      tags: [Settings]
+      summary: Màn ngôn ngữ — mọi locale (cần localization.locale.manage) kèm chuỗi của mọi namespace để đếm key thiếu (null khi không có quyền xem bản dịch).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Languages"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createLanguage
+      tags: [Settings]
+      summary: Thêm ngôn ngữ ở trạng thái tắt.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateLanguageRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/settings/languages/{code}:
+    put:
+      operationId: updateLanguage
+      tags: [Settings]
+      summary: Sửa tên, bật/tắt, thứ tự, fallback theo version lúc tải.
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateLanguageRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      description: Khoá chống ghi lặp gửi tiếp cho service; thiếu thì BFF sinh mới.
+      schema:
+        type: string
+        maxLength: 200
+  responses:
+    Problem:
+      description: Lỗi theo RFC 9457, detail đã dịch theo locale.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    Namespace:
+      description: Nhóm chuỗi admin quản lý được (mỗi BFF nạp một namespace).
+      type: string
+      enum: [admin, shop]
+    Session:
+      type: object
+      required: [authMethods, permissions]
+      properties:
+        authMethods:
+          description: amr của phiên (pwd, mfa…); thiếu mfa thì nhân viên chỉ vào được màn MFA.
+          type: array
+          items:
+            type: string
+        permissions:
+          description: Mã quyền gom theo phạm vi ("*", "wh:2", "farm:1") lấy từ access token, chỉ để lọc menu (API tự kiểm quyền).
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    LoginRequest:
+      type: object
+      required: [identifier, password]
+      properties:
+        identifier:
+          type: string
+          maxLength: 320
+        password:
+          type: string
+          maxLength: 1024
+    CodeRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          maxLength: 64
+    MfaEnrollment:
+      type: object
+      required: [secret, otpauthUri]
+      properties:
+        secret:
+          type: string
+        otpauthUri:
+          type: string
+    RecoveryCodes:
+      type: object
+      required: [recoveryCodes]
+      properties:
+        recoveryCodes:
+          type: array
+          items:
+            type: string
+    LocaleOption:
+      type: object
+      required: [code, name]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+    Ui:
+      type: object
+      required: [locale, locales, messages]
+      properties:
+        locale:
+          type: string
+        locales:
+          type: array
+          items:
+            $ref: "#/components/schemas/LocaleOption"
+        messages:
+          type: object
+          additionalProperties:
+            type: string
+    TranslationLocale:
+      type: object
+      required: [code, name, enabled]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        enabled:
+          type: boolean
+    UiMessage:
+      type: object
+      required: [id, namespace, key, locale, draftText, publishedText, publishedAt, updatedAt, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        namespace:
+          type: string
+        key:
+          type: string
+        locale:
+          type: string
+        draftText:
+          type: string
+        publishedText:
+          type: [string, "null"]
+        publishedAt:
+          type: [string, "null"]
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    Translations:
+      type: object
+      required: [locales, messages]
+      properties:
+        locales:
+          description: Mọi locale nếu có quyền quản lý ngôn ngữ, không thì các locale đang bật.
+          type: array
+          items:
+            $ref: "#/components/schemas/TranslationLocale"
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/UiMessage"
+    SaveDraftRequest:
+      type: object
+      required: [text, version]
+      properties:
+        text:
+          type: string
+        version:
+          description: Phiên bản lúc tải; null khi tạo mới.
+          type: [integer, "null"]
+          format: int64
+    PublishResult:
+      type: object
+      required: [published]
+      properties:
+        published:
+          type: integer
+          format: int32
+    Language:
+      type: object
+      required: [code, name, enabled, sortOrder, fallbackCode, version]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        enabled:
+          type: boolean
+        sortOrder:
+          type: integer
+          format: int32
+        fallbackCode:
+          type: [string, "null"]
+        version:
+          type: integer
+          format: int64
+    Languages:
+      type: object
+      required: [locales, messages]
+      properties:
+        locales:
+          type: array
+          items:
+            $ref: "#/components/schemas/Language"
+        messages:
+          description: Chuỗi của mọi namespace; null khi người gọi không có quyền xem bản dịch.
+          type: [array, "null"]
+          items:
+            $ref: "#/components/schemas/UiMessage"
+    CreateLanguageRequest:
+      type: object
+      required: [code, name, sortOrder, fallbackCode]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        sortOrder:
+          type: integer
+          format: int32
+        fallbackCode:
+          type: [string, "null"]
+    UpdateLanguageRequest:
+      type: object
+      required: [name, enabled, sortOrder, fallbackCode, version]
+      properties:
+        name:
+          type: string
+        enabled:
+          type: boolean
+        sortOrder:
+          type: integer
+          format: int32
+        fallbackCode:
+          type: [string, "null"]
+        version:
+          type: integer
+          format: int64
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string

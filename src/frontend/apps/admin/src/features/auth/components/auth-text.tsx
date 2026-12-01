@@ -50,12 +50,6 @@ export const AUTH_TEXT = {
   "auth.stepUp.title": "Xác thực lại",
   "auth.stepUp.description": "Thao tác này cần xác thực hai lớp gần đây. Nhập mã để tiếp tục.",
   "auth.stepUp.submit": "Xác thực và tiếp tục",
-  "auth.error.Identity.InvalidCredentials": "Sai email/tên đăng nhập hoặc mật khẩu. Kiểm tra lại rồi thử lần nữa.",
-  "auth.error.Identity.LoginThrottled": "Nhập sai nhiều lần. Vui lòng đợi ít phút rồi thử lại.",
-  "auth.error.Identity.InvalidMfaCode": "Mã xác thực không đúng hoặc đã được dùng.",
-  "auth.error.Identity.MfaNotEnrolled": "Tài khoản chưa bật xác thực hai lớp. Bấm “Thiết lập ứng dụng xác thực” bên dưới.",
-  "auth.error.Identity.MfaAlreadyEnrolled": "Tài khoản đã bật xác thực hai lớp. Nhập mã từ ứng dụng xác thực hoặc mã khôi phục.",
-  "auth.error.unauthenticated": "Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.",
   "auth.error.unknown": "Có lỗi xảy ra. Vui lòng thử lại.",
 } as const;
 
@@ -77,16 +71,13 @@ export const AuthTextProvider = ({ messages, children }: { messages: Record<stri
 /**
  * Hàm dịch cho màn xác thực: chuỗi đã xuất bản, thiếu thì bản tiếng Việt mặc định; `{tên}` thay bằng `values`.
  *
- * @returns `t(key, values?)`; `t.error(code)` đổi mã lỗi BFF thành câu cho người dùng.
+ * @returns `t(key, values?)`; `t.error(problem)` lấy câu lỗi bff-admin đã dịch (`detail`), thiếu thì câu lỗi chung.
  */
 export const useAuthText = () => {
   const messages = useContext(Messages);
   const t = (key: AuthTextKey, values?: Record<string, string | number>) =>
     (messages[key] ?? AUTH_TEXT[key]).replace(/\{(\w+)\}/g, (m, name: string) => (values && name in values ? String(values[name]) : m));
-  // Mã lỗi `{ code }` từ BFF → câu đã dịch; mã lạ hiện câu lỗi chung.
-  const error = (code: unknown) => {
-    const key = `auth.error.${String(code)}`;
-    return key in AUTH_TEXT ? t(key as AuthTextKey) : t("auth.error.unknown");
-  };
+  // bff-admin dịch lỗi theo ngôn ngữ của request (ProblemDetails `detail`); lỗi không có câu (500, mất mạng) hiện câu lỗi chung.
+  const error = (problem: { detail?: unknown }) => (typeof problem.detail === "string" && problem.detail ? problem.detail : t("auth.error.unknown"));
   return Object.assign(t, { error });
 };

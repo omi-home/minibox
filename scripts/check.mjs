@@ -30,7 +30,7 @@ const serviceTests = (svc) => {
 
 /** Phân loại file đổi (đường dẫn tương đối root, dấu /) thành phần cần test. */
 export function select(files) {
-  const sel = { all: false, go: false, dotnet: new Set(), contracts: false, frontend: false, deploy: false, workflow: false, scripts: new Set() };
+  const sel = { all: false, go: false, bff: false, dotnet: new Set(), contracts: false, frontend: false, deploy: false, workflow: false, scripts: new Set() };
   const tests = scriptTestFiles();
   const referencing = (f) => tests.filter((t) => readFileSync(join(root, t), "utf8").includes(basename(f)));
   const addDotnet = (projects) => (projects ? projects.forEach((p) => sel.dotnet.add(p)) : sel.dotnet.add("*"));
@@ -38,7 +38,10 @@ export function select(files) {
   for (const f of files) {
     if (ignored.some((r) => r.test(f))) continue;
     let m;
-    if (goFile.test(f)) {
+    if (f.startsWith("src/backend/bff/")) {
+      sel.go = true;
+      sel.bff = true; // e2e chạy app Next cùng BFF Go (playwright.config.ts)
+    } else if (goFile.test(f)) {
       sel.go = true;
       if (!f.endsWith(".go")) referencing(f).forEach((t) => sel.scripts.add(t)); // go.mod, go.Dockerfile có test tĩnh
     } else if ((m = f.match(/^src\/backend\/services\/([^/]+)\//)) && isGoService(m[1])) {
@@ -108,7 +111,7 @@ export function ciOutputs(sel) {
     go: sel.go,
     frontend: frontendJob,
     scripts: sel.scripts.size > 0,
-    e2e: frontendJob,
+    e2e: frontendJob || sel.bff,
     // Image service Go (go.Dockerfile) build từ cả module: đổi Go thì build lại image + smoke.
     images: backendJob || frontendJob || sel.deploy || sel.go,
   };

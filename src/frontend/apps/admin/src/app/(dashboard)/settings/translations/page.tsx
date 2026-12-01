@@ -1,7 +1,6 @@
 import { Alert, PageHeader } from "@minibox/ui";
-import { localizationAdmin } from "@/lib/i18n";
+import { bff } from "@/lib/bff";
 import {
-  type AdminLocale,
   buildKeys,
   NAMESPACES,
   summarize,
@@ -17,29 +16,24 @@ type Search = { ns?: string; missing?: string; q?: string };
  * xuất bản theo locale. Số key thiếu và số nháp chờ xuất bản hiện ở đầu trang.
  *
  * @param props - `searchParams`: `ns` namespace (mặc định `admin`), `missing` locale cần lọc key thiếu, `q` từ khóa.
- * @returns Trang bản dịch, hoặc thông báo lỗi khi không gọi được localization.
+ * @returns Trang bản dịch, hoặc thông báo lỗi khi bff-admin không trả được bản dịch.
  */
 const TranslationsPage = async ({ searchParams }: { searchParams: Promise<Search> }) => {
   const search = await searchParams;
   const namespace = NAMESPACES.find((n) => n.value === search.ns)?.value ?? NAMESPACES[0].value;
-  const client = await localizationAdmin();
-  const [messages, all] = await Promise.all([
-    client.GET("/admin/messages", { params: { query: { namespace } } }).catch(() => undefined),
-    client.GET("/admin/locales").catch(() => undefined),
-  ]);
-  // Người chỉ có quyền bản dịch không xem được /admin/locales: dùng danh sách locale đang bật (công khai).
-  const locales: Pick<AdminLocale, "code" | "name" | "enabled">[] =
-    all?.data ?? ((await client.GET("/locales").catch(() => undefined))?.data ?? []).map((l) => ({ ...l, enabled: true }));
+  // bff-admin tự rơi về locale đang bật khi người dùng không có quyền quản lý ngôn ngữ.
+  const result = await (await bff()).GET("/api/settings/translations", { params: { query: { namespace } } }).catch(() => undefined);
   const header = <PageHeader title={TRANSLATIONS_TITLE} description={TRANSLATIONS_DESCRIPTION} />;
-  if (!messages?.data)
+  if (!result?.data)
     return (
       <div className="flex w-full flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
         {header}
-        <Alert tone="danger" title={messages?.response.status === 403 ? "Bạn chưa có quyền xem bản dịch" : "Chưa tải được bản dịch"}>
-          {messages?.response.status === 403 ? "Nhờ quản trị viên cấp quyền localization.message.manage." : "Tải lại trang sau ít phút."}
+        <Alert tone="danger" title={result?.response.status === 403 ? "Bạn chưa có quyền xem bản dịch" : "Chưa tải được bản dịch"}>
+          {result?.response.status === 403 ? "Nhờ quản trị viên cấp quyền localization.message.manage." : "Tải lại trang sau ít phút."}
         </Alert>
       </div>
     );
+  const { locales, messages } = result.data;
   const missing = locales.some((l) => l.code === search.missing) ? search.missing : undefined;
   return (
     <Translations
@@ -50,11 +44,11 @@ const TranslationsPage = async ({ searchParams }: { searchParams: Promise<Search
         enabled,
       }))}
       summary={summarize(
-        messages.data,
+        messages,
         locales.map((l) => l.code),
       )}
-      total={buildKeys(messages.data, {}).length}
-      rows={buildKeys(messages.data, { missing, q: search.q })}
+      total={buildKeys(messages, {}).length}
+      rows={buildKeys(messages, { missing, q: search.q })}
       missing={missing}
       q={search.q ?? ""}
     />

@@ -65,12 +65,13 @@ export function writeAppSecrets(dir, services, chown = chownSync) {
     writeFileSync(path, value, { mode: 0o400 });
     chown(path, uid, uid);
   };
-  const keep = (file, uid) => existsSync(join(dir, file)) || put(file, randomBytes(32).toString("base64"), uid);
+  // File đã có vẫn đổi chủ: khoá phiên admin chuyển từ Next (FRONTEND_UID) sang bff-admin Go (BACKEND_UID) ở #606.
+  const keep = (file, uid) => (existsSync(join(dir, file)) ? chown(join(dir, file), uid, uid) : put(file, randomBytes(32).toString("base64"), uid));
   put("backend_rabbitmq.uri", amqp, BACKEND_UID);
   put("frontend_rabbitmq.url", amqp, FRONTEND_UID);
   for (const s of services.filter((x) => x.startsWith("backend-"))) put(`${s.slice(8)}_app.connection`, pgConnection(dir, s.slice(8), "app"), BACKEND_UID);
   keep("identity_mfa.key", BACKEND_UID);
-  keep("admin_session.key", FRONTEND_UID);
+  keep("admin_session.key", BACKEND_UID);
   keep("shop_session.key", FRONTEND_UID);
 }
 
