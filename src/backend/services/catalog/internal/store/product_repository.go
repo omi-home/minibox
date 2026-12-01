@@ -5,11 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"minibox/services/catalog/internal/domain"
 	"minibox/services/catalog/internal/store/db"
@@ -400,18 +398,16 @@ func (ProductRevisionRepository) Update(ctx context.Context, revision *domain.Pr
 	return nil
 }
 
-// ProductEvidence cài app.ProductEvidence bằng query trên bảng của phần upload/media/file số (chưa port sang Go ở #622) trong
-// transaction của uow.Do. Dùng chung an toàn.
-// ponytail: luật thiếu quyền file số chép từ DigitalFile.PublishBlocker vào SQL; chuyển về aggregate DigitalFile khi port #623.
+// ProductEvidence cài app.ProductEvidence bằng query trên bảng upload/media trong transaction của uow.Do. Dùng chung an toàn.
 type ProductEvidence struct{}
 
-// EvidenceReady báo mọi uploadIDs (không trùng) là tệp căn cứ đã đạt kiểm.
-func (ProductEvidence) EvidenceReady(ctx context.Context, uploadIDs []string) (bool, error) {
+// EvidenceReady báo mọi uploadIDs (không trùng) là tệp căn cứ đã đạt kiểm và (owner khác rỗng) do owner tải lên.
+func (ProductEvidence) EvidenceReady(ctx context.Context, uploadIDs []string, owner string) (bool, error) {
 	queries, err := queriesInTransaction(ctx)
 	if err != nil {
 		return false, err
 	}
-	ready, err := queries.CountReadyEvidence(ctx, uploadIDs)
+	ready, err := queries.CountReadyEvidence(ctx, db.CountReadyEvidenceParams{Ids: uploadIDs, Owner: owner})
 	if err != nil {
 		return false, fmt.Errorf("store: kiểm tệp căn cứ: %w", err)
 	}
@@ -429,17 +425,4 @@ func (ProductEvidence) HasMedia(ctx context.Context, productID string) (bool, er
 		return false, fmt.Errorf("store: kiểm ảnh sản phẩm: %w", err)
 	}
 	return has, nil
-}
-
-// FileRightsBlockers trả id file số của sản phẩm còn thiếu hồ sơ quyền để bán tính tới ngày today (theo UTC).
-func (ProductEvidence) FileRightsBlockers(ctx context.Context, productID string, today time.Time) ([]string, error) {
-	queries, err := queriesInTransaction(ctx)
-	if err != nil {
-		return nil, err
-	}
-	ids, err := queries.ListFileRightsBlockers(ctx, db.ListFileRightsBlockersParams{ProductID: productID, Today: pgtype.Date{Time: today.UTC(), Valid: true}})
-	if err != nil {
-		return nil, fmt.Errorf("store: kiểm quyền file số: %w", err)
-	}
-	return ids, nil
 }

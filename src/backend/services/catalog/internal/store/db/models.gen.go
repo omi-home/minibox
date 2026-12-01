@@ -117,6 +117,19 @@ type FileUpload struct {
 	Purpose      string
 }
 
+type FileVersion struct {
+	ID        string
+	FileID    string
+	Number    int32
+	UploadID  string
+	Sha256    string
+	Size      int64
+	Kind      string
+	FileName  string
+	CreatedBy string
+	CreatedAt time.Time
+}
+
 type LocaleReplica struct {
 	Code         string
 	Name         string
@@ -145,11 +158,25 @@ type ProductGallery struct {
 	Version   int64
 }
 
+type ProductMediaAlt struct {
+	MediaRowID string
+	Locale     string
+	Text       string
+}
+
 type ProductMedium struct {
 	ID        string
 	ProductID string
 	VariantID *string
 	MediaID   string
+	Position  int32
+}
+
+type ProductPreview struct {
+	ID        string
+	ProductID string
+	VariantID *string
+	Sha256    string
 	Position  int32
 }
 

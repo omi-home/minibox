@@ -247,12 +247,14 @@ func (handler *Products) checkPublishable(ctx context.Context, product *domain.P
 		return err
 	}
 	gaps := product.SubmissionGaps(productType, hasMedia)
-	blockers, err := handler.evidence.FileRightsBlockers(ctx, product.ID(), handler.now())
+	files, err := handler.files.ListByProduct(ctx, product.ID())
 	if err != nil {
 		return err
 	}
-	for _, fileID := range blockers {
-		gaps = append(gaps, "file_rights:"+fileID)
+	for _, file := range files {
+		if file.PublishBlocked(handler.now()) {
+			gaps = append(gaps, "file_rights:"+file.ID())
+		}
 	}
 	if len(gaps) > 0 {
 		return domain.SubmissionIncomplete(gaps)

@@ -80,6 +80,16 @@ var routePermissions = map[string]string{
 	"POST /admin/products/{id}/revision/review":             app.PermissionProductApprove,
 	"GET /admin/products/{id}/safety":                       app.PermissionProductManage,
 	"PUT /admin/products/{id}/safety":                       app.PermissionProductManage,
+	"GET /admin/products/{id}/media":                        app.PermissionProductManage,
+	"PUT /admin/products/{id}/media":                        app.PermissionProductManage,
+	"PUT /admin/products/{id}/previews":                     app.PermissionProductManage,
+	"POST /admin/uploads":                                   app.PermissionFileManage,
+	"POST /admin/uploads/{id}/complete":                     app.PermissionFileManage,
+	"GET /admin/uploads/{id}":                               app.PermissionFileManage,
+	"GET /admin/products/{id}/files":                        app.PermissionFileManage,
+	"POST /admin/products/{id}/files":                       app.PermissionFileManage,
+	"POST /admin/files/{id}/versions":                       app.PermissionFileManage,
+	"PUT /admin/files/{id}/rights":                          app.PermissionFileManage,
 }
 
 // Handlers là các handler app mà Server gọi (ghép ở cmd/catalog).
@@ -88,10 +98,15 @@ type Handlers struct {
 	TaxonCommands       *command.Taxa
 	ProductTypeCommands *command.ProductTypes
 	ProductCommands     *command.Products
+	UploadCommands      *command.Uploads
+	DigitalFileCommands *command.DigitalFiles
+	GalleryCommands     *command.Galleries
 	CategoryQueries     *query.Categories
 	TaxonQueries        *query.Taxa
 	ProductTypeQueries  *query.ProductTypes
 	ProductQueries      *query.Products
+	FileQueries         *query.Files
+	GalleryQueries      *query.Galleries
 }
 
 // Server cài gen.StrictServerInterface bằng các handler của app.
@@ -126,7 +141,7 @@ func (server *Server) Handler(unitOfWork *uow.UnitOfWork) (http.Handler, error) 
 		routes := make(map[string]http.Handler, len(routePermissions))
 		for pattern, permission := range routePermissions {
 			handler := validate(next)
-			if strings.HasPrefix(pattern, http.MethodPost+" ") {
+			if requiresIdempotencyKey(spec, pattern) {
 				handler = idempotent(handler)
 			}
 			if permission != public {

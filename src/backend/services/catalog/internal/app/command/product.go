@@ -100,6 +100,7 @@ type Products struct {
 	categories app.CategoryRepository
 	taxa       app.TaxonRepository
 	evidence   app.ProductEvidence
+	files      app.DigitalFileRepository
 	now        app.Clock
 }
 
@@ -112,13 +113,14 @@ type ProductPorts struct {
 	Categories app.CategoryRepository
 	Taxa       app.TaxonRepository
 	Evidence   app.ProductEvidence
+	Files      app.DigitalFileRepository
 	Now        app.Clock
 }
 
 // NewProducts ghép handler từ các port (gọi ở cmd/catalog).
 func NewProducts(ports ProductPorts) *Products {
 	return &Products{unitOfWork: ports.UnitOfWork, products: ports.Products, revisions: ports.Revisions, types: ports.Types,
-		categories: ports.Categories, taxa: ports.Taxa, evidence: ports.Evidence, now: ports.Now}
+		categories: ports.Categories, taxa: ports.Taxa, evidence: ports.Evidence, files: ports.Files, now: ports.Now}
 }
 
 // Create tạo sản phẩm nháp; trả id mới. Lỗi: domain.ErrValidationFailed; authz.ErrForbidden; domain.ErrProductTypeNotFound,
@@ -239,20 +241,8 @@ func (handler *Products) SetSafety(ctx context.Context, input SetProductSafetyIn
 		if err != nil {
 			return err
 		}
-		var evidence []string
-		for _, claim := range input.Claims {
-			if claim.EvidenceUploadID != "" {
-				evidence = append(evidence, claim.EvidenceUploadID)
-			}
-		}
-		if evidence = uniqueIDs(evidence); len(evidence) > 0 {
-			ready, err := handler.evidence.EvidenceReady(ctx, evidence)
-			if err != nil {
-				return err
-			}
-			if !ready {
-				return domain.ErrClaimEvidenceMissing
-			}
+		if err := handler.ensureClaimEvidence(ctx, product, input.Claims); err != nil {
+			return err
 		}
 		if product.Status() == domain.ProductStatusPublished {
 			return handler.stage(ctx, product, func(revision *domain.ProductRevision) error { return revision.StageSafety(input.Usage, input.Claims) })
@@ -262,6 +252,44 @@ func (handler *Products) SetSafety(ctx context.Context, input SetProductSafetyIn
 		}
 		return handler.save(ctx, product, input.Version)
 	})
+}
+
+// ensureClaimEvidence kiểm mọi tệp căn cứ của claims là upload evidence đã đạt kiểm; tệp chưa gắn vào sản phẩm phải do người
+// gọi tải lên (finding 595.58), tệp đang gắn thì giữ được dù người khác tải. Sai trả domain.ErrClaimEvidenceMissing.
+func (handler *Products) ensureClaimEvidence(ctx context.Context, product *domain.Product, claims []domain.SafetyClaim) error {
+	var attached, kept, added []string
+	for _, claim := range product.Claims() {
+		attached = append(attached, claim.EvidenceUploadID)
+	}
+	for _, claim := range claims {
+		switch {
+		case claim.EvidenceUploadID == "":
+		case slices.Contains(attached, claim.EvidenceUploadID):
+			kept = append(kept, claim.EvidenceUploadID)
+		default:
+			added = append(added, claim.EvidenceUploadID)
+		}
+	}
+	if err := handler.requireEvidence(ctx, uniqueIDs(kept), ""); err != nil {
+		return err
+	}
+	return handler.requireEvidence(ctx, uniqueIDs(added), actor(ctx))
+}
+
+// requireEvidence trả domain.ErrClaimEvidenceMissing nếu ids (không trùng) không đều là tệp căn cứ đạt kiểm của owner (rỗng = ai
+// tải cũng được).
+func (handler *Products) requireEvidence(ctx context.Context, ids []string, owner string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	ready, err := handler.evidence.EvidenceReady(ctx, ids, owner)
+	if err != nil {
+		return err
+	}
+	if !ready {
+		return domain.ErrClaimEvidenceMissing
+	}
+	return nil
 }
 
 // activeType tải (khoá) nhóm id; nhóm đã xóa chỉ được dùng nếu là current (nhóm hiện tại của sản phẩm).

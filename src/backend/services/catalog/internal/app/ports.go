@@ -4,6 +4,7 @@ package app
 
 import (
 	"context"
+	"io"
 	"time"
 
 	"minibox/services/catalog/internal/domain"
@@ -26,6 +27,8 @@ const (
 	PermissionProductApprove = "catalog.product.approve"
 	// PermissionPriceWrite: đặt giá bán, cấu phần chi phí và xem lịch sử giá/chi phí.
 	PermissionPriceWrite = "catalog.price.write"
+	// PermissionFileManage: tải lên file in/tệp căn cứ, quản lý file số, nguồn quyền và giấy phép bán.
+	PermissionFileManage = "catalog.file.manage"
 )
 
 // Clock trả thời điểm hiện tại; cmd truyền time.Now, test truyền đồng hồ giả.
@@ -100,14 +103,76 @@ type ProductRevisionRepository interface {
 	Update(ctx context.Context, revision *domain.ProductRevision) error
 }
 
-// ProductEvidence đọc dữ liệu của phần upload/media/file số mà lệnh sản phẩm cần kiểm; chạy trong UnitOfWork.Do.
+// ProductEvidence đọc dữ liệu của phần upload/media mà lệnh sản phẩm/file số cần kiểm; chạy trong UnitOfWork.Do.
 type ProductEvidence interface {
-	// EvidenceReady báo mọi uploadIDs là upload tệp căn cứ (purpose evidence) đã đạt kiểm.
-	EvidenceReady(ctx context.Context, uploadIDs []string) (bool, error)
+	// EvidenceReady báo mọi uploadIDs (không trùng) là upload tệp căn cứ (purpose evidence) đã đạt kiểm và, nếu owner khác
+	// rỗng, do owner tải lên (finding 595.58: không gắn được tệp căn cứ của người khác chỉ vì biết id).
+	EvidenceReady(ctx context.Context, uploadIDs []string, owner string) (bool, error)
 	// HasMedia báo sản phẩm có ít nhất một ảnh công khai.
 	HasMedia(ctx context.Context, productID string) (bool, error)
-	// FileRightsBlockers trả id file số của sản phẩm còn thiếu hồ sơ quyền để bán tính tới ngày today (chặn xuất bản).
-	FileRightsBlockers(ctx context.Context, productID string, today time.Time) ([]string, error)
+}
+
+// UploadRepository lưu aggregate FileUpload; mọi method chạy trong UnitOfWork.Do.
+type UploadRepository interface {
+	// Get tải upload (không khoá); trả domain.ErrUploadNotFound nếu không có.
+	Get(ctx context.Context, id string) (*domain.FileUpload, error)
+	// GetForUpdate tải và khoá upload tới hết transaction; trả domain.ErrUploadNotFound nếu không có.
+	GetForUpdate(ctx context.Context, id string) (*domain.FileUpload, error)
+	// NextScanning khoá (bỏ qua dòng đang bị khoá) và trả upload đang chờ kiểm cũ nhất có id ngoài skip; nil nếu không còn.
+	NextScanning(ctx context.Context, skip []string) (*domain.FileUpload, error)
+	// Add lưu upload mới.
+	Add(ctx context.Context, upload *domain.FileUpload) error
+	// Update lưu upload đã tải nếu version trong DB vẫn bằng upload.Version(), nếu không trả domain.ErrVersionConflict.
+	Update(ctx context.Context, upload *domain.FileUpload) error
+}
+
+// DigitalFileRepository lưu aggregate DigitalFile; mọi method chạy trong UnitOfWork.Do.
+type DigitalFileRepository interface {
+	// GetForUpdate tải và khoá file số tới hết transaction; trả domain.ErrDigitalFileNotFound nếu không có.
+	GetForUpdate(ctx context.Context, id string) (*domain.DigitalFile, error)
+	// UploadUsed báo upload đã là nội dung của một phiên bản file nào đó.
+	UploadUsed(ctx context.Context, uploadID string) (bool, error)
+	// ListByProduct tải mọi file số của sản phẩm (kèm hồ sơ nguồn, giấy phép) theo thứ tự tạo.
+	ListByProduct(ctx context.Context, productID string) ([]*domain.DigitalFile, error)
+	// Add lưu file số mới kèm phiên bản 1.
+	Add(ctx context.Context, file *domain.DigitalFile) error
+	// Update lưu phiên bản mới (bản cũ không sửa), hồ sơ nguồn và giấy phép nếu version trong DB vẫn bằng file.Version(), nếu
+	// không trả domain.ErrVersionConflict; upload đã thuộc phiên bản khác (ghi song song) trả domain.ErrDigitalFileUploadAlreadyUsed.
+	Update(ctx context.Context, file *domain.DigitalFile) error
+}
+
+// GalleryRepository lưu aggregate ProductGallery; mọi method chạy trong UnitOfWork.Do.
+type GalleryRepository interface {
+	// GetForUpdate tải và khoá bộ media của sản phẩm; found = false nếu sản phẩm chưa có bộ media.
+	GetForUpdate(ctx context.Context, productID string) (gallery *domain.ProductGallery, found bool, err error)
+	// Add lưu bộ media mới.
+	Add(ctx context.Context, gallery *domain.ProductGallery) error
+	// Update lưu bộ media đã tải nếu version trong DB vẫn bằng gallery.Version(), nếu không trả domain.ErrVersionConflict.
+	Update(ctx context.Context, gallery *domain.ProductGallery) error
+}
+
+// UploadSigner ký presigned PUT để client tải thẳng lên kho object (spec §7.1); contentType nằm trong chữ ký.
+type UploadSigner interface {
+	// PresignPut trả URL tuyệt đối trên địa chỉ công khai của kho, hết hạn lúc expiresAt.
+	PresignPut(ctx context.Context, bucket, key, contentType string, expiresAt time.Time) (string, error)
+}
+
+// QuarantineStorage là thao tác trên kho object mà bước kiểm quarantine cần; lỗi là lỗi hạ tầng (thử lại sau).
+type QuarantineStorage interface {
+	// Size trả dung lượng object; found = false nếu không có.
+	Size(ctx context.Context, bucket, key string) (size int64, found bool, err error)
+	// Open mở luồng đọc object đã có; người gọi Close.
+	Open(ctx context.Context, bucket, key string) (io.ReadCloser, error)
+	// Move chuyển object sang key khác trong cùng bucket (copy rồi xoá bản gốc).
+	Move(ctx context.Context, bucket, fromKey, toKey string) error
+	// Delete xoá object (không có thì thôi).
+	Delete(ctx context.Context, bucket, key string) error
+}
+
+// MalwareScanner quét mã độc (ClamAV, bộ giả cho dev/test).
+type MalwareScanner interface {
+	// Scan đọc content tới hết; clean = false kèm tên chữ ký khi phát hiện. Lỗi = bộ quét không dùng được (thử lại sau).
+	Scan(ctx context.Context, content io.Reader) (clean bool, signature string, err error)
 }
 
 // ProductTypeRepository lưu aggregate ProductType; mọi method chạy trong UnitOfWork.Do.
