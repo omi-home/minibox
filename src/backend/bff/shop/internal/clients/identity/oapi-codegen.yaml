@@ -1,0 +1,6 @@
+# oapi-codegen (spec §6.5): type + client Go để bff-shop gọi service identity.
+package: identity
+output: client.gen.go
+generate:
+  models: true
+  client: true

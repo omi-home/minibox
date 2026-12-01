@@ -1,0 +1,440 @@
+# Hợp đồng HTTP của bff-shop (spec-first, spec §1.1, §3.2, §3.3, §6.5): API theo màn hình của app shop, trình duyệt gọi cùng
+# origin qua Caddy (`shop.<domain>/api/*`), Server Component của Next gọi qua mạng nội bộ kèm cookie phiên. Token identity chỉ
+# nằm trong cookie phiên mã hoá `__Host-minibox_shop` (httpOnly, Secure, SameSite=Lax), không bao giờ trong thân response.
+# Lỗi theo RFC 9457: `code` là mã ổn định của service (hoặc của BFF) để giao diện dịch, `detail` là câu đã dịch theo chuỗi
+# `auth.error.<code>` (namespace shop) của locale request (cookie `minibox_locale` → Accept-Language → vi). Request ghi phải có
+# `Origin` trùng origin của app shop (chống CSRF). Mọi response `Cache-Control: no-store`.
+# Sửa spec trước rồi `go generate ./...` trong src/backend và `pnpm -C src/frontend/packages/api-clients gen`.
+openapi: 3.1.1
+info:
+  title: bff-shop
+  version: "1.0.0"
+tags:
+  - name: Session
+  - name: UI
+  - name: OAuth
+paths:
+  /api/session:
+    get:
+      operationId: getSession
+      tags: [Session]
+      summary: Trạng thái phiên của khách (công khai; khách chưa đăng nhập vẫn 200).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/ui:
+    get:
+      operationId: getUi
+      tags: [UI]
+      summary: Locale của trang, các locale đang bật, chuỗi namespace shop đã xuất bản và provider đăng nhập đang bật (công khai).
+      parameters:
+        - name: locale
+          in: query
+          description: Tiền tố `/<locale>/` trên URL của trang (SEO §6.6, một URL một ngôn ngữ); bỏ trống là trang `vi` ở gốc.
+          schema:
+            type: string
+            maxLength: 35
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ui"
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/auth/register:
+    post:
+      operationId: register
+      tags: [Session]
+      summary: Đăng ký bằng email (hoặc tên đăng nhập) và mật khẩu; identity gửi mã xác minh qua email.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/auth/verify-email:
+    post:
+      operationId: verifyEmail
+      tags: [Session]
+      summary: Xác minh email bằng token của link hoặc email + mã.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyEmailRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/auth/resend-email:
+    post:
+      operationId: resendEmailVerification
+      tags: [Session]
+      summary: Gửi lại mã xác minh email.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/auth/login:
+    post:
+      operationId: login
+      tags: [Session]
+      summary: Đăng nhập bằng mật khẩu; khách đã bật MFA chỉ nhận phiên chờ MFA. Đang chờ liên kết Google/Facebook thì liên kết sau khi đăng nhập đủ.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Đặt cookie phiên.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResult"
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/auth/mfa:
+    post:
+      operationId: verifyMfa
+      tags: [Session]
+      summary: Nhập mã MFA cho phiên đang chờ MFA (phiên đã đăng nhập đủ hoặc không có phiên → 401).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CodeRequest"
+      responses:
+        "200":
+          description: Đặt cookie phiên mới.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResult"
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/auth/link-code:
+    post:
+      operationId: requestLinkCode
+      tags: [Session]
+      summary: Gửi mã liên kết tới email của tài khoản có sẵn; link token lấy từ cookie liên kết (thiếu → 400 oauth_state).
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/auth/link-verify:
+    post:
+      operationId: verifyLink
+      tags: [Session]
+      summary: Nhập mã liên kết; identity liên kết và mở phiên tài khoản có sẵn, BFF xoá cookie liên kết.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CodeRequest"
+      responses:
+        "200":
+          description: Đặt cookie phiên.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResult"
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/auth/forgot-password:
+    post:
+      operationId: forgotPassword
+      tags: [Session]
+      summary: Gửi link đặt lại mật khẩu qua email.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/auth/reset-password:
+    post:
+      operationId: resetPassword
+      tags: [Session]
+      summary: Đặt mật khẩu mới bằng token của link trong email.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/auth/logout:
+    post:
+      operationId: logout
+      tags: [Session]
+      summary: Thu hồi phiên ở identity (lỗi vẫn bỏ qua) và xoá cookie.
+      responses:
+        "204":
+          description: Xoá cookie phiên.
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/auth/oauth/fake:
+    get:
+      operationId: fakeOAuthProvider
+      tags: [OAuth]
+      summary: Trang provider giả cho dev/e2e (chỉ khi bật SHOP_OAUTH_FAKE); hỏi email rồi chuyển về callback với code giả.
+      parameters:
+        - name: redirect_uri
+          in: query
+          schema:
+            type: string
+        - name: state
+          in: query
+          schema:
+            type: string
+        - name: code_challenge
+          in: query
+          schema:
+            type: string
+        - name: email
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Form nhập email.
+          content:
+            text/html:
+              schema:
+                type: string
+        "303":
+          description: Chuyển về callback của shop.
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/auth/oauth/{provider}:
+    get:
+      operationId: startOAuth
+      tags: [OAuth]
+      summary: Bắt đầu đăng nhập Google/Facebook (PKCE S256 + state trong cookie mã hoá 10 phút), chuyển sang trang đồng ý của provider.
+      parameters:
+        - $ref: "#/components/parameters/Provider"
+        - name: locale
+          in: query
+          description: Locale trang khách đang xem, để quay về đúng ngôn ngữ.
+          schema:
+            type: string
+      responses:
+        "302":
+          description: Chuyển tới provider.
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/auth/oauth/{provider}/callback:
+    get:
+      operationId: finishOAuth
+      tags: [OAuth]
+      summary: Provider chuyển về; BFF kiểm state, gửi code + verifier cho identity, ghi phiên rồi về trang chủ/MFA, hoặc sang trang liên kết khi email đã có tài khoản; lỗi về /login?error=<mã>.
+      parameters:
+        - $ref: "#/components/parameters/Provider"
+        - name: code
+          in: query
+          schema:
+            type: string
+        - name: state
+          in: query
+          schema:
+            type: string
+      responses:
+        "303":
+          description: Về trang của shop.
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  parameters:
+    Provider:
+      name: provider
+      in: path
+      required: true
+      schema:
+        type: string
+  responses:
+    Problem:
+      description: Lỗi theo RFC 9457, detail đã dịch theo locale.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    SocialProvider:
+      type: string
+      enum: [google, facebook]
+    Session:
+      type: object
+      required: [status, linkProvider]
+      properties:
+        status:
+          description: anonymous = chưa đăng nhập; mfa_pending = mới qua mật khẩu, chờ nhập mã MFA (chưa coi là đăng nhập); signed_in = đăng nhập đủ.
+          type: string
+          enum: [anonymous, mfa_pending, signed_in]
+        linkProvider:
+          description: Provider của yêu cầu liên kết đang chờ (cookie liên kết còn hạn), null khi không có.
+          oneOf:
+            - $ref: "#/components/schemas/SocialProvider"
+            - type: "null"
+    LocaleOption:
+      type: object
+      required: [code, name]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+    Ui:
+      type: object
+      required: [locale, locales, messages, socialProviders]
+      properties:
+        locale:
+          description: Locale hiển thị của trang - tiền tố URL nếu đang bật, không thì vi.
+          type: string
+        locales:
+          type: array
+          items:
+            $ref: "#/components/schemas/LocaleOption"
+        messages:
+          description: Chuỗi namespace shop đã xuất bản của locale (đã áp fallback).
+          type: object
+          additionalProperties:
+            type: string
+        socialProviders:
+          description: Provider đăng nhập xã hội đang bật, theo thứ tự hiển thị.
+          type: array
+          items:
+            $ref: "#/components/schemas/SocialProvider"
+    RegisterRequest:
+      type: object
+      required: [password]
+      properties:
+        email:
+          type: [string, "null"]
+          maxLength: 320
+        username:
+          type: [string, "null"]
+          maxLength: 320
+        password:
+          type: string
+          maxLength: 1024
+    VerifyEmailRequest:
+      type: object
+      properties:
+        email:
+          type: [string, "null"]
+          maxLength: 320
+        code:
+          type: [string, "null"]
+          maxLength: 64
+        token:
+          type: [string, "null"]
+          maxLength: 1024
+    EmailRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          maxLength: 320
+    LoginRequest:
+      type: object
+      required: [identifier, password]
+      properties:
+        identifier:
+          type: string
+          maxLength: 320
+        password:
+          type: string
+          maxLength: 1024
+    CodeRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          maxLength: 64
+    ResetPasswordRequest:
+      type: object
+      required: [token, password]
+      properties:
+        token:
+          type: string
+          maxLength: 1024
+        password:
+          type: string
+          maxLength: 1024
+    LoginResult:
+      type: object
+      required: [mfaRequired]
+      properties:
+        mfaRequired:
+          description: true = tài khoản đã bật MFA, phiên chỉ dùng để nhập mã ở /api/auth/mfa.
+          type: boolean
+        linked:
+          description: Có khi đang chờ liên kết Google/Facebook - true nếu liên kết thành công sau lần đăng nhập đủ này.
+          type: boolean
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string

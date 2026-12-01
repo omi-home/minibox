@@ -125,7 +125,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
           cache-dependency-path: src/frontend/pnpm-lock.yaml
-      # e2e admin chạy bff-admin bằng `go run` (#606).
+      # e2e chạy bff-admin, bff-shop bằng `go run` (#606, #607).
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: src/backend/go.mod

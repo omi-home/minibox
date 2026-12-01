@@ -85,13 +85,19 @@ services:
     container_name: minibox-staging-frontend-admin
     networks: [default, edge, otel]
 
+  bff-shop:
+    extends: { file: apps.yaml, service: bff-shop }
+    container_name: minibox-staging-bff-shop
+    networks: [default, edge, otel]
+    environment:
+      MINIBOX_ENVIRONMENT: staging
+    secrets:
+      - { source: shop_session_key, target: SHOP_SESSION_KEY }
+
   frontend-shop:
     extends: { file: apps.yaml, service: frontend-shop }
     container_name: minibox-staging-frontend-shop
     networks: [default, edge, otel]
-    secrets:
-      - { source: shop_session_key, target: SHOP_SESSION_KEY }
-      - { source: frontend_rabbitmq_url, target: RABBITMQ_URL }
 
 volumes:
   pgbackrest-repo:
@@ -134,8 +140,6 @@ secrets:
     file: /srv/minibox/staging/secrets/catalog_s3.secret_key
   backend_rabbitmq_uri:
     file: /srv/minibox/staging/secrets/backend_rabbitmq.uri
-  frontend_rabbitmq_url:
-    file: /srv/minibox/staging/secrets/frontend_rabbitmq.url
   identity_mfa_key:
     file: /srv/minibox/staging/secrets/identity_mfa.key
   admin_session_key:

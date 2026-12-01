@@ -26,8 +26,8 @@ for (const svc of ["identity", "localization"]) {
   });
 }
 
-test("#606 image Go bff-admin: user không phải root, health check, thiếu cấu hình thì dừng", () => {
-  const image = build("bff-admin", "src/backend/go.Dockerfile", { TARGET: "bff/admin/cmd/bff-admin" });
+for (const app of ["admin", "shop"]) test(`#606 #607 image Go bff-${app}: user không phải root, health check, thiếu cấu hình thì dừng`, () => {
+  const image = build(`bff-${app}`, "src/backend/go.Dockerfile", { TARGET: `bff/${app}/cmd/bff-${app}` });
   assert.notEqual(inImage(image, "id -u"), "0");
   assert.match(docker(["image", "inspect", "-f", "{{json .Config.Healthcheck}}", image]), /health\/ready/);
   let out = "";

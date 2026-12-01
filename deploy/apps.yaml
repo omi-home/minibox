@@ -116,20 +116,40 @@ services:
       BFF_ADMIN_URL: http://bff-admin:8080
       OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4318
 
+  # BFF Go của app shop (src/backend/go.Dockerfile, #607): Caddy route shop.<domain>/api/* tới đây; giữ phiên khách
+  # (SHOP_SESSION_KEY từ /run/secrets), OAuth PKCE Google/Facebook, chuỗi giao diện. Không DB, không RabbitMQ.
+  bff-shop:
+    restart: unless-stopped
+    logging: *logging
+    image: ghcr.io/omi-home/minibox/bff-shop:${MINIBOX_TAG:-latest}
+    depends_on:
+      backend-identity: { condition: service_healthy }
+      backend-localization: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    environment:
+      IDENTITY_URL: http://backend-identity:8080
+      LOCALIZATION_URL: http://backend-localization:8080
+      # Kiểm Origin chống CSRF và dựng redirect URI OAuth: <SHOP_ORIGIN>/api/auth/oauth/<google|facebook>/callback.
+      SHOP_ORIGIN: ${SHOP_PUBLIC_URL:-}
+      # Nút Google/Facebook (#515): hiện khi có client id; SHOP_OAUTH_FAKE=1 dùng provider giả (cặp với identity Provider=fake;
+      # bff-shop từ chối khởi động nếu MINIBOX_ENVIRONMENT=production).
+      SHOP_OAUTH_GOOGLE_CLIENT_ID: ${SOCIAL_GOOGLE_CLIENT_ID:-}
+      SHOP_OAUTH_FACEBOOK_CLIENT_ID: ${SOCIAL_FACEBOOK_CLIENT_ID:-}
+      SHOP_OAUTH_FAKE: ${SHOP_OAUTH_FAKE:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4318
+
+  # Next shop chỉ còn UI (#607): Server Component gọi bff-shop qua BFF_SHOP_URL, chuyển tiếp cookie phiên.
   frontend-shop:
     <<: *frontend
     image: ghcr.io/omi-home/minibox/frontend-shop:${MINIBOX_TAG:-latest}
     depends_on:
-      backend-identity: { condition: service_healthy }
-      backend-localization: { condition: service_healthy }
+      bff-shop: { condition: service_healthy }
     environment:
-      IDENTITY_URL: http://backend-identity:8080
-      LOCALIZATION_URL: http://backend-localization:8080
+      BFF_SHOP_URL: http://bff-shop:8080
       SHOP_PUBLIC_URL: ${SHOP_PUBLIC_URL:-}
-      # Kiểm Origin chống CSRF ở /api/auth/* (#514); bỏ trống thì dùng origin của request.
-      SHOP_ORIGIN: ${SHOP_PUBLIC_URL:-}
-      # Nút Google/Facebook (#515): hiện khi có client id; SHOP_OAUTH_FAKE=1 dùng provider giả (cặp với identity Provider=fake).
-      SHOP_OAUTH_GOOGLE_CLIENT_ID: ${SOCIAL_GOOGLE_CLIENT_ID:-}
-      SHOP_OAUTH_FACEBOOK_CLIENT_ID: ${SOCIAL_FACEBOOK_CLIENT_ID:-}
-      SHOP_OAUTH_FAKE: ${SHOP_OAUTH_FAKE:-}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4318

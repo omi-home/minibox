@@ -15,7 +15,6 @@ const TAG = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/; // cú pháp tag Docker
 // uid user chạy trong image (src/backend/Dockerfile: APP_UID của aspnet; src/frontend/Dockerfile: node). Compose không swarm mount
 // file secret giữ nguyên chủ/quyền nên file phải thuộc uid này (quyền 400) thì process trong container mới đọc được.
 const BACKEND_UID = 1654;
-const FRONTEND_UID = 1000;
 
 const readSecret = (dir, file) => {
   const value = readFileSync(join(dir, file), "utf8").trim();
@@ -65,14 +64,13 @@ export function writeAppSecrets(dir, services, chown = chownSync) {
     writeFileSync(path, value, { mode: 0o400 });
     chown(path, uid, uid);
   };
-  // File đã có vẫn đổi chủ: khoá phiên admin chuyển từ Next (FRONTEND_UID) sang bff-admin Go (BACKEND_UID) ở #606.
+  // File đã có vẫn đổi chủ: khoá phiên admin/shop chuyển từ Next (uid 1000) sang BFF Go (BACKEND_UID) ở #606/#607.
   const keep = (file, uid) => (existsSync(join(dir, file)) ? chown(join(dir, file), uid, uid) : put(file, randomBytes(32).toString("base64"), uid));
   put("backend_rabbitmq.uri", amqp, BACKEND_UID);
-  put("frontend_rabbitmq.url", amqp, FRONTEND_UID);
   for (const s of services.filter((x) => x.startsWith("backend-"))) put(`${s.slice(8)}_app.connection`, pgConnection(dir, s.slice(8), "app"), BACKEND_UID);
   keep("identity_mfa.key", BACKEND_UID);
   keep("admin_session.key", BACKEND_UID);
-  keep("shop_session.key", FRONTEND_UID);
+  keep("shop_session.key", BACKEND_UID);
 }
 
 /** Digest (`image@sha256:…`) của image app đã pull cho tag, theo tên service. */

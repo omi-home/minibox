@@ -120,11 +120,10 @@ test("ac220_4 sinh secret runtime từ mật khẩu bootstrap: quyền 400, ch�
   assert.equal(read("identity_app.connection"), "postgres://identity_app:identity-app-pw@database-postgres:5432/minibox");
   assert.equal(read("catalog_app.connection"), "Host=database-postgres;Database=minibox;Username=catalog_app;Password=catalog-app-pw");
   assert.equal(read("backend_rabbitmq.uri"), "amqp://minibox:p%40ss%2Fw%3Ard@infra-rabbitmq:5672");
-  assert.equal(read("frontend_rabbitmq.url"), read("backend_rabbitmq.uri"));
   assert.equal(Buffer.from(read("identity_mfa.key"), "base64").length, 32);
   assert.deepEqual(new Map(f.owners), new Map([
-    ["backend_rabbitmq.uri", 1654], ["frontend_rabbitmq.url", 1000], ["identity_app.connection", 1654],
-    ["catalog_app.connection", 1654], ["identity_mfa.key", 1654], ["admin_session.key", 1654], ["shop_session.key", 1000],
+    ["backend_rabbitmq.uri", 1654], ["identity_app.connection", 1654],
+    ["catalog_app.connection", 1654], ["identity_mfa.key", 1654], ["admin_session.key", 1654], ["shop_session.key", 1654],
   ]));
   const [mfa, session, shop] = [read("identity_mfa.key"), read("admin_session.key"), read("shop_session.key")];
   writeAppSecrets(dir, services, f.chown); // deploy lần hai: ghi lại được file quyền 400, không đổi khoá

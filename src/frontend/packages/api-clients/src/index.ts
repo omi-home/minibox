@@ -1,15 +1,19 @@
 import createClient, { type Client, type ClientOptions } from "openapi-fetch";
 import type { components as BffAdminComponents, paths as BffAdminPaths } from "./generated/bff-admin";
+import type { components as BffShopComponents, paths as BffShopPaths } from "./generated/bff-shop";
 import type { components as CatalogComponents, paths as CatalogPaths } from "./generated/catalog";
 import type { components as ContentComponents, paths as ContentPaths } from "./generated/content";
 import type { components as IdentityComponents, paths as IdentityPaths } from "./generated/identity";
 import type { components as LocalizationComponents, paths as LocalizationPaths } from "./generated/localization";
 
-export type { BffAdminComponents, BffAdminPaths, CatalogComponents, CatalogPaths, ContentComponents, ContentPaths, IdentityComponents, IdentityPaths, LocalizationComponents, LocalizationPaths };
+export type { BffAdminComponents, BffAdminPaths, BffShopComponents, BffShopPaths, CatalogComponents, CatalogPaths, ContentComponents, ContentPaths, IdentityComponents, IdentityPaths, LocalizationComponents, LocalizationPaths };
 export * from "./localization";
 
 /** Client có kiểu của bff-admin (API theo màn hình của app admin), sinh từ `contracts/openapi/bff-admin.yaml`. */
 export type BffAdminClient = Client<BffAdminPaths>;
+
+/** Client có kiểu của bff-shop (API theo màn hình của app shop), sinh từ `contracts/openapi/bff-shop.yaml`. */
+export type BffShopClient = Client<BffShopPaths>;
 
 /** Client có kiểu của service catalog, sinh từ `contracts/openapi/catalog.json`. */
 export type CatalogClient = Client<CatalogPaths>;
@@ -92,3 +96,13 @@ export const createContentClient = (baseUrl: string, options?: Omit<ClientOption
  */
 export const createBffAdminClient = (baseUrl: string, options?: Omit<ClientOptions, "baseUrl">): BffAdminClient =>
   createApiClient<BffAdminPaths>(baseUrl, options);
+
+/**
+ * Tạo client cho bff-shop; app shop chỉ gọi BFF này (spec §1.1).
+ *
+ * @param baseUrl - Gốc URL: rỗng ở trình duyệt (cùng origin), URL nội bộ của bff-shop khi gọi từ server Next.
+ * @param options - Tuỳ chọn openapi-fetch (headers chuyển tiếp như `cookie`, `origin`, `accept-language`…).
+ * @returns Client bff-shop có kiểu.
+ */
+export const createBffShopClient = (baseUrl: string, options?: Omit<ClientOptions, "baseUrl">): BffShopClient =>
+  createApiClient<BffShopPaths>(baseUrl, options);

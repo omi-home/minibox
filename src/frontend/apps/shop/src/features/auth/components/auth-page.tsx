@@ -2,11 +2,9 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
-import { signedIn } from "@/features/auth/services/identity";
-import { authMessages, localization, THEME_COOKIE, themeOf } from "@/lib/i18n";
-import { LINK_COOKIE, socialProviders, type SocialProvider, unsealLink } from "@/features/auth/services/oauth";
+import { currentSession, currentUi, type SocialProvider } from "@/lib/bff";
+import { authMessages, locales as enabledLocales, THEME_COOKIE, themeOf } from "@/lib/i18n";
 import { localePath } from "@/lib/seo";
-import { SESSION_COOKIE, type Session, unsealSession } from "@/lib/session";
 import { AUTH_TEXT, type AuthTextKey } from "./auth-copy";
 import { AuthCard, type AuthStage, ForgotPasswordForm, LinkForm, LoginForm, MfaForm, RegisterForm, ResetPasswordForm, VerifyEmailForm } from "./auth-forms";
 import { AuthTextProvider } from "./auth-text";
@@ -50,7 +48,7 @@ const route = (slug: string): Route => (Object.hasOwn(ROUTES, slug) ? ROUTES[slu
  * @returns Mã locale.
  */
 export const prefixedLocale = async (prefix: string): Promise<string> => {
-  const codes = (await localization().locales()).map((l) => l.code);
+  const codes = (await enabledLocales()).map((l) => l.code);
   if (prefix === "vi" || !codes.includes(prefix)) notFound();
   return prefix;
 };
@@ -72,13 +70,6 @@ export const authMetadata = async (slug: string, locale: string): Promise<Metada
 };
 
 /**
- * Phiên khách đọc từ cookie ở Server Component.
- *
- * @returns Phiên hoặc `undefined`.
- */
-export const currentSession = async (): Promise<Session | undefined> => unsealSession((await cookies()).get(SESSION_COOKIE)?.value);
-
-/**
  * Render trang xác thực ở server: nạp chuỗi `auth.*` của locale, lựa chọn giao diện và các ngôn ngữ đang bật; khách đã đăng
  * nhập đủ thì về trang chủ; trang nhập mã MFA chỉ vào được khi phiên đang chờ MFA; trang liên kết chỉ khi có yêu cầu liên kết còn hạn.
  *
@@ -88,19 +79,19 @@ export const currentSession = async (): Promise<Session | undefined> => unsealSe
 export const AuthPage = async ({ slug, locale, token }: { slug: string; locale: string; token?: string }) => {
   const r = route(slug);
   const session = await currentSession();
-  if (signedIn(session)) redirect(localePath(locale, "/"));
-  if (r.pendingMfaOnly && !session?.mfaRequired) redirect(localePath(locale, "/login"));
-  const [jar, messages, locales] = await Promise.all([cookies(), authMessages(locale), localization().locales()]);
-  if (r.pendingLinkOnly && !unsealLink(jar.get(LINK_COOKIE)?.value)) redirect(localePath(locale, "/login?error=oauth_state"));
+  if (session.status === "signed_in") redirect(localePath(locale, "/"));
+  if (r.pendingMfaOnly && session.status !== "mfa_pending") redirect(localePath(locale, "/login"));
+  if (r.pendingLinkOnly && !session.linkProvider) redirect(localePath(locale, "/login?error=oauth_state"));
+  const [jar, messages, ui] = await Promise.all([cookies(), authMessages(locale), currentUi(locale === "vi" ? undefined : locale)]);
   return (
     <AuthTextProvider messages={messages} locale={locale}>
       <AuthCard
         title={r.title}
         description={r.description}
         stage={r.stage}
-        preferences={{ theme: themeOf(jar.get(THEME_COOKIE)?.value), locales: locales.map(({ code, name }) => ({ code, name })) }}
+        preferences={{ theme: themeOf(jar.get(THEME_COOKIE)?.value), locales: ui.locales }}
       >
-        {r.form(token, socialProviders())}
+        {r.form(token, ui.socialProviders)}
       </AuthCard>
     </AuthTextProvider>
   );

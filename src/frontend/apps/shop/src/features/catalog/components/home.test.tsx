@@ -4,7 +4,7 @@ import { Home } from "./home";
 
 vi.mock("@/lib/i18n", () => ({
   getTranslator: async () => (key: string) => ({ "home.title": "Minibox" })[key] ?? key,
-  localization: () => ({ locales: async () => [{ code: "vi", name: "Tiếng Việt" }, { code: "en", name: "English" }] }),
+  locales: async () => [{ code: "vi", name: "Tiếng Việt" }, { code: "en", name: "English" }],
 }));
 
 test("ac174_1 shop render trang chủ", async () => {

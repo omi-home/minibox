@@ -42,10 +42,11 @@
 
 {$SHOP_HOST} {
 	import media minibox-production-infra-seaweedfs
+	reverse_proxy /api/* minibox-production-bff-shop:8080
 	reverse_proxy minibox-production-frontend-shop:3000
 }
 
-# Admin (#606): /api/* tới bff-admin (Go, giữ phiên), còn lại tới Next admin (UI).
+# Shop (#607) và admin (#606): /api/* tới BFF Go (giữ phiên), còn lại tới Next (UI).
 {$ADMIN_HOST} {
 	reverse_proxy /api/* minibox-production-bff-admin:8080
 	reverse_proxy minibox-production-frontend-admin:3000
@@ -54,6 +55,7 @@
 {$STAGING_SHOP_HOST} {
 	import staging
 	import media minibox-staging-infra-seaweedfs
+	reverse_proxy /api/* minibox-staging-bff-shop:8080
 	reverse_proxy minibox-staging-frontend-shop:3000
 }
 

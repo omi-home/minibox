@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getTranslator, localization } from "@/lib/i18n";
+import { getTranslator, locales as enabledLocales } from "@/lib/i18n";
 import { localePath, pageMetadata, siteUrl } from "@/lib/seo";
 
 /**
@@ -9,7 +9,7 @@ import { localePath, pageMetadata, siteUrl } from "@/lib/seo";
  * @returns `{ <locale>: "/" }` cho {@link pageMetadata} và sitemap.
  */
 export const homePaths = async (): Promise<Record<string, string>> =>
-  Object.fromEntries((await localization().locales()).map((l) => [l.code, "/"]));
+  Object.fromEntries((await enabledLocales()).map((l) => [l.code, "/"]));
 
 /**
  * Metadata SEO của trang chủ theo locale.
@@ -20,13 +20,13 @@ export const homePaths = async (): Promise<Record<string, string>> =>
 export const homeMetadata = async (locale: string): Promise<Metadata> => pageMetadata({ site: siteUrl(), locale, paths: await homePaths() });
 
 /**
- * Trang chủ shop theo locale: chuỗi lấy từ localization (đã áp fallback), kèm liên kết sang mọi ngôn ngữ đang bật.
+ * Trang chủ shop theo locale: chuỗi lấy qua bff-shop (đã áp fallback), kèm liên kết sang mọi ngôn ngữ đang bật.
  *
  * @param props - `locale` của trang (`vi` ở `/`, locale khác ở `/<locale>`).
  * @returns Nội dung trang chủ.
  */
 export const Home = async ({ locale }: { locale: string }) => {
-  const [t, locales] = await Promise.all([getTranslator(locale), localization().locales()]);
+  const [t, locales] = await Promise.all([getTranslator(locale), enabledLocales()]);
   return (
     <main>
       <h1>{t("home.title")}</h1>
