@@ -42,6 +42,7 @@ sql:
       - ../../../../../../database/schemas/catalog/tables/file_sale_license.sql
       - ../../../../../../database/schemas/catalog/tables/search_document.sql
       - ../../../../../../database/schemas/catalog/tables/product_variant_option.sql
+      - ../../../../../../database/schemas/catalog/tables/product_stats.sql
     queries: queries
     gen:
       go:

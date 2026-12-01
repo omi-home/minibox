@@ -133,6 +133,30 @@ type LocaleReplica struct {
 	Fallback string
 }
 
+// localeNameMaxLength là độ dài tối đa của tên tự gọi của locale (CHECK của bảng locale_replica).
+const localeNameMaxLength = 100
+
+// LocaleReplicaRecord là trạng thái đầy đủ của một locale nhận từ localization.LocaleChanged.v1 để ghi đè bản sao.
+// Fallback rỗng = rơi về DefaultLocale.
+type LocaleReplicaRecord struct {
+	Code      string
+	Name      string
+	Enabled   bool
+	SortOrder int32
+	Fallback  string
+}
+
+// NewLocaleReplicaRecord kiểm mã và fallback dạng BCP 47 (fallback khác mã), tên 1..100 ký tự sau trim.
+// Lỗi: ErrValidationFailed.
+func NewLocaleReplicaRecord(code, name string, enabled bool, sortOrder int32, fallback string) (LocaleReplicaRecord, error) {
+	name = strings.TrimSpace(name)
+	if !IsValidLocale(code) || name == "" || utf8.RuneCountInString(name) > localeNameMaxLength ||
+		(fallback != "" && (!IsValidLocale(fallback) || fallback == code)) {
+		return LocaleReplicaRecord{}, ErrValidationFailed
+	}
+	return LocaleReplicaRecord{Code: code, Name: name, Enabled: enabled, SortOrder: sortOrder, Fallback: fallback}, nil
+}
+
 // LocaleChain dựng chuỗi fallback của locale theo bản sao locale (spec §6.6): locale → fallback → … → DefaultLocale.
 // Locale không có hoặc đang tắt thì chỉ [DefaultLocale]; dữ liệu có vòng thì [locale, DefaultLocale].
 func LocaleChain(locale string, replicas map[string]LocaleReplica) []string {

@@ -58,6 +58,11 @@ var routePermissions = map[string]string{
 	"PUT /admin/product-types/{id}/safety":                  app.PermissionAttributeManage,
 	"GET /variants/prices":                                  public,
 	"GET /variants/{variantId}/supply":                      public,
+	"GET /products/{slug}":                                  public,
+	"GET /products/{id}/safety":                             public,
+	"GET /search":                                           public,
+	"GET /search/facets":                                    public,
+	"GET /slug-redirects/{kind}/{slug}":                     public,
 	"POST /admin/products":                                  app.PermissionProductManage,
 	"GET /admin/products/{id}":                              app.PermissionProductManage,
 	"PUT /admin/products/{id}":                              app.PermissionProductManage,
@@ -107,6 +112,7 @@ type Handlers struct {
 	ProductQueries      *query.Products
 	FileQueries         *query.Files
 	GalleryQueries      *query.Galleries
+	StorefrontQueries   *query.Storefront
 }
 
 // Server cài gen.StrictServerInterface bằng các handler của app.

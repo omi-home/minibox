@@ -14,7 +14,7 @@ const build = (name, dockerfile, args) => {
 };
 
 // Service Go (CR #595): image chung go.Dockerfile, TARGET = gói main của service.
-for (const svc of ["identity", "localization"]) {
+for (const svc of ["identity", "localization", "catalog"]) {
   test(`#604 image Go backend-${svc}: user không phải root, binary tĩnh, health check, thiếu cấu hình thì dừng`, () => {
     const image = build(`backend-${svc}`, "src/backend/go.Dockerfile", { TARGET: `services/${svc}/cmd/${svc}` });
     assert.notEqual(inImage(image, "id -u"), "0");
@@ -35,7 +35,7 @@ for (const app of ["admin", "shop"]) test(`#606 #607 image Go bff-${app}: user k
   assert.match(out, /thiếu cấu hình IDENTITY_URL/);
 });
 
-for (const [svc, project] of [["catalog", "Catalog"], ["content", "Content"]]) {
+for (const [svc, project] of [["content", "Content"]]) {
   test(`ac220_1 image backend-${svc}: user không phải root, không XML doc/pdb, health check`, () => {
     const image = build(`backend-${svc}`, "src/backend/Dockerfile", { SERVICE: svc, PROJECT: project });
     assert.notEqual(inImage(image, "id -u"), "0");

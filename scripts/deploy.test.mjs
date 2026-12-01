@@ -43,10 +43,11 @@ for (const env of ENVS) {
     }
     assert.ok(Object.keys(c.services["backend-identity"].secrets.reduce((o, x) => ({ ...o, [x.target]: 1 }), {})).includes("MFA_ENCRYPTION_KEY"));
     assert.deepEqual(c.services["backend-localization"].secrets.map((x) => x.target).sort(), ["DATABASE_URL", "RABBITMQ_URL"]); // binary Go (#604)
-    // catalog thêm access key S3 của riêng nó (#494, spec §7.1).
-    for (const name of ["backend-catalog", "backend-content"])
-      assert.deepEqual(c.services[name].secrets.map((x) => x.target).sort(),
-        ["ConnectionStrings__App", "ConnectionStrings__RabbitMq", "Storage__AccessKey", "Storage__SecretKey"], name);
+    // catalog/content thêm access key S3 của riêng nó (#494, spec §7.1); catalog là binary Go (#624).
+    assert.deepEqual(c.services["backend-catalog"].secrets.map((x) => x.target).sort(),
+      ["DATABASE_URL", "RABBITMQ_URL", "STORAGE_ACCESS_KEY", "STORAGE_SECRET_KEY"]);
+    assert.deepEqual(c.services["backend-content"].secrets.map((x) => x.target).sort(),
+      ["ConnectionStrings__App", "ConnectionStrings__RabbitMq", "Storage__AccessKey", "Storage__SecretKey"]);
     // #606: phiên admin do bff-admin (Go) giữ; Next admin chỉ còn UI, không secret.
     assert.deepEqual(c.services["bff-admin"].secrets.map((x) => x.target), ["ADMIN_SESSION_KEY"]);
     assert.equal(c.services["frontend-admin"].secrets, undefined);

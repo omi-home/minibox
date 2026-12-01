@@ -207,7 +207,7 @@ func (handler *Products) ReviewRevision(ctx context.Context, input ReviewRevisio
 		if err := handler.products.Update(ctx, product); err != nil {
 			return err
 		}
-		return writeEvents(ctx, product.PullEvents())
+		return handler.writeProductEvents(ctx, product.PullEvents())
 	})
 }
 

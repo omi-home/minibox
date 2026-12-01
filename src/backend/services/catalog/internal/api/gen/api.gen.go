@@ -42,6 +42,90 @@ func (e GetVariantBarcodeParamsKind) Valid() bool {
 	}
 }
 
+// Defines values for SearchCatalogParamsSort.
+const (
+	SearchCatalogParamsSortBestseller SearchCatalogParamsSort = "bestseller"
+	SearchCatalogParamsSortNewest     SearchCatalogParamsSort = "newest"
+	SearchCatalogParamsSortPriceAsc   SearchCatalogParamsSort = "price_asc"
+	SearchCatalogParamsSortPriceDesc  SearchCatalogParamsSort = "price_desc"
+	SearchCatalogParamsSortRating     SearchCatalogParamsSort = "rating"
+	SearchCatalogParamsSortRelevance  SearchCatalogParamsSort = "relevance"
+)
+
+// Valid indicates whether the value is a known member of the SearchCatalogParamsSort enum.
+func (e SearchCatalogParamsSort) Valid() bool {
+	switch e {
+	case SearchCatalogParamsSortBestseller:
+		return true
+	case SearchCatalogParamsSortNewest:
+		return true
+	case SearchCatalogParamsSortPriceAsc:
+		return true
+	case SearchCatalogParamsSortPriceDesc:
+		return true
+	case SearchCatalogParamsSortRating:
+		return true
+	case SearchCatalogParamsSortRelevance:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SearchCatalogFacetsParamsSort.
+const (
+	SearchCatalogFacetsParamsSortBestseller SearchCatalogFacetsParamsSort = "bestseller"
+	SearchCatalogFacetsParamsSortNewest     SearchCatalogFacetsParamsSort = "newest"
+	SearchCatalogFacetsParamsSortPriceAsc   SearchCatalogFacetsParamsSort = "price_asc"
+	SearchCatalogFacetsParamsSortPriceDesc  SearchCatalogFacetsParamsSort = "price_desc"
+	SearchCatalogFacetsParamsSortRating     SearchCatalogFacetsParamsSort = "rating"
+	SearchCatalogFacetsParamsSortRelevance  SearchCatalogFacetsParamsSort = "relevance"
+)
+
+// Valid indicates whether the value is a known member of the SearchCatalogFacetsParamsSort enum.
+func (e SearchCatalogFacetsParamsSort) Valid() bool {
+	switch e {
+	case SearchCatalogFacetsParamsSortBestseller:
+		return true
+	case SearchCatalogFacetsParamsSortNewest:
+		return true
+	case SearchCatalogFacetsParamsSortPriceAsc:
+		return true
+	case SearchCatalogFacetsParamsSortPriceDesc:
+		return true
+	case SearchCatalogFacetsParamsSortRating:
+		return true
+	case SearchCatalogFacetsParamsSortRelevance:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResolveSlugRedirectParamsKind.
+const (
+	Category   ResolveSlugRedirectParamsKind = "category"
+	Collection ResolveSlugRedirectParamsKind = "collection"
+	Product    ResolveSlugRedirectParamsKind = "product"
+	Tag        ResolveSlugRedirectParamsKind = "tag"
+)
+
+// Valid indicates whether the value is a known member of the ResolveSlugRedirectParamsKind enum.
+func (e ResolveSlugRedirectParamsKind) Valid() bool {
+	switch e {
+	case Category:
+		return true
+	case Collection:
+		return true
+	case Product:
+		return true
+	case Tag:
+		return true
+	default:
+		return false
+	}
+}
+
 // AddFileVersionRequest defines model for AddFileVersionRequest.
 type AddFileVersionRequest struct {
 	UploadId openapi_types.UUID `json:"uploadId"`
@@ -77,6 +161,13 @@ type AttributeDto struct {
 	Variant bool `json:"variant"`
 }
 
+// AttributeFacet defines model for AttributeFacet.
+type AttributeFacet struct {
+	AttributeId openapi_types.UUID `json:"attributeId"`
+	Count       int32              `json:"count"`
+	Value       string             `json:"value"`
+}
+
 // AttributeValueDto defines model for AttributeValueDto.
 type AttributeValueDto struct {
 	Code   string     `json:"code"`
@@ -92,6 +183,12 @@ type CategoryAdminNode struct {
 	SortOrder    int32                    `json:"sortOrder"`
 	Translations []CategoryTranslationDto `json:"translations"`
 	Version      int64                    `json:"version"`
+}
+
+// CategoryFacet defines model for CategoryFacet.
+type CategoryFacet struct {
+	CategoryId openapi_types.UUID `json:"categoryId"`
+	Count      int32              `json:"count"`
 }
 
 // CategoryTranslationDto defines model for CategoryTranslationDto.
@@ -221,10 +318,23 @@ type FileVersionView struct {
 	UploadId  openapi_types.UUID `json:"uploadId"`
 }
 
+// FlagFacets defines model for FlagFacets.
+type FlagFacets struct {
+	HasFile    int32 `json:"hasFile"`
+	InStock    int32 `json:"inStock"`
+	NeedsPrint int32 `json:"needsPrint"`
+}
+
 // LabelDto defines model for LabelDto.
 type LabelDto struct {
 	Label  string `json:"label"`
 	Locale string `json:"locale"`
+}
+
+// LocaleSlug defines model for LocaleSlug.
+type LocaleSlug struct {
+	Locale string `json:"locale"`
+	Slug   string `json:"slug"`
 }
 
 // LocalizedTextDto defines model for LocalizedTextDto.
@@ -343,6 +453,17 @@ type ProductSafetyAdminView struct {
 	Warnings           []LocalizedTextDto `json:"warnings"`
 }
 
+// ProductSafetyView defines model for ProductSafetyView.
+type ProductSafetyView struct {
+	Claims []SafetyClaimView `json:"claims"`
+
+	// Usage Thông tin sử dụng/an toàn; null = không có.
+	Usage *string `json:"usage"`
+
+	// Warning Cảnh báo chung của nhóm; null = không có.
+	Warning *string `json:"warning"`
+}
+
 // ProductStatusChangeRow defines model for ProductStatusChangeRow.
 type ProductStatusChangeRow struct {
 	Actor      string    `json:"actor"`
@@ -409,6 +530,52 @@ type ProductVariantDto struct {
 	Sku   string `json:"sku"`
 }
 
+// PublicMediaView defines model for PublicMediaView.
+type PublicMediaView struct {
+	// Alt Alt theo chuỗi fallback của locale.
+	Alt     *string            `json:"alt"`
+	MediaId openapi_types.UUID `json:"mediaId"`
+
+	// VariantId Biến thể gắn ảnh; null = ảnh chung.
+	VariantId *openapi_types.UUID `json:"variantId"`
+}
+
+// PublicProductView defines model for PublicProductView.
+type PublicProductView struct {
+	// Alternates Slug ở mọi locale có bản dịch (hreflang).
+	Alternates []LocaleSlug          `json:"alternates"`
+	Attributes []ProductAttributeDto `json:"attributes"`
+	CategoryId openapi_types.UUID    `json:"categoryId"`
+
+	// Description Nguyên văn, shop phải escape.
+	Description *string            `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// Locale Locale của bản dịch đang hiển thị; khác locale yêu cầu là fallback (trang đặt noindex).
+	Locale         string            `json:"locale"`
+	Media          []PublicMediaView `json:"media"`
+	Name           string            `json:"name"`
+	SeoDescription *string           `json:"seoDescription"`
+	SeoTitle       *string           `json:"seoTitle"`
+
+	// Slug Slug theo locale; khác slug trong URL thì shop chuyển về slug này.
+	Slug     string               `json:"slug"`
+	TaxonIds []openapi_types.UUID `json:"taxonIds"`
+
+	// Variants Biến thể đang hoạt động.
+	Variants []PublicVariantView `json:"variants"`
+}
+
+// PublicVariantView defines model for PublicVariantView.
+type PublicVariantView struct {
+	Id      openapi_types.UUID `json:"id"`
+	Options []VariantOptionDto `json:"options"`
+
+	// Price Giá bán hiện hành (VND); null = chưa đặt giá.
+	Price *int64 `json:"price"`
+	Sku   string `json:"sku"`
+}
+
 // RequestUploadRequest defines model for RequestUploadRequest.
 type RequestUploadRequest struct {
 	// ContentType File in model/stl, model/3mf, model/step; tệp căn cứ image/png, image/jpeg, application/pdf.
@@ -467,6 +634,12 @@ type SafetyClaimDto struct {
 	Statements []LocalizedTextDto `json:"statements"`
 }
 
+// SafetyClaimView defines model for SafetyClaimView.
+type SafetyClaimView struct {
+	Kind      string `json:"kind"`
+	Statement string `json:"statement"`
+}
+
 // SafetyDiff Khác biệt hồ sơ an toàn; null = bản sửa không đổi hồ sơ an toàn.
 type SafetyDiff struct {
 	CurrentClaims  []SafetyClaimDto   `json:"currentClaims"`
@@ -482,6 +655,29 @@ type SaleLicenseDto struct {
 
 	// Kind personal, commercial.
 	Kind string `json:"kind"`
+}
+
+// SearchFacets defines model for SearchFacets.
+type SearchFacets struct {
+	Attributes []AttributeFacet `json:"attributes"`
+	Categories []CategoryFacet  `json:"categories"`
+	Flags      FlagFacets       `json:"flags"`
+}
+
+// SearchHit defines model for SearchHit.
+type SearchHit struct {
+	// Match sku (SKU khớp chính xác), text (tên chứa cụm tìm hoặc duyệt danh mục), suggestion (gần đúng).
+	Match string `json:"match"`
+
+	// Name Tên theo locale tìm.
+	Name      string             `json:"name"`
+	Price     *int64             `json:"price"`
+	ProductId openapi_types.UUID `json:"productId"`
+
+	// Score Độ giống tên 0..1.
+	Score     float32            `json:"score"`
+	Sku       string             `json:"sku"`
+	VariantId openapi_types.UUID `json:"variantId"`
 }
 
 // SetFileRightsRequest defines model for SetFileRightsRequest.
@@ -706,6 +902,9 @@ type IdempotencyKey = string
 // Locale defines model for Locale.
 type Locale = string
 
+// Slug defines model for Slug.
+type Slug = string
+
 // VariantId defines model for VariantId.
 type VariantId = openapi_types.UUID
 
@@ -819,6 +1018,95 @@ type GetCollectionsParams struct {
 	// Locale Locale BCP 47 của request; vắng = vi.
 	Locale *Locale `form:"locale,omitempty" json:"locale,omitempty"`
 }
+
+// GetPublicProductSafetyParams defines parameters for GetPublicProductSafety.
+type GetPublicProductSafetyParams struct {
+	// Locale Locale BCP 47 của request; vắng = vi.
+	Locale *Locale `form:"locale,omitempty" json:"locale,omitempty"`
+}
+
+// GetPublicProductParams defines parameters for GetPublicProduct.
+type GetPublicProductParams struct {
+	// Locale Locale BCP 47 của request; vắng = vi.
+	Locale *Locale `form:"locale,omitempty" json:"locale,omitempty"`
+}
+
+// SearchCatalogParams defines parameters for SearchCatalog.
+type SearchCatalogParams struct {
+	// Q Cụm tìm (có/không dấu, hoa/thường); rỗng = chỉ lọc (trang danh mục).
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Locale Locale BCP 47 của request; vắng = vi.
+	Locale *Locale `form:"locale,omitempty" json:"locale,omitempty"`
+
+	// Limit Số kết quả tối đa; vắng = 20.
+	Limit      *int32              `form:"limit,omitempty" json:"limit,omitempty"`
+	CategoryId *openapi_types.UUID `form:"categoryId,omitempty" json:"categoryId,omitempty"`
+	MinPrice   *int64              `form:"minPrice,omitempty" json:"minPrice,omitempty"`
+	MaxPrice   *int64              `form:"maxPrice,omitempty" json:"maxPrice,omitempty"`
+
+	// AttributeId Thuộc tính lọc, đi cùng attributeValue.
+	AttributeId    *openapi_types.UUID `form:"attributeId,omitempty" json:"attributeId,omitempty"`
+	AttributeValue *string             `form:"attributeValue,omitempty" json:"attributeValue,omitempty"`
+
+	// InStock true = còn hàng có sẵn.
+	InStock *bool `form:"inStock,omitempty" json:"inStock,omitempty"`
+
+	// NeedsPrint true = cần in (made_to_order, stock_then_make).
+	NeedsPrint *bool `form:"needsPrint,omitempty" json:"needsPrint,omitempty"`
+
+	// HasFile true = có file số.
+	HasFile *bool `form:"hasFile,omitempty" json:"hasFile,omitempty"`
+
+	// Sort Vắng = relevance; SKU khớp chính xác luôn đứng đầu.
+	Sort *SearchCatalogParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
+}
+
+// SearchCatalogParamsSort defines parameters for SearchCatalog.
+type SearchCatalogParamsSort string
+
+// SearchCatalogFacetsParams defines parameters for SearchCatalogFacets.
+type SearchCatalogFacetsParams struct {
+	// Q Cụm tìm (có/không dấu, hoa/thường); rỗng = chỉ lọc (trang danh mục).
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Locale Locale BCP 47 của request; vắng = vi.
+	Locale *Locale `form:"locale,omitempty" json:"locale,omitempty"`
+
+	// Limit Số kết quả tối đa; vắng = 20.
+	Limit      *int32              `form:"limit,omitempty" json:"limit,omitempty"`
+	CategoryId *openapi_types.UUID `form:"categoryId,omitempty" json:"categoryId,omitempty"`
+	MinPrice   *int64              `form:"minPrice,omitempty" json:"minPrice,omitempty"`
+	MaxPrice   *int64              `form:"maxPrice,omitempty" json:"maxPrice,omitempty"`
+
+	// AttributeId Thuộc tính lọc, đi cùng attributeValue.
+	AttributeId    *openapi_types.UUID `form:"attributeId,omitempty" json:"attributeId,omitempty"`
+	AttributeValue *string             `form:"attributeValue,omitempty" json:"attributeValue,omitempty"`
+
+	// InStock true = còn hàng có sẵn.
+	InStock *bool `form:"inStock,omitempty" json:"inStock,omitempty"`
+
+	// NeedsPrint true = cần in (made_to_order, stock_then_make).
+	NeedsPrint *bool `form:"needsPrint,omitempty" json:"needsPrint,omitempty"`
+
+	// HasFile true = có file số.
+	HasFile *bool `form:"hasFile,omitempty" json:"hasFile,omitempty"`
+
+	// Sort Vắng = relevance; SKU khớp chính xác luôn đứng đầu.
+	Sort *SearchCatalogFacetsParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
+}
+
+// SearchCatalogFacetsParamsSort defines parameters for SearchCatalogFacets.
+type SearchCatalogFacetsParamsSort string
+
+// ResolveSlugRedirectParams defines parameters for ResolveSlugRedirect.
+type ResolveSlugRedirectParams struct {
+	// Locale Locale BCP 47 của request; vắng = vi.
+	Locale *Locale `form:"locale,omitempty" json:"locale,omitempty"`
+}
+
+// ResolveSlugRedirectParamsKind defines parameters for ResolveSlugRedirect.
+type ResolveSlugRedirectParamsKind string
 
 // GetTagsParams defines parameters for GetTags.
 type GetTagsParams struct {
@@ -1088,6 +1376,21 @@ type ServerInterface interface {
 	// GetCollections Bộ sưu tập đang hoạt động theo locale, bản dịch theo chuỗi fallback (công khai).
 	// (GET /collections)
 	GetCollections(w http.ResponseWriter, r *http.Request, params GetCollectionsParams)
+	// GetPublicProductSafety Cảnh báo của nhóm, thông tin sử dụng và tuyên bố an toàn của sản phẩm published theo locale có fallback (công khai; không lộ tệp căn cứ).
+	// (GET /products/{id}/safety)
+	GetPublicProductSafety(w http.ResponseWriter, r *http.Request, id Id, params GetPublicProductSafetyParams)
+	// GetPublicProduct Chi tiết sản phẩm published theo slug hiện hành ở một locale thuộc chuỗi fallback (công khai; chỉ trường hiển thị, không khoá bucket catalog-files).
+	// (GET /products/{slug})
+	GetPublicProduct(w http.ResponseWriter, r *http.Request, slug Slug, params GetPublicProductParams)
+	// SearchCatalog Tìm biến thể đang bán theo SKU chính xác → tên chứa cụm tìm (bỏ dấu) → gợi ý gần đúng (pg_trgm); lọc và sắp xếp (công khai). Cần q hoặc categoryId.
+	// (GET /search)
+	SearchCatalog(w http.ResponseWriter, r *http.Request, params SearchCatalogParams)
+	// SearchCatalogFacets Facet đếm biến thể trên đúng tập kết quả của /search cùng tham số (trước khi cắt limit; công khai).
+	// (GET /search/facets)
+	SearchCatalogFacets(w http.ResponseWriter, r *http.Request, params SearchCatalogFacetsParams)
+	// ResolveSlugRedirect Slug hiện hành của đối tượng công khai từng dùng slug cũ (shop redirect 301); 404 nếu slug đang là slug hiện hành, không có trong lịch sử hoặc đối tượng không công khai.
+	// (GET /slug-redirects/{kind}/{slug})
+	ResolveSlugRedirect(w http.ResponseWriter, r *http.Request, kind ResolveSlugRedirectParamsKind, slug Slug, params ResolveSlugRedirectParams)
 	// GetTags Thẻ đang hoạt động theo locale, bản dịch theo chuỗi fallback (công khai).
 	// (GET /tags)
 	GetTags(w http.ResponseWriter, r *http.Request, params GetTagsParams)
@@ -2727,6 +3030,493 @@ func (siw *ServerInterfaceWrapper) GetCollections(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetPublicProductSafety operation middleware
+func (siw *ServerInterfaceWrapper) GetPublicProductSafety(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetPublicProductSafetyParams
+
+	// ------------- Optional query parameter "locale" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "locale", r.URL.Query(), &params.Locale, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "locale"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "locale", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPublicProductSafety(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPublicProduct operation middleware
+func (siw *ServerInterfaceWrapper) GetPublicProduct(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug Slug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", r.PathValue("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "slug", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetPublicProductParams
+
+	// ------------- Optional query parameter "locale" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "locale", r.URL.Query(), &params.Locale, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "locale"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "locale", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPublicProduct(w, r, slug, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchCatalog operation middleware
+func (siw *ServerInterfaceWrapper) SearchCatalog(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchCatalogParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "locale" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "locale", r.URL.Query(), &params.Locale, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "locale"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "locale", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "categoryId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "categoryId", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "categoryId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "categoryId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "minPrice" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "minPrice", r.URL.Query(), &params.MinPrice, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "minPrice"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "minPrice", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "maxPrice" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "maxPrice", r.URL.Query(), &params.MaxPrice, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "maxPrice"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "maxPrice", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "attributeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "attributeId", r.URL.Query(), &params.AttributeId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "attributeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "attributeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "attributeValue" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "attributeValue", r.URL.Query(), &params.AttributeValue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "attributeValue"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "attributeValue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "inStock" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "inStock", r.URL.Query(), &params.InStock, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "inStock"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "inStock", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "needsPrint" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "needsPrint", r.URL.Query(), &params.NeedsPrint, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "needsPrint"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "needsPrint", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "hasFile" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "hasFile", r.URL.Query(), &params.HasFile, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "hasFile"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hasFile", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchCatalog(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchCatalogFacets operation middleware
+func (siw *ServerInterfaceWrapper) SearchCatalogFacets(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchCatalogFacetsParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "locale" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "locale", r.URL.Query(), &params.Locale, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "locale"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "locale", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "categoryId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "categoryId", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "categoryId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "categoryId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "minPrice" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "minPrice", r.URL.Query(), &params.MinPrice, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "minPrice"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "minPrice", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "maxPrice" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "maxPrice", r.URL.Query(), &params.MaxPrice, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "maxPrice"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "maxPrice", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "attributeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "attributeId", r.URL.Query(), &params.AttributeId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "attributeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "attributeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "attributeValue" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "attributeValue", r.URL.Query(), &params.AttributeValue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "attributeValue"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "attributeValue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "inStock" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "inStock", r.URL.Query(), &params.InStock, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "inStock"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "inStock", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "needsPrint" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "needsPrint", r.URL.Query(), &params.NeedsPrint, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "needsPrint"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "needsPrint", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "hasFile" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "hasFile", r.URL.Query(), &params.HasFile, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "hasFile"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hasFile", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchCatalogFacets(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResolveSlugRedirect operation middleware
+func (siw *ServerInterfaceWrapper) ResolveSlugRedirect(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "kind" -------------
+	var kind ResolveSlugRedirectParamsKind
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", r.PathValue("kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "slug" -------------
+	var slug Slug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", r.PathValue("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "slug", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ResolveSlugRedirectParams
+
+	// ------------- Optional query parameter "locale" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "locale", r.URL.Query(), &params.Locale, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "locale"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "locale", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResolveSlugRedirect(w, r, kind, slug, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTags operation middleware
 func (siw *ServerInterfaceWrapper) GetTags(w http.ResponseWriter, r *http.Request) {
 
@@ -3010,6 +3800,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/files/{id}/rights", wrapper.SetFileRights)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/variants/prices", wrapper.GetVariantPrices)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/variants/{variantId}/supply", wrapper.GetVariantSupply)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/products/{slug}", wrapper.GetPublicProduct)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/products/{id}/safety", wrapper.GetPublicProductSafety)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/search", wrapper.SearchCatalog)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/search/facets", wrapper.SearchCatalogFacets)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/slug-redirects/{kind}/{slug}", wrapper.ResolveSlugRedirect)
 
 	return m
 }
@@ -4940,6 +5735,205 @@ func (response GetCollectionsdefaultApplicationProblemPlusJSONResponse) VisitGet
 	return err
 }
 
+type GetPublicProductSafetyRequestObject struct {
+	Id     Id `json:"id"`
+	Params GetPublicProductSafetyParams
+}
+
+type GetPublicProductSafetyResponseObject interface {
+	VisitGetPublicProductSafetyResponse(w http.ResponseWriter) error
+}
+
+type GetPublicProductSafety200JSONResponse ProductSafetyView
+
+func (response GetPublicProductSafety200JSONResponse) VisitGetPublicProductSafetyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicProductSafetydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetPublicProductSafetydefaultApplicationProblemPlusJSONResponse) VisitGetPublicProductSafetyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicProductRequestObject struct {
+	Slug   Slug `json:"slug"`
+	Params GetPublicProductParams
+}
+
+type GetPublicProductResponseObject interface {
+	VisitGetPublicProductResponse(w http.ResponseWriter) error
+}
+
+type GetPublicProduct200JSONResponse PublicProductView
+
+func (response GetPublicProduct200JSONResponse) VisitGetPublicProductResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPublicProductdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetPublicProductdefaultApplicationProblemPlusJSONResponse) VisitGetPublicProductResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchCatalogRequestObject struct {
+	Params SearchCatalogParams
+}
+
+type SearchCatalogResponseObject interface {
+	VisitSearchCatalogResponse(w http.ResponseWriter) error
+}
+
+type SearchCatalog200JSONResponse []SearchHit
+
+func (response SearchCatalog200JSONResponse) VisitSearchCatalogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchCatalogdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SearchCatalogdefaultApplicationProblemPlusJSONResponse) VisitSearchCatalogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchCatalogFacetsRequestObject struct {
+	Params SearchCatalogFacetsParams
+}
+
+type SearchCatalogFacetsResponseObject interface {
+	VisitSearchCatalogFacetsResponse(w http.ResponseWriter) error
+}
+
+type SearchCatalogFacets200JSONResponse SearchFacets
+
+func (response SearchCatalogFacets200JSONResponse) VisitSearchCatalogFacetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchCatalogFacetsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SearchCatalogFacetsdefaultApplicationProblemPlusJSONResponse) VisitSearchCatalogFacetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveSlugRedirectRequestObject struct {
+	Kind   ResolveSlugRedirectParamsKind `json:"kind"`
+	Slug   Slug                          `json:"slug"`
+	Params ResolveSlugRedirectParams
+}
+
+type ResolveSlugRedirectResponseObject interface {
+	VisitResolveSlugRedirectResponse(w http.ResponseWriter) error
+}
+
+type ResolveSlugRedirect200JSONResponse LocaleSlug
+
+func (response ResolveSlugRedirect200JSONResponse) VisitResolveSlugRedirectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveSlugRedirectdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ResolveSlugRedirectdefaultApplicationProblemPlusJSONResponse) VisitResolveSlugRedirectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetTagsRequestObject struct {
 	Params GetTagsParams
 }
@@ -5216,6 +6210,21 @@ type StrictServerInterface interface {
 	// GetCollections Bộ sưu tập đang hoạt động theo locale, bản dịch theo chuỗi fallback (công khai).
 	// (GET /collections)
 	GetCollections(ctx context.Context, request GetCollectionsRequestObject) (GetCollectionsResponseObject, error)
+	// GetPublicProductSafety Cảnh báo của nhóm, thông tin sử dụng và tuyên bố an toàn của sản phẩm published theo locale có fallback (công khai; không lộ tệp căn cứ).
+	// (GET /products/{id}/safety)
+	GetPublicProductSafety(ctx context.Context, request GetPublicProductSafetyRequestObject) (GetPublicProductSafetyResponseObject, error)
+	// GetPublicProduct Chi tiết sản phẩm published theo slug hiện hành ở một locale thuộc chuỗi fallback (công khai; chỉ trường hiển thị, không khoá bucket catalog-files).
+	// (GET /products/{slug})
+	GetPublicProduct(ctx context.Context, request GetPublicProductRequestObject) (GetPublicProductResponseObject, error)
+	// SearchCatalog Tìm biến thể đang bán theo SKU chính xác → tên chứa cụm tìm (bỏ dấu) → gợi ý gần đúng (pg_trgm); lọc và sắp xếp (công khai). Cần q hoặc categoryId.
+	// (GET /search)
+	SearchCatalog(ctx context.Context, request SearchCatalogRequestObject) (SearchCatalogResponseObject, error)
+	// SearchCatalogFacets Facet đếm biến thể trên đúng tập kết quả của /search cùng tham số (trước khi cắt limit; công khai).
+	// (GET /search/facets)
+	SearchCatalogFacets(ctx context.Context, request SearchCatalogFacetsRequestObject) (SearchCatalogFacetsResponseObject, error)
+	// ResolveSlugRedirect Slug hiện hành của đối tượng công khai từng dùng slug cũ (shop redirect 301); 404 nếu slug đang là slug hiện hành, không có trong lịch sử hoặc đối tượng không công khai.
+	// (GET /slug-redirects/{kind}/{slug})
+	ResolveSlugRedirect(ctx context.Context, request ResolveSlugRedirectRequestObject) (ResolveSlugRedirectResponseObject, error)
 	// GetTags Thẻ đang hoạt động theo locale, bản dịch theo chuỗi fallback (công khai).
 	// (GET /tags)
 	GetTags(ctx context.Context, request GetTagsRequestObject) (GetTagsResponseObject, error)
@@ -6842,6 +7851,140 @@ func (sh *strictHandler) GetCollections(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// GetPublicProductSafety operation middleware
+func (sh *strictHandler) GetPublicProductSafety(w http.ResponseWriter, r *http.Request, id Id, params GetPublicProductSafetyParams) {
+	var request GetPublicProductSafetyRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPublicProductSafety(ctx, request.(GetPublicProductSafetyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPublicProductSafety")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPublicProductSafetyResponseObject); ok {
+		if err := validResponse.VisitGetPublicProductSafetyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPublicProduct operation middleware
+func (sh *strictHandler) GetPublicProduct(w http.ResponseWriter, r *http.Request, slug Slug, params GetPublicProductParams) {
+	var request GetPublicProductRequestObject
+
+	request.Slug = slug
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPublicProduct(ctx, request.(GetPublicProductRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPublicProduct")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPublicProductResponseObject); ok {
+		if err := validResponse.VisitGetPublicProductResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SearchCatalog operation middleware
+func (sh *strictHandler) SearchCatalog(w http.ResponseWriter, r *http.Request, params SearchCatalogParams) {
+	var request SearchCatalogRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SearchCatalog(ctx, request.(SearchCatalogRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchCatalog")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchCatalogResponseObject); ok {
+		if err := validResponse.VisitSearchCatalogResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SearchCatalogFacets operation middleware
+func (sh *strictHandler) SearchCatalogFacets(w http.ResponseWriter, r *http.Request, params SearchCatalogFacetsParams) {
+	var request SearchCatalogFacetsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SearchCatalogFacets(ctx, request.(SearchCatalogFacetsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchCatalogFacets")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchCatalogFacetsResponseObject); ok {
+		if err := validResponse.VisitSearchCatalogFacetsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResolveSlugRedirect operation middleware
+func (sh *strictHandler) ResolveSlugRedirect(w http.ResponseWriter, r *http.Request, kind ResolveSlugRedirectParamsKind, slug Slug, params ResolveSlugRedirectParams) {
+	var request ResolveSlugRedirectRequestObject
+
+	request.Kind = kind
+	request.Slug = slug
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ResolveSlugRedirect(ctx, request.(ResolveSlugRedirectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResolveSlugRedirect")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResolveSlugRedirectResponseObject); ok {
+		if err := validResponse.VisitResolveSlugRedirectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetTags operation middleware
 func (sh *strictHandler) GetTags(w http.ResponseWriter, r *http.Request, params GetTagsParams) {
 	var request GetTagsRequestObject
@@ -6926,132 +8069,155 @@ func (sh *strictHandler) GetVariantSupply(w http.ResponseWriter, r *http.Request
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"zhWsKn+f+y6RAZWvRCr00YdH/zsA",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

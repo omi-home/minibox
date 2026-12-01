@@ -445,3 +445,17 @@ func Test_ac238_2_ac238_3_TachSoLuongVaNhanTheoPhuongThuc(t *testing.T) {
 		}
 	}
 }
+
+func Test_ac239_5_NhomCanAnToanThieuThongTinVaHanhDongSaiLuong(t *testing.T) {
+	productType := lampType(t, false)
+	if err := productType.SetSafety(true, nil); err != nil {
+		t.Fatal(err)
+	}
+	product := newProduct(t, productType)
+	if gaps := product.SubmissionGaps(productType, true); !slices.Contains(gaps, "safety_info_missing") {
+		t.Fatalf("thiếu mã safety_info_missing: %v", gaps)
+	}
+	if !product.Allows(ActionSubmit) || product.Allows(ActionApprove) {
+		t.Fatal("nháp chỉ được gửi duyệt, không được duyệt")
+	}
+}

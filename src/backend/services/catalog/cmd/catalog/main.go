@@ -1,13 +1,11 @@
 // Command catalog chạy service catalog bản Go (composition root, spec §5.1): `--migrate` chạy migration bằng role migrator
-// (MINIBOX_MIGRATOR_CONNECTION) rồi thoát; mặc định phục vụ HTTP API ở :8080 tới khi nhận SIGINT/SIGTERM.
-// Port theo phần (#608 → #624): bản này có danh mục, bộ sưu tập/thẻ, nhóm sản phẩm, sản phẩm và biến thể (#622), upload qua
-// quarantine, file số và media sản phẩm (#623; worker nền kiểm upload chạy cùng tiến trình); chưa phát/nhận sự kiện nên chưa chạy
-// relay outbox (bảng outbox thay Wolverine và catalog.VariantChanged.v1 thêm ở #624, khi compose chuyển sang bản Go).
+// (MINIBOX_MIGRATOR_CONNECTION) rồi thoát; mặc định phục vụ HTTP API ở :8080, chạy relay outbox (catalog.VariantChanged.v1),
+// consumer localization.LocaleChanged.v1 (bản sao locale) và worker kiểm upload quarantine tới khi nhận SIGINT/SIGTERM.
 //
 // Cấu hình (biến môi trường, hoặc file Docker secret /run/secrets/<TÊN> khi biến trống): DATABASE_URL (role catalog_app),
-// JWT_ISSUER (URL identity), MINIBOX_ENVIRONMENT, STORAGE_SERVICE_URL (S3 nội bộ), STORAGE_PUBLIC_URL (tuỳ chọn, địa chỉ trình
-// duyệt PUT presigned), STORAGE_ACCESS_KEY, STORAGE_SECRET_KEY, CLAMAV_ADDRESS (host:port clamd; trống chỉ được ở môi trường dev,
-// khi đó dùng bộ quét giả nhận EICAR).
+// RABBITMQ_URL, JWT_ISSUER (URL identity), MINIBOX_ENVIRONMENT, STORAGE_SERVICE_URL (S3 nội bộ), STORAGE_PUBLIC_URL (tuỳ chọn,
+// địa chỉ trình duyệt PUT presigned), STORAGE_ACCESS_KEY, STORAGE_SECRET_KEY, CLAMAV_ADDRESS (host:port clamd; trống chỉ được ở
+// môi trường dev, khi đó dùng bộ quét giả nhận EICAR).
 package main
 
 import (
@@ -28,8 +26,10 @@ import (
 	database "minibox/database/schemas/catalog"
 	"minibox/pkg/authn"
 	"minibox/pkg/httpx"
+	"minibox/pkg/inbox"
 	"minibox/pkg/migrate"
 	"minibox/pkg/otelx"
+	"minibox/pkg/outbox"
 	"minibox/pkg/uow"
 	"minibox/services/catalog/internal/api"
 	"minibox/services/catalog/internal/app"
@@ -40,6 +40,7 @@ import (
 	"minibox/services/catalog/internal/integrations/malware"
 	"minibox/services/catalog/internal/integrations/storage"
 	"minibox/services/catalog/internal/store"
+	localization "minibox/services/localization/contracts"
 )
 
 const (
@@ -49,6 +50,9 @@ const (
 	maxBodyBytes    = 4 << 20
 	// inspectionInterval là chu kỳ worker quét upload chờ kiểm khi hết việc.
 	inspectionInterval = 2 * time.Second
+	// localeQueue là queue bền nhận localization.LocaleChanged.v1. Tên mới (không dùng lại queue Wolverine
+	// catalog.localization.LocaleChanged.v1 vì khác tham số dead-letter); queue cũ xoá tay sau khi chuyển (docs/deploy.md).
+	localeQueue = "catalog.locale-changed"
 )
 
 func main() {
@@ -75,6 +79,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	rabbitURL, err := setting("RABBITMQ_URL")
+	if err != nil {
+		return err
+	}
 	issuer, err := setting("JWT_ISSUER")
 	if err != nil {
 		return err
@@ -97,6 +105,11 @@ func run() error {
 		return err
 	}
 	uploads := newUploads(pool, objects, scanner)
+	publisher := outbox.NewAMQPPublisher(rabbitURL)
+	defer publisher.Close()
+	// ponytail: goroutine nền không được chờ khi tắt (finding 595.33/595.67); pool.Close có thể chạy trước lượt cuối của chúng.
+	go outbox.NewRelay(pool, publisher).Run(ctx)
+	go inbox.NewConsumer(rabbitURL, localeQueue, []string{localization.LocaleChangedType}, uow.New(pool), consumer.LocaleChanged(newLocales(pool))).Run(ctx)
 	go consumer.NewInspectionWorker(uploads, inspectionInterval).Run(ctx)
 	apiHandler, err := newAPI(pool, authn.Middleware(verifier), uploads)
 	if err != nil {
@@ -155,6 +168,11 @@ func newUploads(pool *pgxpool.Pool, objects *storage.Storage, scanner app.Malwar
 		Scanner: scanner, Now: time.Now})
 }
 
+// newLocales ghép lệnh ghi bản sao locale (consumer localization.LocaleChanged.v1) trên pool.
+func newLocales(pool *pgxpool.Pool) *command.Locales {
+	return command.NewLocales(uow.New(pool), store.LocaleReplicaRepository{})
+}
+
 // newAPI ghép port → app → api trên pool (role catalog_app); authenticate ghi người gọi vào ctx (authn.Middleware ở production,
 // giả lập trong test) và chạy trước guard của từng route.
 func newAPI(pool *pgxpool.Pool, authenticate func(http.Handler) http.Handler, uploads *command.Uploads) (http.Handler, error) {
@@ -166,7 +184,7 @@ func newAPI(pool *pgxpool.Pool, authenticate func(http.Handler) http.Handler, up
 		ProductTypeCommands: command.NewProductTypes(unitOfWork, store.ProductTypeRepository{}, time.Now),
 		ProductCommands: command.NewProducts(command.ProductPorts{UnitOfWork: unitOfWork, Products: store.ProductRepository{},
 			Revisions: store.ProductRevisionRepository{}, Types: store.ProductTypeRepository{}, Categories: store.CategoryRepository{},
-			Taxa: store.TaxonRepository{}, Evidence: store.ProductEvidence{}, Files: store.DigitalFileRepository{}, Now: time.Now}),
+			Taxa: store.TaxonRepository{}, Evidence: store.ProductEvidence{}, Files: store.DigitalFileRepository{}, Events: store.OutboxPublisher{}, Now: time.Now}),
 		UploadCommands: uploads,
 		DigitalFileCommands: command.NewDigitalFiles(command.DigitalFilePorts{UnitOfWork: unitOfWork, Files: store.DigitalFileRepository{},
 			Products: store.ProductRepository{}, Uploads: store.UploadRepository{}, Evidence: store.ProductEvidence{}, Now: time.Now}),
@@ -177,6 +195,7 @@ func newAPI(pool *pgxpool.Pool, authenticate func(http.Handler) http.Handler, up
 		ProductQueries:     query.NewProducts(reader, barcode.Renderer{}),
 		FileQueries:        query.NewFiles(reader),
 		GalleryQueries:     query.NewGalleries(reader),
+		StorefrontQueries:  query.NewStorefront(reader),
 	})
 	handler, err := server.Handler(unitOfWork)
 	if err != nil {

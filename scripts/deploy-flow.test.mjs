@@ -106,7 +106,7 @@ test("ac220_4 chuỗi migrator chỉ cấp cho job --migrate của đúng servic
   const migrate = f.calls.map((c, i) => [c, f.envs[i]]).filter(([c]) => c.includes("--migrate"));
   assert.deepEqual(migrate.map(([, e]) => e.MINIBOX_MIGRATOR_CONNECTION), [
     "postgres://identity_migrator:identity-migrator-pw@database-postgres:5432/minibox",
-    "Host=database-postgres;Database=minibox;Username=catalog_migrator;Password=catalog-migrator-pw",
+    "postgres://catalog_migrator:catalog-migrator-pw@database-postgres:5432/minibox",
   ]);
   for (const [c, e] of f.calls.map((c, i) => [c, f.envs[i]])) if (!c.includes("--migrate")) assert.equal(e.MINIBOX_MIGRATOR_CONNECTION, undefined, c);
   for (const c of f.calls) assert.doesNotMatch(c, /migrator-pw/, "mật khẩu không nằm trên dòng lệnh");
@@ -118,7 +118,7 @@ test("ac220_4 sinh secret runtime từ mật khẩu bootstrap: quyền 400, ch�
   writeAppSecrets(dir, services, f.chown);
   const read = (file) => readFileSync(join(dir, file), "utf8");
   assert.equal(read("identity_app.connection"), "postgres://identity_app:identity-app-pw@database-postgres:5432/minibox");
-  assert.equal(read("catalog_app.connection"), "Host=database-postgres;Database=minibox;Username=catalog_app;Password=catalog-app-pw");
+  assert.equal(read("catalog_app.connection"), "postgres://catalog_app:catalog-app-pw@database-postgres:5432/minibox"); // binary Go (#624)
   assert.equal(read("backend_rabbitmq.uri"), "amqp://minibox:p%40ss%2Fw%3Ard@infra-rabbitmq:5672");
   assert.equal(Buffer.from(read("identity_mfa.key"), "base64").length, 32);
   assert.deepEqual(new Map(f.owners), new Map([

@@ -154,7 +154,7 @@ func (client apiClient) publish(product string) {
 	client.exec(fmt.Sprintf("UPDATE product SET status = 'published' WHERE id = '%s'", product))
 }
 
-// ready bổ sung biến thể (tổ hợp rỗng) + giá + một ảnh công khai để sản phẩm qua kiểm gửi duyệt. Bộ ảnh thuộc phần media (#623)
+// ready bổ sung biến thể (tổ hợp rỗng) + giá + một ảnh công khai (alt vi "Ảnh") để sản phẩm qua kiểm gửi duyệt. Bộ ảnh thuộc phần media (#623)
 // nên chèn thẳng DB.
 func (client apiClient) ready(product, sku string) string {
 	client.t.Helper()
@@ -162,8 +162,10 @@ func (client apiClient) ready(product, sku string) string {
 	if status := client.setPrice(product, variant, 100_000, pricer); status != http.StatusNoContent {
 		client.t.Fatalf("đặt giá: %d", status)
 	}
-	client.exec(fmt.Sprintf("INSERT INTO product_gallery (product_id) VALUES ('%s'); INSERT INTO product_media (id, product_id, media_id, position) VALUES ('%s', '%s', '%s', 0)",
-		product, uuid.NewString(), product, uuid.NewString()))
+	mediaRow := uuid.NewString()
+	client.exec(fmt.Sprintf(`INSERT INTO product_gallery (product_id) VALUES ('%[1]s');
+		INSERT INTO product_media (id, product_id, media_id, position) VALUES ('%[2]s', '%[1]s', '%[3]s', 0);
+		INSERT INTO product_media_alt (media_row_id, locale, text) VALUES ('%[2]s', 'vi', 'Ảnh')`, product, mediaRow, uuid.NewString()))
 	return variant
 }
 
@@ -210,7 +212,7 @@ func claim(evidence, kind string) map[string]any {
 }
 
 // Sản phẩm và biến thể (phần 2, #622) đi trọn đường trên DB đã migrate với role thật; port từ ApiHostTests của bản .NET
-// (phần phát catalog.VariantChanged.v1 của ac237_3 chuyển sang #624 cùng outbox).
+// (phần phát catalog.VariantChanged.v1 của ac237_3 nằm ở storefront_test.go cùng outbox, #624).
 func TestSanPhamVaBienThe(t *testing.T) {
 	server, migratorConnectionString := startCatalog(t)
 	newClient := func(t *testing.T) apiClient { return apiClient{t: t, server: server, migrator: migratorConnectionString} }

@@ -68,10 +68,10 @@ services:
     container_name: minibox-staging-backend-catalog
     networks: [default, otel]
     secrets:
-      - { source: catalog_app_connection, target: ConnectionStrings__App }
-      - { source: backend_rabbitmq_uri, target: ConnectionStrings__RabbitMq }
-      - { source: catalog_s3_access_key, target: Storage__AccessKey }
-      - { source: catalog_s3_secret_key, target: Storage__SecretKey }
+      - { source: catalog_app_connection, target: DATABASE_URL }
+      - { source: backend_rabbitmq_uri, target: RABBITMQ_URL }
+      - { source: catalog_s3_access_key, target: STORAGE_ACCESS_KEY }
+      - { source: catalog_s3_secret_key, target: STORAGE_SECRET_KEY }
 
   bff-admin:
     extends: { file: apps.yaml, service: bff-admin }
