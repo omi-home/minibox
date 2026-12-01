@@ -63,7 +63,6 @@ func NewTaxa(unitOfWork app.UnitOfWork, taxa app.TaxonRepository, now app.Clock)
 
 // Create tạo bộ sưu tập/thẻ với slug không trùng (trên cả hai loại); trả id mới.
 // Lỗi: lỗi của Validate; authz.ErrForbidden; lỗi bản dịch của domain.NewTaxon; domain.ErrTaxonSlugTaken.
-// ponytail: kiểm slug trước khi ghi; hai lệnh song song cùng slug vẫn có thể vỡ unique index (500).
 func (handler *Taxa) Create(ctx context.Context, input CreateTaxonInput) (string, error) {
 	if err := input.Validate(); err != nil {
 		return "", err

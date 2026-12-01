@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -25,13 +26,18 @@ var adminConnectionString string
 
 func TestMain(m *testing.M) { pgtest.Main(m, &adminConnectionString) }
 
-// testUserHeader giả lập authn trong test: giá trị là danh sách quyền ở phạm vi "*" (phân tách dấu phẩy) của nhân viên đã MFA.
-const testUserHeader = "X-Test-Permissions"
+// testUserHeader giả lập authn trong test: giá trị là danh sách quyền ở phạm vi "*" (phân tách dấu phẩy) của nhân viên đã MFA;
+// testActorHeader đổi id nhân viên (mặc định staff-1).
+const (
+	testUserHeader  = "X-Test-Permissions"
+	testActorHeader = "X-Test-Actor"
+)
 
 func fakeAuthenticate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if permissions := r.Header.Get(testUserHeader); permissions != "" {
-			user := currentuser.User{ID: "staff-1", Kind: "staff", AuthenticationMethods: []string{"pwd", "mfa"},
+			id := cmp.Or(r.Header.Get(testActorHeader), "staff-1")
+			user := currentuser.User{ID: id, Kind: "staff", AuthenticationMethods: []string{"pwd", "mfa"},
 				Permissions: map[string][]string{"*": strings.Split(permissions, ",")}}
 			r = r.WithContext(currentuser.With(r.Context(), user))
 		}
@@ -52,6 +58,14 @@ type apiClient struct {
 	server *httptest.Server
 	// migrator là chuỗi kết nối role catalog_migrator để kiểm trạng thái DB.
 	migrator string
+	// actor là id nhân viên gửi request (rỗng = staff-1).
+	actor string
+}
+
+// as trả client gửi request với id nhân viên actor.
+func (client apiClient) as(actor string) apiClient {
+	client.actor = actor
+	return client
 }
 
 // send gửi request (route ghi tự kèm Idempotency-Key mới nếu idempotencyKey rỗng); body là giá trị JSON hoá được hoặc nil.
@@ -72,6 +86,9 @@ func (client apiClient) send(method, path, permissions string, body any, idempot
 	request.Header.Set("Content-Type", "application/json")
 	if permissions != "" {
 		request.Header.Set(testUserHeader, permissions)
+	}
+	if client.actor != "" {
+		request.Header.Set(testActorHeader, client.actor)
 	}
 	key := uuid.NewString()
 	if len(idempotencyKey) > 0 {
@@ -271,11 +288,12 @@ func (client apiClient) productType(id string) productTypeRow {
 	return productTypeRow{}
 }
 
-// Service catalog (phần 1: danh mục, bộ sưu tập/thẻ, nhóm sản phẩm) đi trọn đường trên DB đã bootstrap + migrate với role
-// thật; port từ ApiHostTests của bản .NET.
-func TestCatalogDiTronDuong(t *testing.T) {
+// startCatalog dựng DB catalog đã bootstrap + migrate (chạy migrate hai lần: lần hai không đổi gì) với role thật và server API
+// trên role catalog_app; trả server và chuỗi kết nối role migrator để kiểm/chuẩn bị dữ liệu. Dọn khi test xong.
+func startCatalog(t *testing.T) (*httptest.Server, string) {
+	t.Helper()
 	migratorConnectionString, appConnectionString := pgtest.ServiceDB(t, adminConnectionString, serviceName)
-	for range 2 { // chạy lại lần hai không đổi gì
+	for range 2 {
 		if err := migrate.Migrate(context.Background(), migratorConnectionString, serviceName, database.Scripts); err != nil {
 			t.Fatal(err)
 		}
@@ -284,13 +302,20 @@ func TestCatalogDiTronDuong(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 	handler, err := newAPI(pool, fakeAuthenticate)
 	if err != nil {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(handler)
-	defer server.Close()
+	t.Cleanup(server.Close)
+	return server, migratorConnectionString
+}
+
+// Service catalog (phần 1: danh mục, bộ sưu tập/thẻ, nhóm sản phẩm) đi trọn đường trên DB đã bootstrap + migrate với role
+// thật; port từ ApiHostTests của bản .NET.
+func TestCatalogDiTronDuong(t *testing.T) {
+	server, migratorConnectionString := startCatalog(t)
 	t.Run("ac236_1 danh mục lồng nhiều cấp; chuyển vào chính nó hoặc vào cháu bị 400, cây không đổi", func(t *testing.T) {
 		client := apiClient{t: t, server: server, migrator: migratorConnectionString}
 		root := client.createCategory("c1-goc", "")

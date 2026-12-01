@@ -1,7 +1,8 @@
 // Command catalog chạy service catalog bản Go (composition root, spec §5.1): `--migrate` chạy migration bằng role migrator
 // (MINIBOX_MIGRATOR_CONNECTION) rồi thoát; mặc định phục vụ HTTP API ở :8080 tới khi nhận SIGINT/SIGTERM.
-// Port theo phần (#608 → #624): bản này có danh mục, bộ sưu tập/thẻ, nhóm sản phẩm; chưa phát/nhận sự kiện nên chưa chạy relay
-// outbox (bảng outbox thay Wolverine thêm ở #624, khi compose chuyển sang bản Go).
+// Port theo phần (#608 → #624): bản này có danh mục, bộ sưu tập/thẻ, nhóm sản phẩm, sản phẩm và biến thể (#622); chưa
+// phát/nhận sự kiện nên chưa chạy relay outbox (bảng outbox thay Wolverine và catalog.VariantChanged.v1 thêm ở #624, khi compose
+// chuyển sang bản Go).
 //
 // Cấu hình (biến môi trường, hoặc file Docker secret /run/secrets/<TÊN> khi biến trống): DATABASE_URL (role catalog_app),
 // JWT_ISSUER (URL identity), MINIBOX_ENVIRONMENT.
@@ -31,6 +32,7 @@ import (
 	"minibox/services/catalog/internal/api"
 	"minibox/services/catalog/internal/app/command"
 	"minibox/services/catalog/internal/app/query"
+	"minibox/services/catalog/internal/integrations/barcode"
 	"minibox/services/catalog/internal/store"
 )
 
@@ -38,6 +40,7 @@ const (
 	serviceName     = "catalog"
 	listenAddress   = ":8080"
 	shutdownTimeout = 20 * time.Second
+	maxBodyBytes    = 4 << 20
 )
 
 func main() {
@@ -83,7 +86,9 @@ func run() error {
 	mux := http.NewServeMux()
 	httpx.Health(mux, map[string]httpx.ReadinessCheck{"database": pool.Ping})
 	mux.Handle("/", apiHandler)
-	server := &http.Server{Addr: listenAddress, Handler: httpx.Recover(otelx.HTTP(mux, serviceName)), ReadHeaderTimeout: 10 * time.Second}
+	// Giới hạn thân request và thời gian đọc (finding 595.50): thân lớn nhất hợp lệ là sản phẩm 50 bản dịch kèm mô tả dài.
+	server := &http.Server{Addr: listenAddress, Handler: httpx.Recover(otelx.HTTP(http.MaxBytesHandler(mux, maxBodyBytes), serviceName)),
+		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second}
 
 	go func() {
 		<-ctx.Done()
@@ -103,14 +108,18 @@ func run() error {
 func newAPI(pool *pgxpool.Pool, authenticate func(http.Handler) http.Handler) (http.Handler, error) {
 	unitOfWork := uow.New(pool)
 	reader := store.NewReader(pool)
-	server := api.NewServer(
-		command.NewCategories(unitOfWork, store.CategoryRepository{}, time.Now),
-		command.NewTaxa(unitOfWork, store.TaxonRepository{}, time.Now),
-		command.NewProductTypes(unitOfWork, store.ProductTypeRepository{}, time.Now),
-		query.NewCategories(reader),
-		query.NewTaxa(reader),
-		query.NewProductTypes(reader),
-	)
+	server := api.NewServer(api.Handlers{
+		CategoryCommands:    command.NewCategories(unitOfWork, store.CategoryRepository{}, time.Now),
+		TaxonCommands:       command.NewTaxa(unitOfWork, store.TaxonRepository{}, time.Now),
+		ProductTypeCommands: command.NewProductTypes(unitOfWork, store.ProductTypeRepository{}, time.Now),
+		ProductCommands: command.NewProducts(command.ProductPorts{UnitOfWork: unitOfWork, Products: store.ProductRepository{},
+			Revisions: store.ProductRevisionRepository{}, Types: store.ProductTypeRepository{}, Categories: store.CategoryRepository{},
+			Taxa: store.TaxonRepository{}, Evidence: store.ProductEvidence{}, Now: time.Now}),
+		CategoryQueries:    query.NewCategories(reader),
+		TaxonQueries:       query.NewTaxa(reader),
+		ProductTypeQueries: query.NewProductTypes(reader),
+		ProductQueries:     query.NewProducts(reader, barcode.Renderer{}),
+	})
 	handler, err := server.Handler(unitOfWork)
 	if err != nil {
 		return nil, err

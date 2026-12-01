@@ -109,7 +109,7 @@ func (ProductTypeRepository) Add(ctx context.Context, productType *domain.Produc
 	}
 	if err := queries.InsertProductType(ctx, db.InsertProductTypeParams{ID: productType.ID(), Code: productType.Code(), SortOrder: productType.SortOrder(),
 		ArchivedAt: productType.ArchivedAt(), Version: productType.Version(), RequiresSafetyInfo: productType.RequiresSafetyInfo()}); err != nil {
-		return fmt.Errorf("store: thêm nhóm sản phẩm: %w", err)
+		return writeError(err, "product_type_code_key", domain.ErrProductTypeCodeTaken, "thêm nhóm sản phẩm")
 	}
 	return writeProductTypeChildren(ctx, queries, productType)
 }

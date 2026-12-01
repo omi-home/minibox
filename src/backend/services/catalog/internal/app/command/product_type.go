@@ -96,7 +96,6 @@ func NewProductTypes(unitOfWork app.UnitOfWork, types app.ProductTypeRepository,
 
 // Create tạo nhóm với mã chưa dùng; trả id mới.
 // Lỗi: domain.ErrValidationFailed; authz.ErrForbidden; lỗi của domain.NewProductType; domain.ErrProductTypeCodeTaken.
-// ponytail: kiểm mã trước khi ghi; hai lệnh song song cùng mã vẫn có thể vỡ unique (500).
 func (handler *ProductTypes) Create(ctx context.Context, input CreateProductTypeInput) (string, error) {
 	if err := input.Validate(); err != nil {
 		return "", err

@@ -6,6 +6,8 @@ package db
 
 import (
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Attribute struct {
@@ -38,6 +40,12 @@ type AttributeValueTranslation struct {
 	Label            string
 }
 
+type AvailableStock struct {
+	VariantID string
+	Available int32
+	UpdatedAt time.Time
+}
+
 type Category struct {
 	ID         string
 	ParentID   *string
@@ -61,6 +69,54 @@ type CategoryTranslation struct {
 	Slug        string
 }
 
+type DigitalFile struct {
+	ID        string
+	ProductID string
+	VariantID *string
+	Name      string
+	CreatedAt time.Time
+	Version   int64
+}
+
+type FileSaleLicense struct {
+	FileID               string
+	Kind                 string
+	ForbidRedistribution bool
+	IncludeAttribution   bool
+}
+
+type FileSource struct {
+	FileID                 string
+	Kind                   string
+	Owner                  *string
+	SourceUrl              *string
+	License                *string
+	EvidenceUploadID       *string
+	ValidUntil             pgtype.Date
+	Scope                  *string
+	Attribution            *string
+	PrintForSale           bool
+	DistributeFile         bool
+	GrantBuyerPrintForSale bool
+	ShareAlike             bool
+}
+
+type FileUpload struct {
+	ID           string
+	FileName     string
+	ContentType  string
+	Kind         string
+	DeclaredSize int64
+	Status       string
+	RejectReason *string
+	Sha256       *string
+	CreatedBy    string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	Version      int64
+	Purpose      string
+}
+
 type LocaleReplica struct {
 	Code         string
 	Name         string
@@ -70,10 +126,89 @@ type LocaleReplica struct {
 	UpdatedAt    time.Time
 }
 
+type Product struct {
+	ID            string
+	ProductTypeID string
+	CategoryID    string
+	Status        string
+	Version       int64
+}
+
 type ProductAttributeValue struct {
 	ProductID   string
 	AttributeID string
 	Value       string
+}
+
+type ProductGallery struct {
+	ProductID string
+	Version   int64
+}
+
+type ProductMedium struct {
+	ID        string
+	ProductID string
+	VariantID *string
+	MediaID   string
+	Position  int32
+}
+
+type ProductRevision struct {
+	ID           string
+	ProductID    string
+	Status       string
+	CreatedBy    string
+	SubmittedBy  *string
+	RejectReason *string
+	Prices       []byte
+	Safety       []byte
+	Version      int64
+}
+
+type ProductSafetyClaim struct {
+	ID               string
+	ProductID        string
+	SortOrder        int32
+	Kind             string
+	EvidenceUploadID string
+}
+
+type ProductSafetyClaimTranslation struct {
+	ClaimID   string
+	Locale    string
+	Statement string
+}
+
+type ProductSlugHistory struct {
+	ProductID  string
+	Locale     string
+	Slug       string
+	ReplacedAt time.Time
+}
+
+type ProductStatusHistory struct {
+	ID         string
+	ProductID  string
+	FromStatus string
+	ToStatus   string
+	Actor      string
+	Reason     *string
+	ChangedAt  time.Time
+}
+
+type ProductTaxon struct {
+	ProductID string
+	TaxonID   string
+}
+
+type ProductTranslation struct {
+	ProductID      string
+	Locale         string
+	Name           string
+	Description    *string
+	Slug           string
+	SeoTitle       *string
+	SeoDescription *string
 }
 
 type ProductType struct {
@@ -97,10 +232,58 @@ type ProductTypeWarning struct {
 	Text          string
 }
 
+type ProductUsage struct {
+	ProductID string
+	Locale    string
+	Text      string
+}
+
+type ProductVariant struct {
+	ID           string
+	ProductID    string
+	Sku          string
+	TrackingMode string
+	Active       bool
+	WeightGrams  *int32
+	LengthMm     *int32
+	WidthMm      *int32
+	HeightMm     *int32
+	Images       []string
+	SupplyMethod string
+	Price        *int64
+}
+
+type ProductVariantCost struct {
+	VariantID      string
+	Material       int64
+	Machine        int64
+	Labor          int64
+	Parts          int64
+	PostProcessing int64
+	Waste          int64
+	Packaging      int64
+}
+
 type ProductVariantOption struct {
 	VariantID   string
 	AttributeID string
 	Value       string
+}
+
+type ProductVariantPrice struct {
+	ID        string
+	VariantID string
+	Price     int64
+	ChangedBy string
+	ChangedAt time.Time
+}
+
+type SearchDocument struct {
+	VariantID string
+	Locale    string
+	ProductID string
+	Sku       string
+	NameNorm  string
 }
 
 type Taxon struct {
