@@ -1,0 +1,46 @@
+# sqlc (spec §4.5, §5.1): schema đọc từ file trạng thái đích của service (tables/); sinh vào db/ (không sửa tay) bằng `go generate ./...`.
+version: "2"
+sql:
+  - engine: postgresql
+    schema:
+      - ../../../../../../database/schemas/catalog/tables/locale_replica.sql
+      - ../../../../../../database/schemas/catalog/tables/category.sql
+      - ../../../../../../database/schemas/catalog/tables/category_translation.sql
+      - ../../../../../../database/schemas/catalog/tables/category_slug_history.sql
+      - ../../../../../../database/schemas/catalog/tables/taxon.sql
+      - ../../../../../../database/schemas/catalog/tables/taxon_translation.sql
+      - ../../../../../../database/schemas/catalog/tables/taxon_slug_history.sql
+      - ../../../../../../database/schemas/catalog/tables/product_type.sql
+      - ../../../../../../database/schemas/catalog/tables/product_type_translation.sql
+      - ../../../../../../database/schemas/catalog/tables/product_type_warning.sql
+      - ../../../../../../database/schemas/catalog/tables/attribute.sql
+      - ../../../../../../database/schemas/catalog/tables/attribute_translation.sql
+      - ../../../../../../database/schemas/catalog/tables/attribute_value.sql
+      - ../../../../../../database/schemas/catalog/tables/attribute_value_translation.sql
+      - ../../../../../../database/schemas/catalog/tables/product_attribute_value.sql
+      - ../../../../../../database/schemas/catalog/tables/product_variant_option.sql
+    queries: queries
+    gen:
+      go:
+        package: db
+        out: db
+        sql_package: pgx/v5
+        output_db_file_name: db.gen.go
+        output_models_file_name: models.gen.go
+        output_files_suffix: .gen
+        emit_pointers_for_null_types: true
+        overrides:
+          - db_type: uuid
+            go_type: string
+          - db_type: uuid
+            nullable: true
+            go_type:
+              type: string
+              pointer: true
+          - db_type: timestamptz
+            go_type: time.Time
+          - db_type: timestamptz
+            nullable: true
+            go_type:
+              type: time.Time
+              pointer: true

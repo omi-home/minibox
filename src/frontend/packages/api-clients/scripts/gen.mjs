@@ -11,7 +11,10 @@ const out = new URL("../src/generated/", import.meta.url);
 // Xoá hết để service bị gỡ khỏi contracts cũng mất client.
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-for (const file of readdirSync(contracts).filter((f) => /\.(json|yaml)$/.test(f)).sort()) {
+// Service đang port theo phần có cả <svc>.json (bản .NET đang chạy) và <svc>.yaml (route đã port sang Go): client theo .json
+// tới khi task port cuối xoá .json.
+const files = readdirSync(contracts).filter((f) => /\.(json|yaml)$/.test(f));
+for (const file of files.filter((f) => !(f.endsWith(".yaml") && files.includes(f.replace(/\.yaml$/, ".json")))).sort()) {
   const ast = await openapiTS(new URL(file, contracts));
   const header = `// File sinh bởi packages/api-clients/scripts/gen.mjs từ contracts/openapi/${file} — không sửa tay.\n`;
   const target = new URL(file.replace(/\.(json|yaml)$/, ".ts"), out);

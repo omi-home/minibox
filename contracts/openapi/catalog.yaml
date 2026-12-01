@@ -1,0 +1,753 @@
+# Hợp đồng HTTP của service catalog bản Go (spec-first, spec §6.5; chuyển từ catalog.json do .NET sinh, giữ nguyên path,
+# tham số và schema). Sửa spec trước rồi `go generate ./...` trong src/backend để sinh lại internal/api/gen.
+# Port theo phần (#608 → #622 → #623 → #624): file này chỉ có route đã port sang Go; catalog.json vẫn là hợp đồng của bản
+# .NET đang chạy tới #624 (lúc đó catalog.json bị xoá và file này đủ mọi route).
+# 2.0.0: số nguyên chỉ còn kiểu number của JSON (bản .NET khai thêm "chuỗi số" do ASP.NET tự sinh, không client nào dùng);
+# Idempotency-Key dài 16–128 ký tự (pkg/idempotency, như bản .NET kiểm lúc chạy).
+# Route ghi POST bắt buộc header Idempotency-Key; route /admin/* cần quyền catalog.*; GET không có /admin là công khai.
+openapi: 3.1.1
+info:
+  title: catalog
+  version: "2.0.0"
+tags:
+  - name: Categories
+  - name: Collections
+  - name: Tags
+  - name: ProductTypes
+paths:
+  /categories:
+    get:
+      operationId: getCategoryTree
+      tags: [Categories]
+      summary: Cây danh mục đang hoạt động theo locale, bản dịch theo chuỗi fallback (công khai).
+      parameters:
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategoryTreeNode"
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/categories:
+    get:
+      operationId: listCategoryTree
+      tags: [Categories]
+      summary: Cây danh mục quản trị, kể cả đã xóa, mọi bản dịch (cần quyền catalog.category.manage).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategoryAdminNode"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createCategory
+      tags: [Categories]
+      summary: Tạo danh mục (cần quyền catalog.category.manage); trả Id.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCategoryRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/CreatedId"
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/categories/{id}:
+    put:
+      operationId: updateCategory
+      tags: [Categories]
+      summary: Sửa thứ tự và bộ bản dịch; slug đổi thì slug cũ vào lịch sử (cần quyền catalog.category.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCategoryRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: archiveCategory
+      tags: [Categories]
+      summary: Xóa mềm danh mục không còn con đang hoạt động (cần quyền catalog.category.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/Version"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/categories/{id}/parent:
+    put:
+      operationId: moveCategory
+      tags: [Categories]
+      summary: Chuyển danh mục sang cha khác, chặn vòng cha–con (cần quyền catalog.category.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MoveCategoryRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /collections:
+    get:
+      operationId: getCollections
+      tags: [Collections]
+      summary: Bộ sưu tập đang hoạt động theo locale, bản dịch theo chuỗi fallback (công khai).
+      parameters:
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          $ref: "#/components/responses/TaxonViews"
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/collections:
+    get:
+      operationId: listCollections
+      tags: [Collections]
+      summary: Bộ sưu tập kể cả đã xóa, mọi bản dịch (cần quyền catalog.collection.manage).
+      responses:
+        "200":
+          $ref: "#/components/responses/TaxonAdminRows"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createCollection
+      tags: [Collections]
+      summary: Tạo bộ sưu tập (cần quyền catalog.collection.manage); trả Id.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        $ref: "#/components/requestBodies/CreateTaxon"
+      responses:
+        "200":
+          $ref: "#/components/responses/CreatedId"
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/collections/{id}:
+    put:
+      operationId: updateCollection
+      tags: [Collections]
+      summary: Sửa thứ tự và bộ bản dịch của bộ sưu tập (cần quyền catalog.collection.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        $ref: "#/components/requestBodies/UpdateTaxon"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: archiveCollection
+      tags: [Collections]
+      summary: Xóa mềm bộ sưu tập (cần quyền catalog.collection.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/Version"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /tags:
+    get:
+      operationId: getTags
+      tags: [Tags]
+      summary: Thẻ đang hoạt động theo locale, bản dịch theo chuỗi fallback (công khai).
+      parameters:
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          $ref: "#/components/responses/TaxonViews"
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/tags:
+    get:
+      operationId: listTags
+      tags: [Tags]
+      summary: Thẻ kể cả đã xóa, mọi bản dịch (cần quyền catalog.collection.manage).
+      responses:
+        "200":
+          $ref: "#/components/responses/TaxonAdminRows"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createTag
+      tags: [Tags]
+      summary: Tạo thẻ (cần quyền catalog.collection.manage); trả Id.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        $ref: "#/components/requestBodies/CreateTaxon"
+      responses:
+        "200":
+          $ref: "#/components/responses/CreatedId"
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/tags/{id}:
+    put:
+      operationId: updateTag
+      tags: [Tags]
+      summary: Sửa thứ tự và bộ bản dịch của thẻ (cần quyền catalog.collection.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        $ref: "#/components/requestBodies/UpdateTaxon"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: archiveTag
+      tags: [Tags]
+      summary: Xóa mềm thẻ (cần quyền catalog.collection.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/Version"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/product-types:
+    get:
+      operationId: listProductTypes
+      tags: [ProductTypes]
+      summary: Nhóm sản phẩm kèm bộ thuộc tính, kể cả đã xóa (cần quyền catalog.attribute.manage).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProductTypeAdminRow"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createProductType
+      tags: [ProductTypes]
+      summary: Tạo nhóm sản phẩm kèm bộ thuộc tính (cần quyền catalog.attribute.manage); trả Id.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProductTypeRequest"
+      responses:
+        "200":
+          $ref: "#/components/responses/CreatedId"
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/product-types/{id}:
+    put:
+      operationId: updateProductType
+      tags: [ProductTypes]
+      summary: Sửa thứ tự, tên và bộ thuộc tính (khớp theo mã, giữ Id) (cần quyền catalog.attribute.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProductTypeRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: archiveProductType
+      tags: [ProductTypes]
+      summary: Xóa mềm nhóm sản phẩm (cần quyền catalog.attribute.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/Version"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/product-types/{id}/safety:
+    put:
+      operationId: setProductTypeSafety
+      tags: [ProductTypes]
+      summary: Đặt cờ bắt buộc thông tin an toàn và cảnh báo chung của nhóm (cần quyền catalog.attribute.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetProductTypeSafetyRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Locale:
+      name: locale
+      in: query
+      description: Locale BCP 47 của request; vắng = vi.
+      schema:
+        type: string
+    Version:
+      name: version
+      in: query
+      required: true
+      description: Phiên bản lúc tải (optimistic concurrency).
+      schema:
+        type: integer
+        format: int64
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 128
+  requestBodies:
+    CreateTaxon:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/CreateTaxonRequest"
+    UpdateTaxon:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/UpdateTaxonRequest"
+  responses:
+    CreatedId:
+      description: Id (UUID) của bản ghi mới (gửi lặp cùng Idempotency-Key trả lại Id lần đầu).
+      content:
+        application/json:
+          schema:
+            # Không khai format uuid: oapi-codegen sinh kiểu mới trên openapi_types.UUID làm mất MarshalJSON (ra mảng byte).
+            type: string
+    TaxonViews:
+      description: OK
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/TaxonView"
+    TaxonAdminRows:
+      description: OK
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              $ref: "#/components/schemas/TaxonAdminRow"
+    Problem:
+      description: Lỗi theo RFC 9457.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    CategoryTranslationDto:
+      type: object
+      required: [locale, name, slug]
+      properties:
+        locale:
+          type: string
+        name:
+          type: string
+        description:
+          description: Mô tả; null hoặc vắng = không có.
+          type: [string, "null"]
+        slug:
+          type: string
+    CategoryTreeNode:
+      type: object
+      required: [id, locale, name, description, slug, children]
+      properties:
+        id:
+          type: string
+          format: uuid
+        locale:
+          description: Locale của bản dịch đang hiển thị; khác locale yêu cầu là fallback (trang đặt noindex).
+          type: string
+        name:
+          type: string
+        description:
+          type: [string, "null"]
+        slug:
+          type: string
+        children:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryTreeNode"
+    CategoryAdminNode:
+      type: object
+      required: [id, parentId, sortOrder, archived, version, translations, children]
+      properties:
+        id:
+          type: string
+          format: uuid
+        parentId:
+          type: [string, "null"]
+          format: uuid
+        sortOrder:
+          type: integer
+          format: int32
+        archived:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+        translations:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryTranslationDto"
+        children:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryAdminNode"
+    CreateCategoryRequest:
+      type: object
+      required: [sortOrder, translations]
+      properties:
+        parentId:
+          description: Cha; null hoặc vắng = gốc.
+          type: [string, "null"]
+          format: uuid
+        sortOrder:
+          type: integer
+          format: int32
+        translations:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryTranslationDto"
+    UpdateCategoryRequest:
+      type: object
+      required: [sortOrder, translations, version]
+      properties:
+        sortOrder:
+          type: integer
+          format: int32
+        translations:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryTranslationDto"
+        version:
+          type: integer
+          format: int64
+    MoveCategoryRequest:
+      type: object
+      required: [version]
+      properties:
+        parentId:
+          description: Cha mới; null hoặc vắng = lên gốc.
+          type: [string, "null"]
+          format: uuid
+        version:
+          type: integer
+          format: int64
+    TaxonTranslationDto:
+      type: object
+      required: [locale, name, slug]
+      properties:
+        locale:
+          type: string
+        name:
+          type: string
+        description:
+          description: Mô tả; null hoặc vắng = không có.
+          type: [string, "null"]
+        slug:
+          type: string
+    TaxonView:
+      type: object
+      required: [id, locale, name, description, slug]
+      properties:
+        id:
+          type: string
+          format: uuid
+        locale:
+          description: Locale của bản dịch đang hiển thị; khác locale yêu cầu là fallback (trang đặt noindex).
+          type: string
+        name:
+          type: string
+        description:
+          type: [string, "null"]
+        slug:
+          type: string
+    TaxonAdminRow:
+      type: object
+      required: [id, sortOrder, archived, version, translations]
+      properties:
+        id:
+          type: string
+          format: uuid
+        sortOrder:
+          type: integer
+          format: int32
+        archived:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+        translations:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxonTranslationDto"
+    CreateTaxonRequest:
+      type: object
+      required: [sortOrder, translations]
+      properties:
+        sortOrder:
+          type: integer
+          format: int32
+        translations:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxonTranslationDto"
+    UpdateTaxonRequest:
+      type: object
+      required: [sortOrder, translations, version]
+      properties:
+        sortOrder:
+          type: integer
+          format: int32
+        translations:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxonTranslationDto"
+        version:
+          type: integer
+          format: int64
+    LabelDto:
+      type: object
+      required: [locale, label]
+      properties:
+        locale:
+          type: string
+        label:
+          type: string
+    LocalizedTextDto:
+      type: object
+      required: [locale, text]
+      properties:
+        locale:
+          type: string
+        text:
+          type: string
+    AttributeValueDto:
+      type: object
+      required: [code, labels]
+      properties:
+        code:
+          type: string
+        labels:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabelDto"
+    AttributeDto:
+      type: object
+      required: [code, dataType, required, variant, labels, values]
+      properties:
+        code:
+          type: string
+        dataType:
+          description: text, number, boolean, select, multi_select.
+          type: string
+        unit:
+          description: Đơn vị, chỉ cho number; null hoặc vắng = không có.
+          type: [string, "null"]
+        required:
+          type: boolean
+        variant:
+          description: Tạo biến thể (chỉ select).
+          type: boolean
+        labels:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabelDto"
+        values:
+          description: Giá trị cho phép theo thứ tự; rỗng với kiểu không phải select/multi_select.
+          type: array
+          items:
+            $ref: "#/components/schemas/AttributeValueDto"
+    ProductTypeValueRow:
+      type: object
+      required: [id, code, labels]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        labels:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabelDto"
+    ProductTypeAttributeRow:
+      type: object
+      required: [id, code, dataType, unit, required, variant, labels, values]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        dataType:
+          type: string
+        unit:
+          type: [string, "null"]
+        required:
+          type: boolean
+        variant:
+          type: boolean
+        labels:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabelDto"
+        values:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductTypeValueRow"
+    ProductTypeAdminRow:
+      type: object
+      required: [id, code, sortOrder, archived, version, names, attributes, requiresSafetyInfo, warnings]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        sortOrder:
+          type: integer
+          format: int32
+        archived:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+        names:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabelDto"
+        attributes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductTypeAttributeRow"
+        requiresSafetyInfo:
+          type: boolean
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/LocalizedTextDto"
+    CreateProductTypeRequest:
+      type: object
+      required: [code, sortOrder, names, attributes]
+      properties:
+        code:
+          type: string
+        sortOrder:
+          type: integer
+          format: int32
+        names:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabelDto"
+        attributes:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttributeDto"
+    UpdateProductTypeRequest:
+      type: object
+      required: [sortOrder, names, attributes, version]
+      properties:
+        sortOrder:
+          type: integer
+          format: int32
+        names:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabelDto"
+        attributes:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttributeDto"
+        version:
+          type: integer
+          format: int64
+    SetProductTypeSafetyRequest:
+      type: object
+      required: [requiresSafetyInfo, warnings, version]
+      properties:
+        requiresSafetyInfo:
+          type: boolean
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/LocalizedTextDto"
+        version:
+          type: integer
+          format: int64
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+        errors:
+          type: array
+          items:
+            type: string
