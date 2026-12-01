@@ -6,7 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { SocialProvider } from "@/features/auth/services/oauth";
+import type { SocialProvider } from "@/lib/bff";
 import { type AuthTextKey, pathFor, useAuthText } from "./auth-text";
 import { PERK_COUNT, PrintProvider, PrintStage, useFlyOut, usePrint } from "./print-box";
 

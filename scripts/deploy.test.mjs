@@ -29,7 +29,7 @@ for (const env of ENVS) {
 
   test(`ac220_1 ${env}: service app từ image theo MINIBOX_TAG; frontend và BFF trên mạng edge, backend thì không; health check`, () => {
     const c = config(env);
-    const apps = ["backend-identity", "backend-localization", "backend-catalog", "backend-content", "bff-admin", "frontend-admin", "frontend-shop"];
+    const apps = ["backend-identity", "backend-localization", "backend-catalog", "backend-content", "bff-admin", "bff-shop", "frontend-admin", "frontend-shop"];
     for (const name of apps) {
       const s = c.services[name];
       assert.ok(s, `thiếu ${name}`);
@@ -50,7 +50,9 @@ for (const env of ENVS) {
     // #606: phiên admin do bff-admin (Go) giữ; Next admin chỉ còn UI, không secret.
     assert.deepEqual(c.services["bff-admin"].secrets.map((x) => x.target), ["ADMIN_SESSION_KEY"]);
     assert.equal(c.services["frontend-admin"].secrets, undefined);
-    assert.deepEqual(c.services["frontend-shop"].secrets.map((x) => x.target).sort(), ["RABBITMQ_URL", "SHOP_SESSION_KEY"]);
+    // #607: phiên khách do bff-shop (Go) giữ; Next shop chỉ còn UI, không secret.
+    assert.deepEqual(c.services["bff-shop"].secrets.map((x) => x.target), ["SHOP_SESSION_KEY"]);
+    assert.equal(c.services["frontend-shop"].secrets, undefined);
   });
 
   test(`ac220_4 ${env}: container runtime không nhận chuỗi migrator hay bí mật dạng biến môi trường (173.37)`, () => {
@@ -82,7 +84,8 @@ test("ac220_4 ac243_2 Caddy chung (media công khai: cache header dài chỉ cho
   assert.deepEqual(Object.values(c.networks).map((n) => n.name).sort(), ["minibox-production-edge", "minibox-staging-edge"]);
   assert.deepEqual(caddy.ports.map((p) => p.target).sort(), [443, 443, 80]);
   const file = readFileSync(join(root, "deploy", "caddy", "Caddyfile"), "utf8");
-  for (const env of ENVS) assert.match(file, new RegExp(`minibox-${env}-frontend-shop:3000`));
+  // #607: shop.<domain>/api/* tới bff-shop, còn lại tới Next shop.
+  for (const env of ENVS) assert.match(file, new RegExp(`reverse_proxy /api/\\* minibox-${env}-bff-shop:8080\\s+reverse_proxy minibox-${env}-frontend-shop:3000`));
   // #606: admin.<domain>/api/* tới bff-admin, còn lại tới Next admin.
   for (const env of ENVS) assert.match(file, new RegExp(`reverse_proxy /api/\\* minibox-${env}-bff-admin:8080\\s+reverse_proxy minibox-${env}-frontend-admin:3000`));
   assert.match(file, /\{\$STAGING_SHOP_HOST\} \{\s*import staging/);

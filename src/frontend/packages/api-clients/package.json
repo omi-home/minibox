@@ -4,8 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./events": "./src/events.ts"
+    ".": "./src/index.ts"
   },
   "scripts": {
     "gen": "node scripts/gen.mjs",
@@ -18,7 +17,6 @@
     "openapi-typescript": "7.13.0"
   },
   "dependencies": {
-    "amqplib": "2.4.2",
     "openapi-fetch": "0.17.0"
   }
 }
