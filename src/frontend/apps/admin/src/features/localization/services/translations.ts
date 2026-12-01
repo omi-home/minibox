@@ -1,10 +1,13 @@
-import type { LocalizationComponents } from "@minibox/api-clients";
+import type { BffAdminComponents } from "@minibox/api-clients";
 
-/** Chuỗi giao diện ở màn quản trị (`GET /admin/messages`). */
-export type AdminMessage = LocalizationComponents["schemas"]["UiMessageDto"];
+/** Chuỗi giao diện ở màn quản trị (bff-admin `GET /api/settings/translations`). */
+export type AdminMessage = BffAdminComponents["schemas"]["UiMessage"];
 
-/** Locale ở màn quản trị (`GET /admin/locales`). */
-export type AdminLocale = LocalizationComponents["schemas"]["LocaleAdminDto"];
+/** Locale ở màn quản trị (bff-admin `GET /api/settings/languages`). */
+export type AdminLocale = BffAdminComponents["schemas"]["Language"];
+
+/** Nhóm chuỗi admin quản lý được (enum `Namespace` của bff-admin.yaml). */
+export type Namespace = BffAdminComponents["schemas"]["Namespace"];
 
 /** Tiêu đề màn bản dịch (dùng chung với trang lỗi phía server). */
 export const TRANSLATIONS_TITLE = "Bản dịch giao diện";
@@ -21,7 +24,7 @@ export const LOCALES_DESCRIPTION = "Ngôn ngữ người dùng chọn được �
 /**
  * Nhóm chuỗi admin quản lý được: mỗi BFF nạp một namespace.
  *
- * @remarks ponytail: danh sách cố định; thêm endpoint liệt kê namespace ở localization khi có namespace thứ ba.
+ * @remarks ponytail: danh sách cố định, cùng enum `Namespace` của bff-admin.yaml; thêm endpoint liệt kê namespace khi có namespace thứ ba.
  */
 export const NAMESPACES = [
   { value: "admin", label: "Trang quản trị" },

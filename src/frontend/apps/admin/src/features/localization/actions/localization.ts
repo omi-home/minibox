@@ -1,16 +1,11 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { localizationAdmin } from "@/lib/i18n";
+import { bff } from "@/lib/bff";
 
-/** Kết quả server action: `error` là câu báo lỗi cho người dùng (lấy `detail` ProblemDetails của API). */
+/** Kết quả server action: `error` là câu báo lỗi cho người dùng (bff-admin đã dịch theo ngôn ngữ của request). */
 export type ActionResult = { error?: string; published?: number };
 
 type Call = { error?: unknown; data?: unknown; response: Response };
-
-const STATUS_TEXT: Record<number, string> = {
-  401: "Phiên đăng nhập đã hết. Đăng nhập lại rồi thử lại.",
-  403: "Tài khoản của bạn chưa có quyền thao tác này.",
-};
 
 async function run(path: string, call: Promise<Call>): Promise<ActionResult> {
   try {
@@ -21,13 +16,9 @@ async function run(path: string, call: Promise<Call>): Promise<ActionResult> {
       return published === undefined ? {} : { published: Number(published) };
     }
     const detail = (error as { detail?: unknown } | undefined)?.detail;
-    return {
-      error: STATUS_TEXT[response.status] ?? (typeof detail === "string" ? detail : "Không lưu được. Thử lại sau ít phút."),
-    };
+    return { error: typeof detail === "string" && detail ? detail : "Không lưu được. Thử lại sau ít phút." };
   } catch {
-    return {
-      error: "Không kết nối được dịch vụ bản dịch. Thử lại sau ít phút.",
-    };
+    return { error: "Không kết nối được máy chủ quản trị. Thử lại sau ít phút." };
   }
 }
 
@@ -38,42 +29,34 @@ async function run(path: string, call: Promise<Call>): Promise<ActionResult> {
  * @returns Lỗi nếu có (vd. người khác vừa sửa).
  */
 export async function saveDraft(input: {
-  namespace: string;
+  namespace: "admin" | "shop";
   key: string;
   locale: string;
   text: string;
   version: number | null;
 }): Promise<ActionResult> {
-  const client = await localizationAdmin();
+  const client = await bff();
   return run(
     "/settings/translations",
-    client.PUT("/admin/messages/{namespace}/{key}/{locale}", {
-      params: {
-        path: {
-          namespace: input.namespace,
-          key: input.key,
-          locale: input.locale,
-        },
-      },
+    client.PUT("/api/settings/translations/{namespace}/{key}/{locale}", {
+      params: { path: { namespace: input.namespace, key: input.key, locale: input.locale } },
       body: { text: input.text, version: input.version },
     }),
   );
 }
 
 /**
- * Xuất bản mọi bản nháp của (namespace, locale); BFF làm mới chuỗi qua sự kiện `MessagesPublished`.
+ * Xuất bản mọi bản nháp của (namespace, locale).
  *
  * @param namespace - Nhóm chuỗi.
  * @param locale - Mã locale.
  * @returns Số chuỗi đã xuất bản hoặc lỗi.
  */
-export async function publish(namespace: string, locale: string): Promise<ActionResult> {
-  const client = await localizationAdmin();
+export async function publish(namespace: "admin" | "shop", locale: string): Promise<ActionResult> {
+  const client = await bff();
   return run(
     "/settings/translations",
-    client.POST("/admin/messages/{namespace}/{locale}/publish", {
-      params: { path: { namespace, locale } },
-    }),
+    client.POST("/api/settings/translations/{namespace}/{locale}/publish", { params: { path: { namespace, locale } } }),
   );
 }
 
@@ -83,14 +66,9 @@ export async function publish(namespace: string, locale: string): Promise<Action
  * @param input - `code` BCP 47, `name` tên tự gọi, `sortOrder` thứ tự, `fallbackCode` locale rơi về (`null` = `vi`).
  * @returns Lỗi nếu có (vd. trùng mã).
  */
-export async function createLocale(input: {
-  code: string;
-  name: string;
-  sortOrder: number;
-  fallbackCode: string | null;
-}): Promise<ActionResult> {
-  const client = await localizationAdmin();
-  return run("/settings/languages", client.POST("/admin/locales", { body: input }));
+export async function createLocale(input: { code: string; name: string; sortOrder: number; fallbackCode: string | null }): Promise<ActionResult> {
+  const client = await bff();
+  return run("/settings/languages", client.POST("/api/settings/languages", { body: input }));
 }
 
 /**
@@ -102,20 +80,8 @@ export async function createLocale(input: {
  */
 export async function updateLocale(
   code: string,
-  input: {
-    name: string;
-    enabled: boolean;
-    sortOrder: number;
-    fallbackCode: string | null;
-    version: number;
-  },
+  input: { name: string; enabled: boolean; sortOrder: number; fallbackCode: string | null; version: number },
 ): Promise<ActionResult> {
-  const client = await localizationAdmin();
-  return run(
-    "/settings/languages",
-    client.PUT("/admin/locales/{code}", {
-      params: { path: { code } },
-      body: input,
-    }),
-  );
+  const client = await bff();
+  return run("/settings/languages", client.PUT("/api/settings/languages/{code}", { params: { path: { code } }, body: input }));
 }

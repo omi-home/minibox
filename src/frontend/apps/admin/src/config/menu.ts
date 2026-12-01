@@ -145,28 +145,6 @@ export const MENU: MenuItem[] = [
 ];
 
 /**
- * Đọc claim `perms` từ access token (không kiểm chữ ký: token do BFF nhận thẳng từ identity, chỉ dùng để lọc menu; quyền thật
- * do API kiểm). Claim có thể là object hoặc chuỗi JSON.
- *
- * @param accessToken - JWT trong phiên.
- * @returns Quyền theo phạm vi; thiếu/sai dạng → rỗng, giá trị không phải chuỗi bị bỏ (fail-closed).
- */
-export function readPerms(accessToken: string | undefined): Perms {
-  try {
-    const payload = JSON.parse(Buffer.from(accessToken?.split(".")[1] ?? "", "base64url").toString("utf8")) as { perms?: unknown };
-    const raw: unknown = typeof payload.perms === "string" ? JSON.parse(payload.perms) : payload.perms;
-    if (!raw || typeof raw !== "object") return {};
-    return Object.fromEntries(
-      Object.entries(raw).flatMap(([scope, codes]) =>
-        Array.isArray(codes) ? [[scope, codes.filter((c): c is string => typeof c === "string")]] : [],
-      ),
-    );
-  } catch {
-    return {};
-  }
-}
-
-/**
  * Lọc menu theo quyền ở bất kỳ phạm vi nào (phạm vi dữ liệu kiểm ở API khi mở bản ghi).
  *
  * @param perms - Quyền của người dùng.

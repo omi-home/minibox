@@ -27,18 +27,18 @@ for (const env of ENVS) {
     assert.equal(c.services["database-postgres"].environment.POSTGRES_PASSWORD_FILE, "/run/secrets/postgres_admin");
   });
 
-  test(`ac220_1 ${env}: service app từ image theo MINIBOX_TAG; frontend trên mạng edge, backend thì không; health check`, () => {
+  test(`ac220_1 ${env}: service app từ image theo MINIBOX_TAG; frontend và BFF trên mạng edge, backend thì không; health check`, () => {
     const c = config(env);
-    const apps = ["backend-identity", "backend-localization", "backend-catalog", "backend-content", "frontend-admin", "frontend-shop"];
+    const apps = ["backend-identity", "backend-localization", "backend-catalog", "backend-content", "bff-admin", "frontend-admin", "frontend-shop"];
     for (const name of apps) {
       const s = c.services[name];
       assert.ok(s, `thiếu ${name}`);
       assert.match(s.image, new RegExp(`^ghcr\.io/omi-home/minibox/${name}:`));
       assert.equal(s.build, undefined, `${name} không build trên homeserver`);
       assert.equal(s.restart, "unless-stopped");
-      assert.ok(s.healthcheck?.test?.join(" ").includes(name.startsWith("backend-") ? ":8080/health/ready" : ":3000/"), `${name} healthcheck`);
+      assert.ok(s.healthcheck?.test?.join(" ").includes(name.startsWith("frontend-") ? ":3000/" : ":8080/health/ready"), `${name} healthcheck`);
       const nets = Object.keys(s.networks ?? {});
-      assert.equal(nets.includes("edge"), name.startsWith("frontend-"), `${name}: ${nets}`);
+      assert.equal(nets.includes("edge"), !name.startsWith("backend-"), `${name}: ${nets}`);
       if (name.startsWith("backend-")) assert.ok(nets.includes("otel"), `${name} gửi OTLP qua mạng otel`);
     }
     assert.ok(Object.keys(c.services["backend-identity"].secrets.reduce((o, x) => ({ ...o, [x.target]: 1 }), {})).includes("MFA_ENCRYPTION_KEY"));
@@ -47,7 +47,9 @@ for (const env of ENVS) {
     for (const name of ["backend-catalog", "backend-content"])
       assert.deepEqual(c.services[name].secrets.map((x) => x.target).sort(),
         ["ConnectionStrings__App", "ConnectionStrings__RabbitMq", "Storage__AccessKey", "Storage__SecretKey"], name);
-    assert.deepEqual(c.services["frontend-admin"].secrets.map((x) => x.target).sort(), ["ADMIN_SESSION_KEY", "RABBITMQ_URL"]);
+    // #606: phiên admin do bff-admin (Go) giữ; Next admin chỉ còn UI, không secret.
+    assert.deepEqual(c.services["bff-admin"].secrets.map((x) => x.target), ["ADMIN_SESSION_KEY"]);
+    assert.equal(c.services["frontend-admin"].secrets, undefined);
     assert.deepEqual(c.services["frontend-shop"].secrets.map((x) => x.target).sort(), ["RABBITMQ_URL", "SHOP_SESSION_KEY"]);
   });
 
@@ -81,6 +83,8 @@ test("ac220_4 ac243_2 Caddy chung (media công khai: cache header dài chỉ cho
   assert.deepEqual(caddy.ports.map((p) => p.target).sort(), [443, 443, 80]);
   const file = readFileSync(join(root, "deploy", "caddy", "Caddyfile"), "utf8");
   for (const env of ENVS) assert.match(file, new RegExp(`minibox-${env}-frontend-shop:3000`));
+  // #606: admin.<domain>/api/* tới bff-admin, còn lại tới Next admin.
+  for (const env of ENVS) assert.match(file, new RegExp(`reverse_proxy /api/\\* minibox-${env}-bff-admin:8080\\s+reverse_proxy minibox-${env}-frontend-admin:3000`));
   assert.match(file, /\{\$STAGING_SHOP_HOST\} \{\s*import staging/);
   assert.match(file, /not remote_ip 100\.64\.0\.0\/10/);
   const directives = file.replace(/^\s*#.*$/gm, "");

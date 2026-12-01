@@ -73,13 +73,17 @@ services:
       - { source: catalog_s3_access_key, target: Storage__AccessKey }
       - { source: catalog_s3_secret_key, target: Storage__SecretKey }
 
+  bff-admin:
+    extends: { file: apps.yaml, service: bff-admin }
+    container_name: minibox-staging-bff-admin
+    networks: [default, edge, otel]
+    secrets:
+      - { source: admin_session_key, target: ADMIN_SESSION_KEY }
+
   frontend-admin:
     extends: { file: apps.yaml, service: frontend-admin }
     container_name: minibox-staging-frontend-admin
     networks: [default, edge, otel]
-    secrets:
-      - { source: admin_session_key, target: ADMIN_SESSION_KEY }
-      - { source: frontend_rabbitmq_url, target: RABBITMQ_URL }
 
   frontend-shop:
     extends: { file: apps.yaml, service: frontend-shop }

@@ -45,7 +45,9 @@
 	reverse_proxy minibox-production-frontend-shop:3000
 }
 
+# Admin (#606): /api/* tới bff-admin (Go, giữ phiên), còn lại tới Next admin (UI).
 {$ADMIN_HOST} {
+	reverse_proxy /api/* minibox-production-bff-admin:8080
 	reverse_proxy minibox-production-frontend-admin:3000
 }
 
@@ -57,5 +59,6 @@
 
 {$STAGING_ADMIN_HOST} {
 	import staging
+	reverse_proxy /api/* minibox-staging-bff-admin:8080
 	reverse_proxy minibox-staging-frontend-admin:3000
 }

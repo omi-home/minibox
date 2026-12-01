@@ -63,15 +63,20 @@ services:
       ConnectionStrings__App: ${CATALOG_APP_CONNECTION:-}
       ConnectionStrings__RabbitMq: *amqp
 
+  bff-admin:
+    extends: { file: apps.yaml, service: bff-admin }
+    container_name: minibox-ci-bff-admin
+    build: { context: .., dockerfile: src/backend/go.Dockerfile, args: { TARGET: bff/admin/cmd/bff-admin } }
+    environment:
+      ADMIN_ORIGIN: http://localhost:${SMOKE_ADMIN_PORT:-3201}
+      ADMIN_SESSION_KEY: BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=
+
+  # CI không có Caddy: Next admin chuyển /api/* tới bff-admin (rewrites trong next.config.ts theo BFF_ADMIN_URL).
   frontend-admin:
     extends: { file: apps.yaml, service: frontend-admin }
     container_name: minibox-ci-frontend-admin
     build: { context: .., dockerfile: src/frontend/Dockerfile, args: { APP: admin } }
     ports: ["127.0.0.1:${SMOKE_ADMIN_PORT:-3201}:3000"]
-    environment:
-      ADMIN_ORIGIN: http://localhost:${SMOKE_ADMIN_PORT:-3201}
-      ADMIN_SESSION_KEY: BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=
-      RABBITMQ_URL: *amqp
 
   frontend-shop:
     extends: { file: apps.yaml, service: frontend-shop }

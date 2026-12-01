@@ -176,12 +176,12 @@ createServer(async (req, res) => {
   for await (const chunk of req) raw += chunk;
   const route = req.method === "POST" && routes[req.url];
   const a = access.get(req.headers.authorization?.replace(/^Bearer /, ""));
+  // Như identity Go (#605): /auth/* không dùng Idempotency-Key; lỗi là application/problem+json.
   const [status, body] = !route
     ? [404, { code: "not_found" }]
-    : !req.headers["idempotency-key"]
-      ? [400, { code: "Idempotency.InvalidKey" }]
-      : needsBearer.has(req.url) && !a
-        ? [401, { code: "unauthenticated" }]
-        : route(raw ? JSON.parse(raw) : {}, a);
-  res.writeHead(status, body ? { "content-type": "application/json" } : {}).end(body ? JSON.stringify(body) : undefined);
+    : needsBearer.has(req.url) && !a
+      ? [401, { code: "unauthenticated" }]
+      : route(raw ? JSON.parse(raw) : {}, a);
+  const type = status >= 400 ? "application/problem+json" : "application/json";
+  res.writeHead(status, body ? { "content-type": type } : {}).end(body ? JSON.stringify(status >= 400 ? { type: `urn:minibox:error:${body.code}`, title: body.code, status, ...body } : body) : undefined);
 }).listen(Number(process.env.PORT ?? 5199));
