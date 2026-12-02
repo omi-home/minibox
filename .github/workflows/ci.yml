@@ -2,13 +2,16 @@
 # Job `changes` chọn job nặng theo file đổi (scripts/check.mjs --ci, cùng luật với omi `check`); PR chỉ sửa docs/**, *.md,
 # .github/ISSUE_TEMPLATE/** thì job nặng skipped (= pass). Không dùng paths/paths-ignore cấp workflow: check sẽ treo "Expected".
 # Mỗi job chạy một nhóm của scripts/test.mjs (định nghĩa bước ở đó, không chép lệnh vào YAML).
-# Push chỉ main: PR đã chạy CI, merge squash vào develop nên cây code giống bản đã kiểm; deploy.yml tự chạy khi push develop.
+# Push main chạy đủ; push develop chỉ chạy job go để lưu cache Go ở nhánh mặc định (PR chỉ khôi phục được cache của nhánh mình
+# và develop), không kiểm lại code đã kiểm ở PR; deploy.yml tự chạy khi push develop.
+# Cache Go (#637): key theo run, restore-keys theo go.sum → go test dùng lại kết quả gói không đổi (Go tự huỷ khi mã, file
+# nhúng như migration, file test đọc như bootstrap.sql hay biến môi trường đổi; Go tự dọn mục không dùng sau 5 ngày).
 # Action ghim theo commit SHA (tag ghi đè được), dependabot (.github/dependabot.yml) đề xuất nâng (217.1).
 name: ci
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, develop]
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -31,9 +34,12 @@ jobs:
           fetch-depth: 0
       # Push main không có base_ref → check.mjs cho chạy mọi job.
       - id: c
-        run: node scripts/check.mjs --ci "${BASE_REF:+origin/$BASE_REF}" | tee -a "$GITHUB_OUTPUT"
+        run: |
+          if [ "$REF" = refs/heads/develop ]; then echo go=true | tee -a "$GITHUB_OUTPUT"; exit 0; fi
+          node scripts/check.mjs --ci "${BASE_REF:+origin/$BASE_REF}" | tee -a "$GITHUB_OUTPUT"
         env:
           BASE_REF: ${{ github.base_ref }}
+          REF: ${{ github.ref }}
   contracts:
     # Phá vỡ hợp đồng OpenAPI (oasdiff qua Docker) + client TS sinh lại khớp bản đã commit (contracts/tests).
     needs: changes
@@ -66,7 +72,21 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: src/backend/go.mod
-          cache-dependency-path: src/backend/go.mod
+          cache: false
+      - id: goenv
+        shell: bash
+        run: |
+          echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+          echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ${{ steps.goenv.outputs.build }}
+            ${{ steps.goenv.outputs.mod }}
+          key: go-${{ runner.os }}-${{ hashFiles('src/backend/go.sum') }}-${{ github.run_id }}-${{ github.job }}
+          restore-keys: |
+            go-${{ runner.os }}-${{ hashFiles('src/backend/go.sum') }}-
+            go-${{ runner.os }}-
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
@@ -118,7 +138,21 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: src/backend/go.mod
-          cache-dependency-path: src/backend/go.mod
+          cache: false
+      - id: goenv
+        shell: bash
+        run: |
+          echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+          echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ${{ steps.goenv.outputs.build }}
+            ${{ steps.goenv.outputs.mod }}
+          key: go-${{ runner.os }}-${{ hashFiles('src/backend/go.sum') }}-${{ github.run_id }}-${{ github.job }}
+          restore-keys: |
+            go-${{ runner.os }}-${{ hashFiles('src/backend/go.sum') }}-
+            go-${{ runner.os }}-
       # Trình duyệt Playwright theo phiên bản trong lockfile (217.2); thư viện hệ thống vẫn cài bằng --with-deps.
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
