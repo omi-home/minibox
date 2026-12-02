@@ -105,6 +105,31 @@ func (q *Queries) InsertMediaImage(ctx context.Context, arg InsertMediaImagePara
 	return err
 }
 
+const insertMediaRendition = `-- name: InsertMediaRendition :exec
+INSERT INTO media_rendition (media_id, key, width, height, format, size) VALUES ($1, $2, $3, $4, $5, $6)
+`
+
+type InsertMediaRenditionParams struct {
+	MediaID string
+	Key     string
+	Width   int32
+	Height  int32
+	Format  string
+	Size    int64
+}
+
+func (q *Queries) InsertMediaRendition(ctx context.Context, arg InsertMediaRenditionParams) error {
+	_, err := q.db.Exec(ctx, insertMediaRendition,
+		arg.MediaID,
+		arg.Key,
+		arg.Width,
+		arg.Height,
+		arg.Format,
+		arg.Size,
+	)
+	return err
+}
+
 const listMediaRenditions = `-- name: ListMediaRenditions :many
 SELECT width, height, format, key, size FROM media_rendition WHERE media_id = $1 ORDER BY width, format
 `
@@ -143,23 +168,72 @@ func (q *Queries) ListMediaRenditions(ctx context.Context, mediaID string) ([]Li
 	return items, nil
 }
 
-const updateMediaImageStatus = `-- name: UpdateMediaImageStatus :execrows
-UPDATE media_image SET status = $2, updated_at = $3, version = version + 1
-WHERE id = $1 AND version = $4
+const nextProcessingMediaImage = `-- name: NextProcessingMediaImage :one
+SELECT id, file_name, kind, declared_size, status, created_by, created_at, updated_at, version
+FROM media_image
+WHERE status = 'processing' AND NOT (id = ANY($1::uuid[]))
+ORDER BY updated_at, id
+LIMIT 1
+FOR UPDATE SKIP LOCKED
 `
 
-type UpdateMediaImageStatusParams struct {
-	ID        string
-	Status    string
-	UpdatedAt time.Time
-	Version   int64
+type NextProcessingMediaImageRow struct {
+	ID           string
+	FileName     string
+	Kind         string
+	DeclaredSize int64
+	Status       string
+	CreatedBy    string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	Version      int64
 }
 
-func (q *Queries) UpdateMediaImageStatus(ctx context.Context, arg UpdateMediaImageStatusParams) (int64, error) {
-	result, err := q.db.Exec(ctx, updateMediaImageStatus,
-		arg.ID,
+// Ảnh chờ xử lý cũ nhất ngoài @skip; dòng đang bị worker khác khoá thì bỏ qua.
+func (q *Queries) NextProcessingMediaImage(ctx context.Context, skip []string) (NextProcessingMediaImageRow, error) {
+	row := q.db.QueryRow(ctx, nextProcessingMediaImage, skip)
+	var i NextProcessingMediaImageRow
+	err := row.Scan(
+		&i.ID,
+		&i.FileName,
+		&i.Kind,
+		&i.DeclaredSize,
+		&i.Status,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Version,
+	)
+	return i, err
+}
+
+const updateMediaImage = `-- name: UpdateMediaImage :execrows
+UPDATE media_image
+SET status = $1, reject_reason = $2, sha256 = $3, width = $4,
+  height = $5, updated_at = $6, version = version + 1
+WHERE id = $7 AND version = $8
+`
+
+type UpdateMediaImageParams struct {
+	Status       string
+	RejectReason pgtype.Text
+	Sha256       pgtype.Text
+	Width        pgtype.Int4
+	Height       pgtype.Int4
+	UpdatedAt    time.Time
+	ID           string
+	Version      int64
+}
+
+func (q *Queries) UpdateMediaImage(ctx context.Context, arg UpdateMediaImageParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateMediaImage,
 		arg.Status,
+		arg.RejectReason,
+		arg.Sha256,
+		arg.Width,
+		arg.Height,
 		arg.UpdatedAt,
+		arg.ID,
 		arg.Version,
 	)
 	if err != nil {

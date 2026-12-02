@@ -58,10 +58,9 @@ services:
     container_name: minibox-staging-backend-content
     networks: [default, otel]
     secrets:
-      - { source: content_app_connection, target: ConnectionStrings__App }
-      - { source: backend_rabbitmq_uri, target: ConnectionStrings__RabbitMq }
-      - { source: content_s3_access_key, target: Storage__AccessKey }
-      - { source: content_s3_secret_key, target: Storage__SecretKey }
+      - { source: content_app_connection, target: DATABASE_URL }
+      - { source: content_s3_access_key, target: STORAGE_ACCESS_KEY }
+      - { source: content_s3_secret_key, target: STORAGE_SECRET_KEY }
 
   backend-catalog:
     extends: { file: apps.yaml, service: backend-catalog }

@@ -1,4 +1,4 @@
-// Build image app (src/backend/Dockerfile, src/backend/go.Dockerfile, src/frontend/Dockerfile) và kiểm nội dung. Cần Docker; chạy ở job CI `images`
+// Build image app (src/backend/go.Dockerfile, src/frontend/Dockerfile) và kiểm nội dung. Cần Docker; chạy ở job CI `images`
 // (node --test scripts/images.docker-test.mjs), không nằm trong scripts/*.test.mjs vì build 4 image tốn vài phút.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -35,22 +35,16 @@ for (const app of ["admin", "shop"]) test(`#606 #607 image Go bff-${app}: user k
   assert.match(out, /thiếu cấu hình IDENTITY_URL/);
 });
 
-for (const [svc, project] of [["content", "Content"]]) {
-  test(`ac220_1 image backend-${svc}: user không phải root, không XML doc/pdb, health check`, () => {
-    const image = build(`backend-${svc}`, "src/backend/Dockerfile", { SERVICE: svc, PROJECT: project });
-    assert.notEqual(inImage(image, "id -u"), "0");
-    assert.equal(inImage(image, "find /app -name '*.xml' -o -name '*.pdb'"), "");
-    assert.ok(inImage(image, "ls /app").includes(`Minibox.${project}.Api.dll`));
-    assert.match(docker(["image", "inspect", "-f", "{{json .Config.Healthcheck}}", image]), /health\/ready/);
-    // Không có cấu hình thì dừng ở kiểm cấu hình (không treo, không kết nối gì).
-    let out = "";
-    try { docker(["run", "--rm", image]); } catch (e) { out = `${e.stdout}${e.stderr}`; }
-    assert.match(out, /Thiếu (ConnectionStrings:App|Identity:Authority)/);
-    // Chỉ giữ thư viện native cho musl; libvips (content) nạp được trên Alpine, không thiếu thư viện phụ thuộc.
-    assert.equal(inImage(image, "ls /app/runtimes 2>/dev/null | grep -v '^linux-musl-' || true"), "");
-    if (svc === "content") assert.doesNotMatch(inImage(image, "ldd /app/runtimes/linux-musl-x64/native/libvips.so.42 2>&1"), /not found|Error/i);
-  });
-}
+// content (#625): binary CGO với libvips; build chạy test govips (ac243_1, ac243_2) trước khi đóng image.
+test("#625 image Go backend-content: libvips nạp được, user không phải root, health check, thiếu cấu hình thì dừng", () => {
+  const image = build("backend-content", "src/backend/go.Dockerfile", { TARGET: "services/content/cmd/content", LIBVIPS: "1" });
+  assert.notEqual(inImage(image, "id -u"), "0");
+  assert.doesNotMatch(inImage(image, "ldd /app/app 2>&1"), /not found|Error/i);
+  assert.match(docker(["image", "inspect", "-f", "{{json .Config.Healthcheck}}", image]), /health\/ready/);
+  let out = "";
+  try { docker(["run", "--rm", image]); } catch (e) { out = `${e.stdout}${e.stderr}`; }
+  assert.match(out, /thiếu cấu hình DATABASE_URL/);
+});
 
 for (const app of ["admin", "shop"]) {
   test(`ac220_1 image frontend-${app}: standalone, user không phải root, không devDependencies/packages/config`, () => {

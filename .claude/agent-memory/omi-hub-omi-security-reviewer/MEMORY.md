@@ -1,3 +1,8 @@
 - Workflow deploy (#223): secret deploy (SSH key, Tailscale OAuth) phải nằm trong GitHub Environment, không để repo-level, nếu không người có quyền ghi vòng được bước duyệt production bằng workflow trên nhánh khác.
 - Deploy chạy root qua SSH trên homeserver: ưu tiên forced command / ACL tag:ci hẹp.
 - Upload presigned PUT + quarantine (#494): presigned URL dùng lại được tới hết hạn và không giới hạn Content-Length; kiểm/quét rồi Move từ chính key client ghi được => TOCTOU. Khi review luồng upload khác (content-media...), kiểm: copy sang key đích rồi quét bản đã copy / ETag match, và lifecycle dọn quarantine/.
+- Catalog upload Go (#623) đã làm đúng: Move quarantine→files/ TRƯỚC khi kiểm/quét, clamd lỗi = fail-closed, fake scanner chỉ dev. Còn lại ở mẫu này: không kiểm created_by khi gắn upload in vào file số (chỉ evidence có, 595.58), không dọn upload pending bỏ dở, presigned URL nằm trong idempotency_key.response.
+- Content media Go (#609 phần 1): Complete chuyển pending→processing nhưng presigned PUT còn sống tới 15 phút, không kiểm created_by; phần 2 (#625) phải Move quarantine→public/ TRƯỚC khi kiểm/quét và chọn ETag/size thật, không tin declared_size.
+- Identity Go (#605): chống pre-hijack (đăng ký trước bằng email nạn nhân) — khi tài khoản chưa xác minh chuyển thành đã xác minh (reset mật khẩu, link social bằng mã email) phải xoá MỌI yếu tố kẻ chiếm trước gài được (mật khẩu, MFA secret + recovery codes, refresh token). Login không đòi email đã xác minh nên kẻ đó đăng nhập + bật MFA được.
+- Các endpoint /auth/* của identity công khai, IP chống brute-force do BFF truyền trong body: tin BFF, kiểm network isolation.
+- Gói review PR Go lớn bị cắt: phần còn lại nằm ở file `review-<n>-rest.md` cạnh gói; phải đọc.

@@ -63,16 +63,18 @@ services:
       JWT_ISSUER: http://backend-identity:8080
       OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4318
 
+  # Binary Go có libvips (src/backend/go.Dockerfile LIBVIPS=1, #625): đọc DATABASE_URL, STORAGE_ACCESS_KEY, STORAGE_SECRET_KEY từ
+  # /run/secrets/<TÊN>; không dùng RabbitMQ; trace OTLP/HTTP (4318).
   backend-content:
     <<: *backend
     image: ghcr.io/omi-home/minibox/backend-content:${MINIBOX_TAG:-latest}
     environment:
-      Identity__Authority: http://backend-identity:8080
-      # Ảnh công khai (spec §7.1): S3 nội bộ để kiểm/xử lý; PublicUrl = địa chỉ trình duyệt PUT presigned (Caddy route tới SeaweedFS S3).
-      Storage__ServiceUrl: http://infra-seaweedfs:8333
-      Storage__PublicUrl: ${CONTENT_STORAGE_PUBLIC_URL:-}
-      ClamAv__Host: infra-clamav
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4317
+      JWT_ISSUER: http://backend-identity:8080
+      # Ảnh công khai (spec §7.1): S3 nội bộ để kiểm/xử lý; STORAGE_PUBLIC_URL = địa chỉ trình duyệt PUT presigned (Caddy route tới SeaweedFS S3).
+      STORAGE_SERVICE_URL: http://infra-seaweedfs:8333
+      STORAGE_PUBLIC_URL: ${CONTENT_STORAGE_PUBLIC_URL:-}
+      CLAMAV_ADDRESS: infra-clamav:3310
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4318
 
   # Binary Go (src/backend/go.Dockerfile, #624): đọc DATABASE_URL, RABBITMQ_URL, STORAGE_ACCESS_KEY, STORAGE_SECRET_KEY từ
   # /run/secrets/<TÊN>; trace OTLP/HTTP (4318).

@@ -1,13 +1,15 @@
 // Chạy sau build backend (contracts/openapi vừa sinh lại). Cần Docker cho oasdiff.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { root } from "../../scripts/run.mjs";
 import { breakingErrors, checkAgainst } from "../breaking.mjs";
 
-// Fixture JSON: hợp đồng do .NET sinh còn lại (content; catalog chuyển sang YAML spec-first ở #624).
-const catalog = () => JSON.parse(readFileSync(join(root, "contracts", "openapi", "content.json"), "utf8"));
+// Fixture JSON tối thiểu (hợp đồng .NET sinh dạng JSON đã gỡ hết ở #625): hai endpoint.
+const ok = { 200: { description: "OK" } };
+const catalog = () => ({
+  openapi: "3.0.1",
+  info: { title: "fixture", version: "1.0.0" },
+  paths: { "/items": { get: { responses: ok } }, "/items/{id}": { get: { parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: ok } } },
+});
 const withoutLastPath = () => {
   const s = catalog();
   delete s.paths[Object.keys(s.paths).pop()];

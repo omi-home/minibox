@@ -3,10 +3,10 @@
 //
 // Cấu hình (biến môi trường, hoặc file Docker secret /run/secrets/<TÊN> khi biến trống): DATABASE_URL (role content_app),
 // JWT_ISSUER (URL identity), MINIBOX_ENVIRONMENT, STORAGE_SERVICE_URL (S3 nội bộ), STORAGE_PUBLIC_URL (tuỳ chọn, địa chỉ trình
-// duyệt PUT presigned), STORAGE_ACCESS_KEY, STORAGE_SECRET_KEY.
+// duyệt PUT presigned), STORAGE_ACCESS_KEY, STORAGE_SECRET_KEY, CLAMAV_ADDRESS (host:port clamd; trống chỉ được ở dev).
 //
-// Port theo phần (#609): bản này có luồng xin presigned PUT, báo xong và xem ảnh; kiểm + xử lý ảnh nền (govips), outbox và
-// chuyển compose sang bản Go ở phần 2.
+// Worker nền kiểm + xử lý ảnh (libvips) chạy cùng tiến trình; binary build không có -tags vips chỉ khởi động được ở dev (bộ
+// xử lý giả). Service không phát sự kiện ra ngoài nên không có outbox/RabbitMQ.
 package main
 
 import (
@@ -34,6 +34,9 @@ import (
 	"minibox/services/content/internal/app"
 	"minibox/services/content/internal/app/command"
 	"minibox/services/content/internal/app/query"
+	"minibox/services/content/internal/consumer"
+	"minibox/services/content/internal/integrations/imaging"
+	"minibox/services/content/internal/integrations/malware"
 	"minibox/services/content/internal/integrations/storage"
 	"minibox/services/content/internal/store"
 )
@@ -42,6 +45,8 @@ const (
 	serviceName     = "content"
 	listenAddress   = ":8080"
 	shutdownTimeout = 20 * time.Second
+	// processingInterval là chu kỳ quét ảnh chờ xử lý khi hết việc.
+	processingInterval = 2 * time.Second
 	// maxBodyBytes giới hạn thân request: thân lớn nhất hợp lệ là yêu cầu presigned PUT (tên file ≤ 255 ký tự).
 	maxBodyBytes = 64 << 10
 )
@@ -59,7 +64,8 @@ func main() {
 func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	shutdownTracing, err := otelx.Setup(ctx, serviceName, strings.ToLower(os.Getenv("MINIBOX_ENVIRONMENT")))
+	environment := strings.ToLower(os.Getenv("MINIBOX_ENVIRONMENT"))
+	shutdownTracing, err := otelx.Setup(ctx, serviceName, environment)
 	if err != nil {
 		return err
 	}
@@ -86,7 +92,18 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	apiHandler, err := newAPI(pool, authn.Middleware(verifier), objects)
+	scanner, err := malwareScanner(environment)
+	if err != nil {
+		return err
+	}
+	processor, err := imageProcessor(environment)
+	if err != nil {
+		return err
+	}
+	media := newMedia(pool, objects, scanner, processor)
+	// ponytail: goroutine nền không được chờ khi tắt (cùng finding 595.33/595.67); pool.Close có thể chạy trước lượt cuối.
+	go consumer.NewProcessingWorker(media, processingInterval).Run(ctx)
+	apiHandler, err := newAPI(pool, authn.Middleware(verifier), media)
 	if err != nil {
 		return err
 	}
@@ -123,15 +140,47 @@ func objectStorage() (*storage.Storage, error) {
 	return storage.New(config)
 }
 
-// newAPI ghép port → app → api trên pool (role content_app); authenticate ghi người gọi vào ctx (authn.Middleware ở production,
+// malwareScanner trả ClamAV theo CLAMAV_ADDRESS; trống thì chỉ môi trường dev được dùng bộ quét giả (spec §7.3), môi trường khác
+// từ chối khởi động.
+func malwareScanner(environment string) (app.MalwareScanner, error) {
+	if address := os.Getenv("CLAMAV_ADDRESS"); address != "" {
+		return malware.ClamAV{Address: address}, nil
+	}
+	if isDevelopment(environment) {
+		slog.Warn("thiếu CLAMAV_ADDRESS: dùng bộ quét giả (chỉ nhận EICAR)", "service", serviceName)
+		return malware.Fake{}, nil
+	}
+	return nil, errors.New("thiếu cấu hình CLAMAV_ADDRESS; bộ quét giả chỉ dùng ở môi trường dev")
+}
+
+// imageProcessor trả bộ xử lý libvips; binary build không có libvips thì chỉ môi trường dev được dùng bộ xử lý giả.
+func imageProcessor(environment string) (app.MediaImageProcessor, error) {
+	processor, err := imaging.NewVips()
+	if err == nil {
+		return processor, nil
+	}
+	if isDevelopment(environment) {
+		slog.Warn("không có libvips: dùng bộ xử lý ảnh giả", "service", serviceName, "error", err)
+		return imaging.Fake{}, nil
+	}
+	return nil, err
+}
+
+func isDevelopment(environment string) bool {
+	return environment == "dev" || environment == "development"
+}
+
+// newMedia ghép handler ảnh (API và worker xử lý nền dùng chung) trên pool, kho object, bộ quét và bộ xử lý ảnh.
+func newMedia(pool *pgxpool.Pool, objects *storage.Storage, scanner app.MalwareScanner, processor app.MediaImageProcessor) *command.Media {
+	return command.NewMedia(command.MediaPorts{UnitOfWork: uow.New(pool), Images: store.MediaImageRepository{}, Signer: objects,
+		Storage: objects, Scanner: scanner, Processor: processor, Now: time.Now})
+}
+
+// newAPI ghép app → api trên pool (role content_app); authenticate ghi người gọi vào ctx (authn.Middleware ở production,
 // giả lập trong test) và chạy trước guard của từng route.
-func newAPI(pool *pgxpool.Pool, authenticate func(http.Handler) http.Handler, signer app.UploadSigner) (http.Handler, error) {
-	unitOfWork := uow.New(pool)
-	server := api.NewServer(
-		command.NewMedia(unitOfWork, store.MediaImageRepository{}, signer, time.Now),
-		query.NewMedia(store.NewReader(pool)),
-	)
-	handler, err := server.Handler(unitOfWork)
+func newAPI(pool *pgxpool.Pool, authenticate func(http.Handler) http.Handler, media *command.Media) (http.Handler, error) {
+	server := api.NewServer(media, query.NewMedia(store.NewReader(pool)))
+	handler, err := server.Handler(uow.New(pool))
 	if err != nil {
 		return nil, err
 	}

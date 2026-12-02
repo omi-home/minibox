@@ -22,6 +22,9 @@ import (
 	"minibox/pkg/currentuser"
 	"minibox/pkg/migrate"
 	"minibox/services/content/internal/app"
+	"minibox/services/content/internal/app/command"
+	"minibox/services/content/internal/integrations/imaging"
+	"minibox/services/content/internal/integrations/malware"
 	"minibox/services/content/internal/integrations/storage"
 )
 
@@ -49,6 +52,7 @@ type apiClient struct {
 	t        *testing.T
 	server   *httptest.Server
 	migrator string
+	media    *command.Media
 }
 
 // send gửi request JSON với quyền permissions (rỗng = ẩn danh) và Idempotency-Key idempotencyKey (rỗng = không gửi).
@@ -76,7 +80,8 @@ func (client apiClient) send(method, path, permissions, idempotencyKey, body str
 	return response.StatusCode, decoded
 }
 
-// startContent migrate DB đã bootstrap role thật rồi chạy API trên role content_app với kho objects.
+// startContent migrate DB đã bootstrap role thật rồi chạy API trên role content_app với kho objects, bộ quét và bộ xử lý ảnh giả
+// (bộ xử lý libvips thật được test ở integrations/imaging trong image Docker).
 func startContent(t *testing.T, objects *storage.Storage) apiClient {
 	t.Helper()
 	migratorConnectionString, appConnectionString := pgtest.ServiceDB(t, adminConnectionString, serviceName)
@@ -90,13 +95,14 @@ func startContent(t *testing.T, objects *storage.Storage) apiClient {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	handler, err := newAPI(pool, fakeAuthenticate, objects)
+	media := newMedia(pool, objects, malware.Fake{}, imaging.Fake{})
+	handler, err := newAPI(pool, fakeAuthenticate, media)
 	if err != nil {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
-	return apiClient{t: t, server: server, migrator: migratorConnectionString}
+	return apiClient{t: t, server: server, migrator: migratorConnectionString, media: media}
 }
 
 // startSeaweed chạy SeaweedFS (S3 ở cổng 8333, không bật xác thực), tạo bucket content-media và trả địa chỉ S3.
@@ -149,8 +155,8 @@ func rawStatus(t *testing.T, method, url, contentType string, content []byte) in
 	return response.StatusCode
 }
 
-// ac243_2 (phần 1/2, #609): ảnh tải qua presigned PUT vào quarantine/ của content-media, báo xong chuyển sang processing;
-// xử lý thành các bản AVIF/WebP/JPEG ở public/<sha256> kiểm ở phần 2 (govips).
+// ac243_2 (phần 1): ảnh tải qua presigned PUT vào quarantine/ của content-media, báo xong chuyển sang processing; xử lý nền ở
+// Test_ac243_2_xu_ly_nen_thanh_cac_ban_cong_khai.
 func Test_ac243_2_anh_tai_qua_presigned_put_vao_quarantine(t *testing.T) {
 	s3 := startSeaweed(t)
 	objects, err := storage.New(storage.Config{ServiceURL: s3, AccessKey: "test", SecretKey: "test"})
@@ -193,7 +199,7 @@ func Test_ac243_2_anh_tai_qua_presigned_put_vao_quarantine(t *testing.T) {
 		t.Fatalf("audit | ảnh = %q", state)
 	}
 
-	// Ảnh đã có kết quả (phần 2 ghi ready) thì không báo xong lại được.
+	// Ảnh đã có kết quả thì không báo xong lại được.
 	if _, err := pgtestExec(client.migrator, "UPDATE media_image SET status = 'ready' WHERE id = $1", id); err != nil {
 		t.Fatal(err)
 	}

@@ -15,10 +15,10 @@ export type BffAdminClient = Client<BffAdminPaths>;
 /** Client có kiểu của bff-shop (API theo màn hình của app shop), sinh từ `contracts/openapi/bff-shop.yaml`. */
 export type BffShopClient = Client<BffShopPaths>;
 
-/** Client có kiểu của service catalog, sinh từ `contracts/openapi/catalog.json`. */
+/** Client có kiểu của service catalog, sinh từ `contracts/openapi/catalog.yaml`. */
 export type CatalogClient = Client<CatalogPaths>;
 
-/** Client có kiểu của service content, sinh từ `contracts/openapi/content.json`. */
+/** Client có kiểu của service content, sinh từ `contracts/openapi/content.yaml`. */
 export type ContentClient = Client<ContentPaths>;
 
 /** Client có kiểu của service localization, sinh từ `contracts/openapi/localization.yaml`. */

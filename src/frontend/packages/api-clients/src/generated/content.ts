@@ -1,4 +1,4 @@
-// File sinh bởi packages/api-clients/scripts/gen.mjs từ contracts/openapi/content.json — không sửa tay.
+// File sinh bởi packages/api-clients/scripts/gen.mjs từ contracts/openapi/content.yaml — không sửa tay.
 export interface paths {
     "/admin/media": {
         parameters: {
@@ -9,32 +9,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header: {
-                    "Idempotency-Key": string;
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["RequestMediaUploadRequest"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MediaUploadTicket"];
-                    };
-                };
-            };
-        };
+        /** Xin presigned PUT vào quarantine/ cho ảnh công khai (cần quyền content.media.manage); client PUT xong gọi /complete. */
+        post: operations["requestMediaUpload"];
         delete?: never;
         options?: never;
         head?: never;
@@ -50,26 +26,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description No Content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
+        /** Báo đã PUT xong; ảnh chuyển sang kiểm + xử lý chạy nền (cần quyền content.media.manage). Gọi lặp an toàn khi đang xử lý. */
+        post: operations["completeMediaUpload"];
         delete?: never;
         options?: never;
         head?: never;
@@ -83,28 +41,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MediaImageView"];
-                    };
-                };
-            };
-        };
+        /** Trạng thái và các bản công khai của ảnh (cần quyền content.media.manage). */
+        get: operations["getMediaImage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -117,49 +55,153 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        MediaImageView: {
-            /** Format: uuid */
-            id: string;
+        RequestMediaUploadRequest: {
             fileName: string;
-            status: string;
-            rejectReason: null | string;
-            /** Format: int32 */
-            width: null | number | string;
-            /** Format: int32 */
-            height: null | number | string;
-            renditions: components["schemas"]["MediaRenditionView"][];
-        };
-        MediaRenditionView: {
-            /** Format: int32 */
-            width: number | string;
-            /** Format: int32 */
-            height: number | string;
-            format: string;
-            path: string;
-            /** Format: int64 */
-            size: number | string;
+            /** @description image/png, image/jpeg hoặc image/webp. */
+            contentType: string;
+            /**
+             * Format: int64
+             * @description Dung lượng (byte), tối đa 20 MiB; khác dung lượng thật thì bị từ chối khi kiểm.
+             */
+            size: number;
         };
         MediaUploadTicket: {
             /** Format: uuid */
             id: string;
-            /** Format: uri */
+            /**
+             * Format: uri
+             * @description Presigned PUT vào quarantine/ của bucket content-media; PUT phải gửi header Content-Type bằng contentType.
+             */
             url: string;
             contentType: string;
             /** Format: date-time */
             expiresAt: string;
         };
-        RequestMediaUploadRequest: {
+        MediaImageView: {
+            /** Format: uuid */
+            id: string;
             fileName: string;
-            contentType: string;
+            /** @description pending, processing, ready, rejected. */
+            status: string;
+            rejectReason: string | null;
+            /** Format: int32 */
+            width: number | null;
+            /** Format: int32 */
+            height: number | null;
+            /** @description Các bản công khai theo chiều rộng tăng dần (rỗng khi chưa ready). */
+            renditions: components["schemas"]["MediaRenditionView"][];
+        };
+        MediaRenditionView: {
+            /** Format: int32 */
+            width: number;
+            /** Format: int32 */
+            height: number;
+            /** @description avif, webp hoặc jpeg. */
+            format: string;
+            /** @description Đường dẫn công khai qua Caddy, /media/{sha256}.{đuôi}. */
+            path: string;
             /** Format: int64 */
-            size: number | string;
+            size: number;
+        };
+        Problem: {
+            type: string;
+            title: string;
+            status: number;
+            detail?: string;
+            code?: string;
+            errors?: string[];
         };
     };
-    responses: never;
-    parameters: never;
+    responses: {
+        /** @description Lỗi theo RFC 9457. */
+        Problem: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+    };
+    parameters: {
+        Id: string;
+        IdempotencyKey: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
 }
 export type $defs = Record<string, never>;
-export type operations = Record<string, never>;
+export interface operations {
+    requestMediaUpload: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestMediaUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Vé tải lên (gửi lặp cùng Idempotency-Key trả lại vé lần đầu). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaUploadTicket"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    completeMediaUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getMediaImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaImageView"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+}

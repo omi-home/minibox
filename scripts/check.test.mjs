@@ -12,14 +12,12 @@ test("#539 chỉ docs/*.md/ISSUE_TEMPLATE → không chạy gì, CI bỏ qua m�
   assert.deepEqual(ciOutputs(sel), { backend: false, go: false, frontend: false, scripts: false, e2e: false, images: false });
 });
 
-test("#539 sửa một service backend → dotnet test đúng project test của service đó + test hợp đồng", () => {
-  const sel = select(["src/backend/services/content/src/Minibox.Content.Api/Program.cs"]);
-  const all = cmds(checkSteps(sel));
-  assert.ok(all.some((c) => /dotnet test --project services\/content\/tests\/Minibox\.Content\.UnitTests\//.test(c)), all.join("\n"));
-  assert.ok(!all.some((c) => /localization|--solution/.test(c)), all.join("\n"));
-  assert.ok(all.includes("node --test contracts/tests/*.test.mjs"));
-  assert.ok(!all.some((c) => /pnpm (lint|typecheck|test|build)$/.test(c)));
-  assert.deepEqual(ciOutputs(sel), { backend: true, go: false, frontend: false, scripts: false, e2e: false, images: true });
+test("#539 sửa một service backend (Go) → go vet + go test, không dotnet", () => {
+  for (const file of ["src/backend/services/content/internal/app/command/media.go", "src/backend/services/content/internal/store/queries/media.sql"]) {
+    const all = cmds(checkSteps(select([file])));
+    assert.ok(all.includes("go test ./..."), all.join("\n"));
+    assert.ok(!all.some((c) => c.startsWith("dotnet") || /pnpm (lint|typecheck|test|build)$/.test(c)), all.join("\n"));
+  }
 });
 
 test("#539 building-blocks/props backend → dotnet test cả solution", () => {
@@ -27,17 +25,14 @@ test("#539 building-blocks/props backend → dotnet test cả solution", () => {
   assert.ok(all.includes("dotnet test --solution Minibox.slnx"));
 });
 
-test("#539 migration database/schemas/<svc> → test service đó + database/tests", () => {
-  const sel = select(["database/schemas/content/0002_x.sql"]);
+test("#539 migration database/schemas/<svc> → go test (migration nhúng vào binary) + database/tests", () => {
+  const sel = select(["database/schemas/content/scripts/migrations/0005_drop-wolverine.sql"]);
   const all = cmds(checkSteps(sel));
-  assert.ok(all.some((c) => c.includes("services/content/tests/")));
+  assert.ok(all.includes("go test ./..."), all.join(" | "));
+  assert.ok(!all.some((c) => c.startsWith("dotnet")), all.join(" | "));
   assert.ok(all.some((c) => c.startsWith("node --test") && c.includes("database/tests/seed.test.mjs")));
-  assert.equal(ciOutputs(sel).backend, true);
+  assert.equal(ciOutputs(sel).go, true);
   assert.equal(ciOutputs(sel).scripts, true);
-  // Service đã chuyển sang Go (catalog, #624): migration nhúng vào binary → go test, không dotnet.
-  const goSel = select(["database/schemas/catalog/scripts/migrations/0022_outbox-inbox.sql"]);
-  assert.ok(cmds(checkSteps(goSel)).includes("go test ./..."));
-  assert.ok(!cmds(checkSteps(goSel)).some((c) => c.includes("services/catalog/tests/")));
 });
 
 test("#539 frontend đổi → pnpm install/lint/typecheck/test, không dotnet; CI chạy frontend + e2e + images", () => {
@@ -66,7 +61,7 @@ test("#539 deploy/** → test compose (qua dev.mjs) và CI chạy images", () =>
 });
 
 test("#539 hợp đồng/client TS đổi → build backend + pnpm install + test hợp đồng", () => {
-  const sel = select(["contracts/openapi/content.json"]);
+  const sel = select(["contracts/openapi/content.yaml"]);
   assert.deepEqual(cmds(checkSteps(sel)), [
     "dotnet build Minibox.slnx",
     "pnpm install --frozen-lockfile",

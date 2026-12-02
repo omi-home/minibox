@@ -1,4 +1,4 @@
--- Audit của service: EfUnitOfWork ghi một dòng cho mỗi domain event, cùng transaction với dữ liệu và outbox.
+-- Audit của service: pkg/audit (audit.Write trong uow.Do) ghi một dòng mỗi thay đổi, cùng transaction với dữ liệu.
 -- Chỉ ghi thêm: quyền ở security/audit_log.sql.
 CREATE TABLE audit_log (
   id             uuid        PRIMARY KEY,           -- UUIDv7 do ứng dụng sinh

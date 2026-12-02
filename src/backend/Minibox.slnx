@@ -15,19 +15,6 @@
     <Project Path="building-blocks/tests/Minibox.BuildingBlocks.Web.Tests/Minibox.BuildingBlocks.Web.Tests.csproj" />
   </Folder>
   <Folder Name="/services/" />
-  <Folder Name="/services/content/" />
-  <Folder Name="/services/content/src/">
-    <Project Path="services/content/src/Minibox.Content.Api/Minibox.Content.Api.csproj" />
-    <Project Path="services/content/src/Minibox.Content.Application/Minibox.Content.Application.csproj" />
-    <Project Path="services/content/src/Minibox.Content.Contracts/Minibox.Content.Contracts.csproj" />
-    <Project Path="services/content/src/Minibox.Content.Domain/Minibox.Content.Domain.csproj" />
-    <Project Path="services/content/src/Minibox.Content.Infrastructure/Minibox.Content.Infrastructure.csproj" />
-  </Folder>
-  <Folder Name="/services/content/tests/">
-    <Project Path="services/content/tests/Minibox.Content.ArchitectureTests/Minibox.Content.ArchitectureTests.csproj" />
-    <Project Path="services/content/tests/Minibox.Content.IntegrationTests/Minibox.Content.IntegrationTests.csproj" />
-    <Project Path="services/content/tests/Minibox.Content.UnitTests/Minibox.Content.UnitTests.csproj" />
-  </Folder>
   <!-- Mã nguồn template dotnet new minibox-service: chỉ hiển thị để sửa, không build/test cùng solution (ac174_5 sinh service rồi mới build). -->
   <Folder Name="/templates/" />
   <Folder Name="/templates/minibox-service/">
