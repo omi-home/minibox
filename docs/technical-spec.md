@@ -482,7 +482,7 @@ AC thứ i của issue #p ↔ test có tên chứa chuỗi chữ thường `ac<p
 
 Cấu hình omi: `OMI_CLI init --repo-dir minibox --test-cmd "node scripts/test.mjs" --accept-cmd "node scripts/accept.mjs {n}"`; `.omi/project.json` → `commands.check = "node scripts/check.mjs"` (omi ≥ 0.6.2 dùng cho `check`, `commands.test` vẫn là bộ đầy đủ).
 
-CI (`.github/workflows/ci.yml`, #539): mọi PR và push `main` (không chạy lại khi push `develop`: merge squash, cây code giống bản PR đã kiểm). Job `changes` (`check.mjs --ci`) → các job song song `backend`, `frontend`, `scripts`, `e2e`, `images` có `if:` theo output; PR chỉ docs/`*.md`/`.github/ISSUE_TEMPLATE/**` thì job nặng skipped (= pass); sửa `.github/workflows/**` thì chạy đủ. Không dùng `paths` cấp workflow. Thời gian chờ ≈ job chậm nhất.
+CI (`.github/workflows/ci.yml`, #539): mọi PR và push `main`; push `develop` chỉ chạy job `go` để lưu cache Go ở nhánh mặc định (#637: key theo run, restore-keys theo `go.sum`, go test dùng lại kết quả gói không đổi), không kiểm lại code đã kiểm ở PR. Job `changes` (`check.mjs --ci`) → các job song song `backend`, `frontend`, `scripts`, `e2e`, `images` có `if:` theo output; PR chỉ docs/`*.md`/`.github/ISSUE_TEMPLATE/**` thì job nặng skipped (= pass); sửa `.github/workflows/**` thì chạy đủ. Không dùng `paths` cấp workflow. Thời gian chờ ≈ job chậm nhất.
 
 ## 10. Ngưỡng phi chức năng
 

@@ -54,8 +54,10 @@ test("#539 job nặng có if: theo output của job changes (scripts/check.mjs -
   assert.doesNotMatch(ci, /paths(-ignore)?:/);
 });
 
-test("#539 push chỉ main (PR đã chạy CI, merge squash vào develop); giữ concurrency và quyền tối thiểu", () => {
-  assert.ok(ci.includes("\n  push:\n    branches: [main]\n"));
+test("#539/#637 push main chạy đủ, push develop chỉ chạy job go (lưu cache Go ở nhánh mặc định); giữ concurrency và quyền tối thiểu", () => {
+  assert.ok(ci.includes("\n  push:\n    branches: [main, develop]\n"));
+  assert.ok(jobs.changes.includes('if [ "$REF" = refs/heads/develop ]; then echo go=true | tee -a "$GITHUB_OUTPUT"; exit 0; fi'));
+  assert.ok(jobs.changes.includes("REF: ${{ github.ref }}"));
   assert.ok(ci.includes("concurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: true\n"));
   assert.ok(ci.includes("\npermissions:\n  contents: read\n"));
 });
@@ -82,10 +84,34 @@ test("ac217_1 CI chạy smoke e2e trên stack Compose (sau khi build image) và 
   assert.equal(ci.match(/path: ~\/\.cache\/ms-playwright/g)?.length, 2);
 });
 
-test("ac217_1 action ghim theo commit SHA, dependabot nâng github-actions", () => {
-  const uses = [...ci.matchAll(/uses: (\S+)/g)].map((m) => m[1]);
-  assert.ok(uses.length > 0);
-  for (const u of uses) assert.match(u, /@[0-9a-f]{40}$/, u);
+test("#637 job go và e2e: cache Go theo run, khôi phục theo go.sum (go test dùng lại kết quả gói không đổi), tắt cache cố định của setup-go", () => {
+  for (const name of ["go", "e2e"]) {
+    const job = jobs[name];
+    assert.match(job, /cache: false/, name);
+    assert.doesNotMatch(job, /cache-dependency-path: src\/backend/, name);
+    assert.match(job, /go env GOCACHE/, name);
+    assert.match(job, /go env GOMODCACHE/, name);
+    assert.ok(job.includes("key: go-${{ runner.os }}-${{ hashFiles('src/backend/go.sum') }}-${{ github.run_id }}-${{ github.job }}"), name);
+    assert.ok(job.includes("restore-keys: |\n            go-${{ runner.os }}-${{ hashFiles('src/backend/go.sum') }}-\n"), name);
+    assert.ok(job.indexOf("actions/cache@") < job.indexOf("run: node scripts/test.mjs"), name);
+  }
+});
+
+test("#637 go test không tắt test cache (-count) nên dùng lại được kết quả gói không đổi", async () => {
+  const { groups } = await import("./test.mjs");
+  for (const step of groups.go) assert.ok(!step.args.some((arg) => arg.startsWith("-count")), step.args.join(" "));
+});
+
+const workflows = ["ci.yml", "deploy.yml", "omi-audit.yml"].map((name) => [name, readFileSync(join(root, ".github", "workflows", name), "utf8").replace(/\r\n/g, "\n")]);
+
+test("ac217_1/#637 mọi workflow: action ghim theo commit SHA, mọi job có timeout-minutes; dependabot nâng github-actions", () => {
+  for (const [name, text] of workflows) {
+    const uses = [...text.matchAll(/uses: (\S+)/g)].map((m) => m[1]);
+    assert.ok(uses.length > 0, name);
+    for (const use of uses) assert.match(use, /@[0-9a-f]{40}$/, `${name}: ${use}`);
+    for (const block of text.slice(text.indexOf("\njobs:\n")).split(/\n(?= {2}[\w-]+:\n)/).slice(1))
+      assert.match(block, /\n {4}timeout-minutes: \d+\n/, `${name}: ${block.split("\n")[0]}`);
+  }
   assert.match(readFileSync(join(root, ".github", "dependabot.yml"), "utf8"), /package-ecosystem: github-actions/);
 });
 

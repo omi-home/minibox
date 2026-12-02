@@ -36,7 +36,7 @@ test("ac220_2 main: production qua Environment production, dùng commit develop 
 test("ac220_1 deploy vào tailnet bằng node Tailscale tạm thời có tag, host key SSH được ghim, không chạy song song cùng môi trường", () => {
   for (const name of ["deploy-staging", "deploy-production"]) {
     const j = job(name);
-    assert.match(j, /tailscale\/github-action@v3/);
+    assert.match(j, /tailscale\/github-action@[0-9a-f]{40} # v3\./);
     assert.match(j, /tags: tag:ci/);
     assert.match(j, /known_hosts/);
     assert.doesNotMatch(j, /StrictHostKeyChecking=no/);
