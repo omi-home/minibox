@@ -1,5 +1,5 @@
 -- Bản sao danh sách locale của localization (spec §6.6, CR #387) để truy vấn bảng *_translation của catalog theo chuỗi fallback.
--- Sinh từ database/templates/locale-replica.sql; ghi bởi handler localization.LocaleChanged.v1 (queue catalog.localization.LocaleChanged.v1).
+-- Cùng mẫu templates/service/database/patterns/locale-replica.sql; ghi bởi consumer localization.LocaleChanged.v1 (internal/consumer/locale.go).
 -- Không FK tới bảng *_translation: bản sao có thể trễ hơn bản dịch; locale lạ chỉ bị bỏ qua khi đọc.
 
 CREATE TABLE locale_replica (

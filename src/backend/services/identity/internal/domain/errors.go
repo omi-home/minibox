@@ -6,7 +6,7 @@ import (
 	"minibox/pkg/apperr"
 )
 
-// Mã lỗi ổn định của identity; giữ nguyên mã của bản .NET để BFF/frontend không phải đổi (ánh xạ thông báo theo Code).
+// Mã lỗi ổn định của identity; mã không đổi giữa các phiên bản để BFF/frontend không phải đổi (ánh xạ thông báo theo Code).
 var (
 	// ErrLoginRequired: thiếu cả email lẫn username.
 	ErrLoginRequired = apperr.New(apperr.Validation, "Identity.LoginRequired", "Cần email hoặc username.")

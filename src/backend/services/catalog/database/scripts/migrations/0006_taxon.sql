@@ -1,5 +1,5 @@
 -- Bộ sưu tập và thẻ (BRD BR-CAT-01): độc lập với cây danh mục, chung bảng taxon phân biệt bằng kind.
--- Bản dịch theo locale (database/templates/translation-table.sql), lịch sử slug để redirect 301 (spec §6.6).
+-- Bản dịch theo locale (templates/service/database/patterns/translation-table.sql), lịch sử slug để redirect 301 (spec §6.6).
 -- Một sản phẩm thuộc nhiều taxon qua product_taxon. Xóa mềm bằng archived_at; không xóa dòng nên FK không cascade.
 
 CREATE TABLE taxon (

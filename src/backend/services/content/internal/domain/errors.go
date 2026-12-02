@@ -6,7 +6,7 @@ import (
 	"minibox/pkg/apperr"
 )
 
-// Mã lỗi ổn định của MediaImage (giữ mã của bản .NET); BFF ánh xạ Code sang thông báo theo locale.
+// Mã lỗi ổn định của MediaImage (mã không đổi giữa các phiên bản); BFF ánh xạ Code sang thông báo theo locale.
 var (
 	// ErrMediaNotFound: không có ảnh theo id.
 	ErrMediaNotFound = apperr.New(apperr.NotFound, "Media.NotFound", "Không tìm thấy ảnh.")

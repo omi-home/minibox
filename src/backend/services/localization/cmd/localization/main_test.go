@@ -178,8 +178,8 @@ func validate(t *testing.T, schema *jsonschema.Schema, payload string) error {
 	return schema.Validate(instance)
 }
 
-// Service localization đi trọn đường trên DB đã bootstrap + migrate với role thật (port từ ApiHostTests và EventContractTests
-// của bản .NET): API công khai, quản trị chuỗi và locale, ràng buộc DB, audit và sự kiện trong outbox khớp JSON Schema.
+// Service localization đi trọn đường trên DB đã bootstrap + migrate với role thật:
+// API công khai, quản trị chuỗi và locale, ràng buộc DB, audit và sự kiện trong outbox khớp JSON Schema.
 func TestLocalizationDiTronDuong(t *testing.T) {
 	migratorConnectionString, appConnectionString := pgtest.ServiceDB(t, adminConnectionString, serviceName)
 	for range 2 { // chạy lại lần hai không đổi gì

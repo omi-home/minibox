@@ -7,7 +7,7 @@ import (
 	"minibox/pkg/apperr"
 )
 
-// Mã lỗi ổn định của service catalog (giữ nguyên mã của bản .NET); BFF ánh xạ Code sang thông báo theo locale.
+// Mã lỗi ổn định của service catalog (mã không đổi giữa các phiên bản); BFF ánh xạ Code sang thông báo theo locale.
 var (
 	// ErrVersionConflict: bản ghi đã bị lệnh khác sửa sau phiên bản client đang có.
 	ErrVersionConflict = apperr.New(apperr.Conflict, "Concurrency.VersionConflict", "Dữ liệu đã thay đổi, hãy tải lại.")

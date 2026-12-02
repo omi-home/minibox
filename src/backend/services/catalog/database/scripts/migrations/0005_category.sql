@@ -1,5 +1,5 @@
 -- Danh mục nhiều cấp (BRD BR-CAT-01): cây cha–con (vòng lặp chặn ở aggregate Category, dưới pg_advisory_xact_lock 'catalog.category'),
--- bản dịch theo locale (database/templates/translation-table.sql) và lịch sử slug để redirect 301 (spec §6.6).
+-- bản dịch theo locale (templates/service/database/patterns/translation-table.sql) và lịch sử slug để redirect 301 (spec §6.6).
 -- Xóa mềm bằng archived_at; không xóa dòng nên FK không cascade.
 
 CREATE TABLE category (

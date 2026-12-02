@@ -1,6 +1,5 @@
--- Bảng outbox/inbox của Wolverine (spec §2.1) — DDL do Wolverine 6.65.1 sinh (IMessageStore.ToDatabaseScript, schema catalog), không sửa tay.
--- Runtime chạy AutoCreate.None nên role app chỉ cần DML (quyền mặc định từ bootstrap, kể cả sequence).
--- Nâng Wolverine làm đổi schema → IntegrationTests "bảng Wolverine khớp cấu hình" fail; thêm migration mới theo delta, không sửa file này.
+-- Lịch sử: bảng outbox/inbox wolverine_* của backend cũ (thư viện Wolverine, spec §2.1), DDL do Wolverine sinh, không sửa.
+-- Đã thay bằng outbox/inbox của pkg/outbox, pkg/inbox ở 0022_outbox-inbox.sql (CR #595); giữ file vì journal ghi theo tên script.
 DO LANGUAGE plpgsql $tran$
 BEGIN
 

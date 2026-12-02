@@ -54,7 +54,7 @@ func NewVips() (app.MediaImageProcessor, error) {
 	return Vips{}, nil
 }
 
-// Process cài app.MediaImageProcessor. libvips báo lỗi giải mã/mã hoá → domain.RejectUndecodable (như bản .NET), không trả lỗi.
+// Process cài app.MediaImageProcessor. libvips báo lỗi giải mã/mã hoá → domain.RejectUndecodable, không trả lỗi.
 func (Vips) Process(original []byte, widths []int) (app.ProcessedImage, error) {
 	width, height, reason := probe(original)
 	if reason != "" {

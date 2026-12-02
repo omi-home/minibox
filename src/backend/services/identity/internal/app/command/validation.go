@@ -7,7 +7,7 @@ import (
 	"minibox/services/identity/internal/domain"
 )
 
-// ValidationFailedCode là mã lỗi dữ liệu vào sai hình thức (giữ mã ValidationBehavior của bản .NET).
+// ValidationFailedCode là mã lỗi dữ liệu vào sai hình thức (mã không đổi giữa các phiên bản).
 const ValidationFailedCode = "Validation.Failed"
 
 // invalid trả lỗi ValidationFailedCode mô tả detail (chỉ nói về input của chính client).

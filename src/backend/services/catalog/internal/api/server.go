@@ -127,7 +127,7 @@ func NewServer(handlers Handlers) *Server {
 
 // Handler trả http.Handler của API. Mỗi route chạy theo thứ tự cố định: httpx.Guard(authz.Permission(quyền của route), bỏ
 // qua với route công khai) → idempotency.Middleware (route khai header Idempotency-Key trong spec, tức POST tạo mới; cùng
-// unitOfWork với handler; như bản .NET, route sửa/chuyển trạng thái dựa vào version) → validate request theo OpenAPI → handler. Recover, OpenTelemetry và authn bọc ngoài ở cmd/catalog.
+// unitOfWork với handler; route sửa/chuyển trạng thái dựa vào version) → validate request theo OpenAPI → handler. Recover, OpenTelemetry và authn bọc ngoài ở cmd/catalog.
 // Middleware của từng route dựng một lần ở đây, không dựng lại mỗi request (finding 595.36).
 func (server *Server) Handler(unitOfWork *uow.UnitOfWork) (http.Handler, error) {
 	spec, err := gen.GetSwagger()
