@@ -97,6 +97,19 @@ test("#637 job go và e2e: cache Go theo run, khôi phục theo go.sum (go test 
   }
 });
 
+test("#636 e2e trên CI: next build + next start (cache .next/cache), BFF binary, 4 worker song song, spec sửa stub localization chạy sau cùng", () => {
+  assert.ok(jobs.e2e.includes("path: src/frontend/apps/*/.next/cache\n"));
+  assert.ok(jobs.e2e.includes("key: next-${{ runner.os }}-${{ hashFiles('src/frontend/pnpm-lock.yaml') }}-${{ github.run_id }}"));
+  assert.ok(jobs.e2e.indexOf(".next/cache") < jobs.e2e.indexOf("run: node scripts/test.mjs e2e"));
+  const config = readFileSync(join(root, "src", "frontend", "playwright.config.ts"), "utf8");
+  assert.match(config, /CI \? `pnpm -C apps\/\$\{app\} build && pnpm -C apps\/\$\{app\} exec next start -p \$\{port\}`/);
+  assert.match(config, /CI \? `go build -o "\$\{output\}" \.\/bff\/\$\{app\}\/cmd\/bff-\$\{app\} && "\$\{output\}"`/);
+  assert.match(config, /fullyParallel: true/);
+  assert.match(config, /workers: CI \? 4 : undefined/);
+  assert.match(config, /testMatch: "localization\.spec\.ts", dependencies: \["chromium"\]/);
+  assert.match(config, /testIgnore: \["smoke\/\*\*", "localization\.spec\.ts"\]/);
+});
+
 test("#637 go test không tắt test cache (-count) nên dùng lại được kết quả gói không đổi", async () => {
   const { groups } = await import("./test.mjs");
   for (const step of groups.go) assert.ok(!step.args.some((arg) => arg.startsWith("-count")), step.args.join(" "));

@@ -197,7 +197,8 @@ const AuthLayout = ({ title, description, stage, preferences, children }: AuthCa
   const root = useRef<HTMLDivElement>(null);
   useFlyOut(root);
   return (
-    <div ref={root} className="intro relative grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    // overflow-x-clip: vòng ưu đãi của sân khấu (mobile) lấn mép phải vài px, bản build làm trang cuộn ngang (#636).
+    <div ref={root} className="intro relative grid min-h-dvh overflow-x-clip lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <BrandScene />
       <div className="absolute top-4 right-4 z-sticky sm:top-6 sm:right-6">
         <AuthToolbar {...preferences} />
