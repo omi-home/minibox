@@ -2,13 +2,10 @@
 // `node scripts/check.mjs [base]` chạy test; `node scripts/check.mjs --ci [base]` in output cho job `changes` của CI.
 // File không phân loại được → chạy toàn bộ như scripts/test.mjs (an toàn hơn bỏ sót).
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { backend, isMain, root, runAll } from "./run.mjs";
+import { isMain, root, runAll } from "./run.mjs";
 import { step, testSteps } from "./test.mjs";
-
-// File Go (kể cả nằm trong thư mục service .NET lúc chuyển, CR #595) → go vet + go test cả module (nhanh, không chia theo gói).
-const goFile = /^src\/backend\/(.*\.go|go\.(mod|sum)|go\.Dockerfile)$/;
 
 const ignored = [/^docs\//, /\.md$/i, /^\.github\/ISSUE_TEMPLATE\//];
 
@@ -17,42 +14,20 @@ const scriptTestFiles = () =>
     readdirSync(join(root, d)).filter((f) => f.endsWith(".test.mjs")).map((f) => `${d}/${f}`),
   );
 
-/** Service đã có bản Go (có cmd/<svc>): file ngoài src/, tests/ test bằng go test cả module. Service đang port theo phần
- * còn src/, tests/ của bản .NET: file trong đó vẫn chạy dotnet test. */
-const isGoService = (svc) => existsSync(join(backend, "services", svc, "cmd"));
-
-const serviceTests = (svc) => {
-  const dir = join(backend, "services", svc, "tests");
-  if (!existsSync(dir)) return null;
-  return readdirSync(dir)
-    .filter((p) => existsSync(join(dir, p, `${p}.csproj`)))
-    .map((p) => `services/${svc}/tests/${p}/${p}.csproj`);
-};
-
 /** Phân loại file đổi (đường dẫn tương đối root, dấu /) thành phần cần test. */
 export function select(files) {
-  const sel = { all: false, go: false, bff: false, dotnet: new Set(), contracts: false, frontend: false, deploy: false, workflow: false, scripts: new Set() };
+  const sel = { all: false, go: false, bff: false, contracts: false, frontend: false, deploy: false, workflow: false, scripts: new Set() };
   const tests = scriptTestFiles();
   const referencing = (f) => tests.filter((t) => readFileSync(join(root, t), "utf8").includes(basename(f)));
-  const addDotnet = (projects) => (projects ? projects.forEach((p) => sel.dotnet.add(p)) : sel.dotnet.add("*"));
 
   for (const f of files) {
     if (ignored.some((r) => r.test(f))) continue;
-    let m;
-    if (f.startsWith("src/backend/bff/")) {
+    if (f.startsWith("src/backend/")) {
+      // Một module Go → go vet + go test cả module (nhanh, không chia theo gói); sqlc.yaml, queries/*.sql, oapi-codegen.yaml
+      // đi qua go generate/codegencheck và test tích hợp.
       sel.go = true;
-      sel.bff = true; // e2e chạy app Next cùng BFF Go (playwright.config.ts)
-    } else if (goFile.test(f)) {
-      sel.go = true;
-      if (!f.endsWith(".go")) referencing(f).forEach((t) => sel.scripts.add(t)); // go.mod, go.Dockerfile có test tĩnh
-    } else if ((m = f.match(/^src\/backend\/services\/([^/]+)\/(?!src\/|tests\/)/)) && isGoService(m[1])) {
-      sel.go = true; // sqlc.yaml, queries/*.sql, oapi-codegen.yaml: go generate/codegencheck và test tích hợp của service
-    } else if ((m = f.match(/^src\/backend\/services\/([^/]+)\//))) {
-      addDotnet(serviceTests(m[1]));
-      sel.contracts = true;
-    } else if (f.startsWith("src/backend/")) {
-      addDotnet(null);
-      sel.contracts = true;
+      if (f.startsWith("src/backend/bff/")) sel.bff = true; // e2e chạy app Next cùng BFF Go (playwright.config.ts)
+      if (/^src\/backend\/[^/]+$/.test(f)) referencing(f).forEach((t) => sel.scripts.add(t)); // go.mod, Dockerfile có test tĩnh
     } else if (f.startsWith("src/frontend/")) {
       sel.frontend = true;
       if (f.startsWith("src/frontend/packages/api-clients/")) sel.contracts = true;
@@ -62,11 +37,7 @@ export function select(files) {
     } else if (tests.includes(f)) {
       sel.scripts.add(f);
     } else if (f.startsWith("database/")) {
-      if ((m = f.match(/^database\/schemas\/([^/]+)\//))) {
-        if (isGoService(m[1]) || f === "database/schemas/go.mod") sel.go = true; // migration nhúng vào binary Go (embed.go)
-        // Service đang port theo phần (CR #595) còn bản .NET (tests/*.csproj) dùng chung schema: test cả hai.
-        if (!isGoService(m[1]) || serviceTests(m[1])?.length) addDotnet(serviceTests(m[1]));
-      }
+      if (f.startsWith("database/schemas/")) sel.go = true; // migration nhúng vào binary Go (embed.go)
       tests.filter((t) => t.startsWith("database/")).forEach((t) => sel.scripts.add(t));
       referencing(f).forEach((t) => sel.scripts.add(t));
     } else if (/^(scripts|deploy|\.github)\//.test(f)) {
@@ -82,20 +53,13 @@ export function select(files) {
       sel.all = true; // file gốc repo (.nvmrc, .gitattributes...) ảnh hưởng mọi phần
     }
   }
-  if (sel.dotnet.has("*")) sel.dotnet = new Set(["*"]);
   return sel;
 }
 
 export function checkSteps(sel) {
   if (sel.all) return testSteps();
   const steps = [];
-  if (sel.dotnet.has("*")) steps.push(step.dotnet);
-  else for (const p of [...sel.dotnet].sort()) steps.push({ cmd: "dotnet", args: ["test", "--project", p], cwd: backend });
-  if (sel.contracts) {
-    // openapi.test so contracts/openapi với bản build vừa sinh: chưa build thì build cả solution.
-    if (!sel.dotnet.size) steps.push({ cmd: "dotnet", args: ["build", "Minibox.slnx"], cwd: backend });
-    steps.push(step.install, step.contracts);
-  }
+  if (sel.contracts) steps.push(step.install, step.contracts);
   if (sel.go) steps.push(step.govet, step.gotest);
   if (sel.frontend) steps.push(step.install, step.lint, step.typecheck, step.test);
   if (sel.scripts.has("*")) steps.push(step.scripts);
@@ -105,17 +69,15 @@ export function checkSteps(sel) {
 
 /** Output job `changes` của CI: job nặng nào cần chạy. */
 export function ciOutputs(sel) {
-  if (sel.all || sel.workflow) return { backend: true, go: true, frontend: true, scripts: true, e2e: true, images: true };
-  const backendJob = sel.dotnet.size > 0 || sel.contracts;
-  const frontendJob = sel.frontend;
+  if (sel.all || sel.workflow) return { contracts: true, go: true, frontend: true, scripts: true, e2e: true, images: true };
   return {
-    backend: backendJob,
+    contracts: sel.contracts,
     go: sel.go,
-    frontend: frontendJob,
+    frontend: sel.frontend,
     scripts: sel.scripts.size > 0,
-    e2e: frontendJob || sel.bff,
-    // Image service Go (go.Dockerfile) build từ cả module: đổi Go thì build lại image + smoke.
-    images: backendJob || frontendJob || sel.deploy || sel.go,
+    e2e: sel.frontend || sel.bff,
+    // Image Go (src/backend/Dockerfile) build từ cả module: đổi Go thì build lại image + smoke.
+    images: sel.frontend || sel.deploy || sel.go,
   };
 }
 

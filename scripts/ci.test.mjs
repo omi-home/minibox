@@ -1,4 +1,4 @@
-// Kiểm workflow CI (spec §9.3, NFR #217, #539): mỗi PR chạy các nhóm test chuẩn + e2e song song trên ubuntu có Docker (Testcontainers), cache NuGet/pnpm.
+// Kiểm workflow CI (spec §9.3, NFR #217, #539): mỗi PR chạy các nhóm test chuẩn + e2e song song trên ubuntu có Docker (Testcontainers), cache Go/pnpm.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -13,7 +13,7 @@ const ci = readFileSync(join(root, ".github", "workflows", "ci.yml"), "utf8");
 const jobs = Object.fromEntries(
   ci.slice(ci.indexOf("\njobs:\n")).split(/\n(?= {2}[\w-]+:\n)/).slice(1).map((b) => [b.match(/^ {2}([\w-]+):/)[1], `${b}\n`]),
 );
-const HEAVY = ["backend", "frontend", "scripts", "e2e"];
+const HEAVY = ["contracts", "frontend", "scripts", "e2e"];
 
 test("ac217_1 CI chạy trên mọi PR: đủ nhóm test chuẩn (gồm Testcontainers) và e2e smoke trên ubuntu-latest", () => {
   assert.match(ci, /^on:\n(?: {2}.*\n)* {2}pull_request:/m);
@@ -60,17 +60,17 @@ test("#539 push chỉ main (PR đã chạy CI, merge squash vào develop); giữ
   assert.ok(ci.includes("\npermissions:\n  contents: read\n"));
 });
 
-test("#539 test.mjs không tham số vẫn chạy đủ backend/go/frontend/scripts", async () => {
+test("#539 test.mjs không tham số vẫn chạy đủ contracts/go/frontend/scripts", async () => {
   const { testSteps, groups } = await import("./test.mjs");
-  assert.deepEqual(testSteps(), [...new Set([...groups.scripts, ...groups.backend, ...groups.go, ...groups.frontend])]);
+  assert.deepEqual(testSteps(), [...new Set([...groups.scripts, ...groups.contracts, ...groups.go, ...groups.frontend])]);
 });
 
-test("ac217_1 CI ghim toolchain theo repo và cache NuGet/pnpm", () => {
-  assert.match(ci, /global-json-file: src\/backend\/global\.json/);
+test("ac217_1 CI ghim toolchain theo repo và cache Go/pnpm, không còn .NET", () => {
+  assert.match(ci, /go-version-file: src\/backend\/go\.mod/);
+  assert.doesNotMatch(ci, /dotnet|nuget/i);
   assert.match(ci, /node-version-file: \.nvmrc/);
   const pnpm = JSON.parse(readFileSync(join(root, "src", "frontend", "package.json"), "utf8")).packageManager.split("@")[1];
   assert.match(ci, new RegExp(`version: ${pnpm.replaceAll(".", "\.")}`));
-  assert.match(ci, /path: ~\/\.nuget\/packages/);
   assert.match(ci, /cache: pnpm/);
   assert.match(ci, /cache-dependency-path: src\/frontend\/pnpm-lock\.yaml/);
 });
@@ -93,7 +93,7 @@ test("ac217_1 compose ci: image app build tại chỗ từ Dockerfile, chỉ adm
   const c = JSON.parse(execFileSync("docker", [...composeArgs("ci"), "config", "--format", "json"], { cwd: root, encoding: "utf8" }));
   assert.equal(c.name, "minibox-ci");
   for (const svc of ["backend-identity", "backend-localization", "backend-catalog", "backend-content", "bff-admin", "bff-shop", "frontend-admin", "frontend-shop"]) {
-    assert.match(c.services[svc].build?.dockerfile ?? "", /src\/(backend|frontend)\/(go\.)?Dockerfile$/, svc);
+    assert.match(c.services[svc].build?.dockerfile ?? "", /src\/(backend|frontend)\/Dockerfile$/, svc);
     assert.ok(c.services[svc].healthcheck?.test, `${svc} thiếu healthcheck`);
   }
   const published = Object.entries(c.services).filter(([, s]) => s.ports?.length).map(([n, s]) => [n, s.ports.map((p) => p.host_ip)]);

@@ -25,7 +25,6 @@ func run(t *testing.T, directory string, name string, arguments ...string) strin
 	return string(output)
 }
 
-// .json là hợp đồng do service .NET sinh lúc build, chuyển thành .yaml viết tay khi port service đó sang Go.
 func TestMoiOpenAPISinhDuocServerVaClientGo(t *testing.T) {
 	entries, err := os.ReadDir(contractsDirectory)
 	if err != nil {
@@ -33,8 +32,7 @@ func TestMoiOpenAPISinhDuocServerVaClientGo(t *testing.T) {
 	}
 	specs := 0
 	for _, entry := range entries {
-		extension := filepath.Ext(entry.Name())
-		if extension != ".yaml" && extension != ".json" {
+		if filepath.Ext(entry.Name()) != ".yaml" {
 			continue
 		}
 		specs++

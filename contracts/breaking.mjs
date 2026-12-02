@@ -49,29 +49,23 @@ function ensureRef(ref) {
   }
 }
 
-const readSpec = (file, text) => (file.endsWith(".json") ? JSON.parse(text) : text);
-
-/** Bản spec của service trên ref: cùng tên file, hoặc đuôi kia (.json do .NET sinh → .yaml viết tay khi port sang Go). */
+/** Bản spec của service trên ref; null khi service mới. */
 function baseSpec(ref, file) {
-  const name = file.replace(/\.(json|yaml)$/, "");
-  for (const candidate of [file, `${name}.json`, `${name}.yaml`]) {
-    try {
-      return readSpec(candidate, git("show", `${ref}:contracts/openapi/${candidate}`));
-    } catch {
-      // thử tên kế
-    }
+  try {
+    return git("show", `${ref}:contracts/openapi/${file}`);
+  } catch {
+    return null;
   }
-  return null; // service mới
 }
 
-/** Kiểm mọi contracts/openapi/*.{json,yaml} so với ref. Service chưa có trên ref thì bỏ qua. Trả { file: lỗi[] } chỉ gồm file phá vỡ. */
+/** Kiểm mọi contracts/openapi/*.yaml so với ref. Service chưa có trên ref thì bỏ qua. Trả { file: lỗi[] } chỉ gồm file phá vỡ. */
 export function checkAgainst(ref = process.env.OPENAPI_BASE_REF || "origin/develop") {
   ensureRef(ref);
   const failures = {};
-  for (const file of readdirSync(join(root, "contracts", "openapi")).filter((f) => /\.(json|yaml)$/.test(f))) {
+  for (const file of readdirSync(join(root, "contracts", "openapi")).filter((f) => f.endsWith(".yaml"))) {
     const base = baseSpec(ref, file);
     if (base === null) continue;
-    const errors = breakingErrors(base, readSpec(file, readFileSync(join(root, "contracts", "openapi", file), "utf8")));
+    const errors = breakingErrors(base, readFileSync(join(root, "contracts", "openapi", file), "utf8"));
     if (errors.length) failures[file] = errors;
   }
   return failures;

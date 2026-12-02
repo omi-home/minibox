@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { breakingErrors, checkAgainst } from "../breaking.mjs";
 
-// Fixture JSON tối thiểu (hợp đồng .NET sinh dạng JSON đã gỡ hết ở #625): hai endpoint.
+// Fixture tối thiểu dạng object (breakingErrors nhận cả object lẫn YAML): hai endpoint.
 const ok = { 200: { description: "OK" } };
 const catalog = () => ({
   openapi: "3.0.1",
@@ -38,7 +38,7 @@ test("ac212_2 OpenAPI hiện tại không phá vỡ so với develop (hoặc đ�
   assert.deepEqual(checkAgainst(), {});
 });
 
-// Spec-first (CR #595): hợp đồng viết tay bằng YAML; lúc port, bản trên develop còn là JSON do .NET sinh.
+// Spec-first (CR #595): hợp đồng viết tay bằng YAML.
 const yamlSpec = (version, paths) =>
   `openapi: 3.1.1\ninfo:\n  title: sample\n  version: "${version}"\npaths:\n` +
   paths.map((p) => `  ${p}:\n    get:\n      responses:\n        "200":\n          description: OK\n`).join("");
@@ -47,11 +47,4 @@ test("#602 YAML xoá endpoint mà không tăng major bị báo phá vỡ, tăng 
   const base = yamlSpec("1.0.0", ["/a", "/b"]);
   assert.match(breakingErrors(base, yamlSpec("1.1.0", ["/a"]))[0], /api-path-removed/);
   assert.deepEqual(breakingErrors(base, yamlSpec("2.0.0", ["/a"])), []);
-});
-
-test("#602 chuyển JSON (.NET) sang YAML viết tay vẫn so được phá vỡ", () => {
-  const base = { openapi: "3.1.1", info: { title: "sample", version: "1.0.0" }, paths: {} };
-  for (const path of ["/a", "/b"]) base.paths[path] = { get: { responses: { 200: { description: "OK" } } } };
-  assert.deepEqual(breakingErrors(base, yamlSpec("1.0.0", ["/a", "/b"])), []);
-  assert.match(breakingErrors(base, yamlSpec("1.0.0", ["/a"]))[0], /api-path-removed/);
 });

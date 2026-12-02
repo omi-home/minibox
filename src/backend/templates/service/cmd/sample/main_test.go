@@ -66,7 +66,7 @@ func (client apiClient) do(method, path, permissions, idempotencyKey, body strin
 
 // Mẫu sample đi trọn đường trên DB đã bootstrap + migrate với role thật: route OpenAPI → guard → validate → idempotency
 // → handler api → command app → uow.Do → repository sqlc → outbox + audit; query → read sqlc.
-func TestSampleDiTronDuong(t *testing.T) {
+func Test_ac455_1_ac187_1_ac187_4_sample_di_tron_duong(t *testing.T) {
 	migratorConnectionString, appConnectionString := pgtest.ServiceDB(t, adminConnectionString, serviceName)
 	if err := migrate.Migrate(context.Background(), migratorConnectionString, serviceName, database.Scripts); err != nil {
 		t.Fatal(err)

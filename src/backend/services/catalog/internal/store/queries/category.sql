@@ -1,5 +1,5 @@
 -- name: LockCategoryTree :exec
--- Khoá tuần tự mọi thay đổi cấu trúc cây tới hết transaction (cùng khoá với bản .NET để hai bản chạy song song vẫn loại trừ nhau).
+-- Khoá tuần tự mọi thay đổi cấu trúc cây tới hết transaction.
 SELECT pg_advisory_xact_lock(hashtext('catalog.category'));
 
 -- name: ListCategoryNodes :many

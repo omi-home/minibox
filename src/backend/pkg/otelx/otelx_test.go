@@ -15,7 +15,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
 
-func TestRedactText(t *testing.T) {
+func Test_ac224_2_redact_text(t *testing.T) {
 	for input, want := range map[string]string{
 		"Authorization: Bearer abc.def":              "Authorization: Bearer ***",
 		"token eyJhbGciOi.eyJzdWIi.sig hết":          "token *** hết",
@@ -31,7 +31,7 @@ func TestRedactText(t *testing.T) {
 	}
 }
 
-func TestLoggerJSONCheVaTraceID(t *testing.T) {
+func Test_ac224_2_logger_json_che_va_trace_id(t *testing.T) {
 	var buffer bytes.Buffer
 	logger := NewLogger(&buffer)
 	tracerProvider := sdktrace.NewTracerProvider()

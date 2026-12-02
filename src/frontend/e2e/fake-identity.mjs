@@ -1,6 +1,6 @@
-// Identity giả cho e2e admin và shop: cùng hợp đồng HTTP với contracts/openapi/identity.json (/auth/*), dữ liệu trong bộ nhớ.
+// Identity giả cho e2e admin và shop: cùng hợp đồng HTTP với contracts/openapi/identity.yaml (/auth/*), dữ liệu trong bộ nhớ.
 // Email "gửi" đi nằm trong hộp thư giả: GET /_mail?to=<email> trả thư mới nhất { subject, text } (thay Mailpit khi e2e).
-// ponytail: thay bằng identity thật khi e2e chạy trên stack Compose (#219); hành vi thật đã có AuthApiTests ac208_1 phía .NET.
+// ponytail: thay bằng identity thật khi e2e chạy trên stack Compose (#219).
 import { randomBytes, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { base32, totp } from "./totp.mjs";

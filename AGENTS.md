@@ -4,7 +4,7 @@ Nguồn sự thật: `docs/technical-spec.md` (kỹ thuật), `docs/business-req
 
 ## Comment tài liệu (spec §8.7)
 
-- **Backend Go** (`src/backend/**/*.go`, gói không phải test): doc comment cho mọi identifier exported và `// Package …` cho mỗi gói; câu đầu bắt đầu bằng tên identifier, nêu điều kiện, lỗi trả về (mã `apperr`). `revive` trong CI chặn thiếu comment. Mã .NET còn lại (đến #610) giữ chuẩn XML documentation cũ.
+- **Backend Go** (`src/backend/**/*.go`, gói không phải test): doc comment cho mọi identifier exported và `// Package …` cho mỗi gói; câu đầu bắt đầu bằng tên identifier, nêu điều kiện, lỗi trả về (mã `apperr`). Chi tiết và ví dụ ở spec §8.7.
 - **Frontend** (`src/frontend`): TSDoc cho mọi export — câu tóm tắt, `@param name - mô tả`, `@returns`, `@throws`, `@remarks`/`@example`. `pnpm lint` chặn thiếu comment và sai cú pháp TSDoc.
 - Viết tiếng Việt, nói ý nghĩa/hợp đồng chứ không lặp tên hay kiểu. Không bắt buộc với test và file cấu hình.
 
@@ -16,9 +16,8 @@ Nguồn sự thật: `docs/technical-spec.md` (kỹ thuật), `docs/business-req
 - Chỉ query có tham số; cấm ghép chuỗi vào SQL (`gosec` chặn).
 - Next.js chỉ gọi BFF (`bff-shop`, `bff-admin`); BFF giữ phiên, không chứa nghiệp vụ. Gateway chỉ nhận webhook bên thứ ba.
 - `internal/` của Go + `tools/archtest` chặn vi phạm luật import.
-- Port .NET → Go không dịch 1-1: viết đúng idiom Go và chiều phụ thuộc Clean Architecture ngay lần đầu. `pkg` chia nhóm thuần (`apperr`, `money`, `quantity`, `currentuser`, `authz`) và hạ tầng (spec §5.3); kiểu thư viện ngoài (pgx, JWT, HTTP) không lộ ra `domain`/`app`; `app` dùng `uow.Do(ctx, func(ctx) error)`, người gọi đọc bằng `currentuser.From`.
+- Viết đúng idiom Go và chiều phụ thuộc Clean Architecture ngay lần đầu. `pkg` chia nhóm thuần (`apperr`, `money`, `quantity`, `currentuser`, `authz`) và hạ tầng (spec §5.3); kiểu thư viện ngoài (pgx, JWT, HTTP) không lộ ra `domain`/`app`; `app` dùng `uow.Do(ctx, func(ctx) error)`, người gọi đọc bằng `currentuser.From`.
 - Đặt tên đầy đủ, không viết tắt (biến, tham số, receiver, cả trong test); chỉ giữ `ctx`, `err`, `tx`, `w`/`r` (HTTP handler), `t`/`m` (test), `i`, `ok`, `id`.
-- Đang chuyển (CR #595): mã .NET còn lại chỉ sửa lỗi, không thêm tính năng cho service đã có task port; gỡ ở #610.
 
 ## Component React
 

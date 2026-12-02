@@ -50,8 +50,7 @@ const (
 	maxBodyBytes    = 4 << 20
 	// inspectionInterval là chu kỳ worker quét upload chờ kiểm khi hết việc.
 	inspectionInterval = 2 * time.Second
-	// localeQueue là queue bền nhận localization.LocaleChanged.v1. Tên mới (không dùng lại queue Wolverine
-	// catalog.localization.LocaleChanged.v1 vì khác tham số dead-letter); queue cũ xoá tay sau khi chuyển (docs/deploy.md).
+	// localeQueue là queue bền nhận localization.LocaleChanged.v1.
 	localeQueue = "catalog.locale-changed"
 )
 

@@ -1,6 +1,6 @@
 //go:build vips
 
-// Test xử lý ảnh thật bằng libvips; chạy trong image Docker của content (go.Dockerfile LIBVIPS=1), không chạy ở go test thường.
+// Test xử lý ảnh thật bằng libvips; chạy trong image Docker của content (Dockerfile LIBVIPS=1), không chạy ở go test thường.
 package imaging
 
 import (

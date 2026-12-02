@@ -1,12 +1,41 @@
 // Khung backend Go (CR #595, #598): một module src/backend/go.mod và Dockerfile multi-stage chung cho mọi binary Go.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { backend } from "./run.mjs";
+import { backend, root } from "./run.mjs";
 
 // Chuẩn hoá CRLF (checkout Windows) để regex neo ^…$ với cờ m vẫn khớp.
 const read = (f) => readFileSync(join(backend, f), "utf8").replaceAll("\r\n", "\n");
+
+test("ac174_1 repo có khung theo spec §8.1, root không chứa file của frontend/backend", () => {
+  for (const path of ["src/backend/go.mod", "src/backend/pkg", "src/backend/services", "src/backend/templates/service",
+    "src/frontend/package.json", "src/frontend/pnpm-workspace.yaml", "src/frontend/pnpm-lock.yaml", "contracts/openapi", "database", "docs"]) {
+    assert.ok(existsSync(join(root, path)), `thiếu ${path}`);
+  }
+  for (const path of ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "node_modules", "go.mod", "frontend", "backend"]) {
+    assert.ok(!existsSync(join(root, path)), `root không được có ${path}`);
+  }
+});
+
+test("#610 không còn mã hay cấu hình .NET trong repo", () => {
+  const files = execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8" }).split("\n");
+  const dotnet = files.filter((f) => /\.(cs|csproj|sln|slnx|props|targets)$|(^|\/)(global\.json|NuGet\.config)$/i.test(f));
+  assert.deepEqual(dotnet, []);
+});
+
+test("ac455_4 mã Go không ghép chuỗi vào SQL (fmt.Sprintf/+ quanh câu SQL; chỉ query có tham số)", () => {
+  const files = execFileSync("git", ["ls-files", "*.go"], { cwd: backend, encoding: "utf8" }).split("\n")
+    // internal/pgtest chỉ dùng trong test (dựng DB tạm với mật khẩu cố định).
+    .filter((f) => f && !f.endsWith("_test.go") && !f.endsWith(".gen.go") && !f.startsWith("internal/pgtest/"));
+  const sqlKeyword = /\b(SELECT|INSERT|UPDATE|DELETE|WHERE)\b/;
+  const hits = files.flatMap((f) =>
+    read(f).split("\n").flatMap((line, i) =>
+      sqlKeyword.test(line) && (/fmt\.Sprintf\(/.test(line) || /"\s*\+\s*\w|\w\s*\+\s*"/.test(line)) ? [`${f}:${i + 1}`] : []),
+  );
+  assert.deepEqual(hits, []);
+});
 
 test("#598 go.mod: một module cho src/backend, ghim phiên bản Go", () => {
   const mod = read("go.mod");
@@ -14,8 +43,8 @@ test("#598 go.mod: một module cho src/backend, ghim phiên bản Go", () => {
   assert.match(mod, /^go 1\.\d+(\.\d+)?$/m);
 });
 
-test("#598 go.Dockerfile: build tĩnh trên image golang ghim digest, runtime alpine ghim digest, user không phải root, health check", () => {
-  const df = read("go.Dockerfile");
+test("#598 Dockerfile: build tĩnh trên image golang ghim digest, runtime alpine ghim digest, user không phải root, health check", () => {
+  const df = read("Dockerfile");
   const froms = [...df.matchAll(/^FROM (\S+)/gm)].map((m) => m[1]);
   assert.equal(froms.length, 2, "multi-stage: build + runtime");
   assert.match(froms[0], /^golang:[\d.]+-alpine@sha256:[0-9a-f]{64}$/);

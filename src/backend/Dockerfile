@@ -1,38 +1,35 @@
-# Image chung cho mọi service .NET (spec §8.3). Build từ gốc repo:
-#   docker build -f src/backend/Dockerfile --build-arg SERVICE=identity --build-arg PROJECT=Identity -t minibox/backend-identity .
-# SERVICE = tên schema/thư mục (services/<SERVICE>), PROJECT = tiền tố project (Minibox.<PROJECT>.Api).
-# Base ghim digest; nâng cấp: docker buildx imagetools inspect <image:tag> rồi thay digest.
+# Image chung cho mọi binary Go: service, BFF, gateway (CR #595, spec §8.3). Build từ gốc repo:
+#   docker build -f src/backend/Dockerfile --build-arg TARGET=services/identity/cmd/identity -t minibox/backend-identity .
+# TARGET = đường dẫn gói main trong src/backend.
+# LIBVIPS=1 (content): build CGO với -tags vips trên libvips của Alpine, chạy test cần libvips trước khi build, image chạy cài
+# vips + vips-heif + libheif-aom (mã hoá AVIF).
+# Base ghim digest; nâng cấp: docker buildx imagetools inspect <image:tag> rồi thay digest (phiên bản golang khớp go.mod; Alpine
+# của image chạy khớp Alpine của golang để libvips lúc chạy cùng bản lúc build).
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d AS build
-ARG SERVICE
-ARG PROJECT
-ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
-WORKDIR /repo
-# Directory.Build.props nhúng database/schemas/<svc>/scripts vào Api cho chế độ --migrate.
-COPY database/schemas database/schemas
-COPY src/backend src/backend
-WORKDIR /repo/src/backend/services/${SERVICE}/src/Minibox.${PROJECT}.Api
-# OpenAPI chỉ sinh ở CI (contracts/tests), không trong image.
-RUN dotnet build -c Release -p:OpenApiGenerateDocuments=false
-# Wolverine production nạp code sinh sẵn (TypeLoadMode.Static): sinh vào Internal/Generated rồi publish kèm.
-# Cấu hình giữ chỗ chỉ để dựng host; codegen không kết nối PostgreSQL/RabbitMQ.
-RUN ConnectionStrings__App="Host=codegen" ConnectionStrings__RabbitMq="amqp://codegen" Identity__Authority="http://codegen" ClamAv__Host="codegen" \
-    dotnet run -c Release --no-build --no-launch-profile -- codegen write
-# Không đóng gói XML doc (mô tả API nội bộ) vào image (220.1).
-RUN dotnet publish -c Release -o /out -p:OpenApiGenerateDocuments=false -p:GenerateDocumentationFile=false \
-    && find /out -name '*.xml' -delete && find /out -name '*.pdb' -delete \
-    # Runtime Alpine (musl) chỉ nạp thư viện native linux-musl-*; bỏ bản cho nền tảng khác (libvips mỗi bản ~20 MB).
-    && { [ ! -d /out/runtimes ] || find /out/runtimes -mindepth 1 -maxdepth 1 ! -name 'linux-musl-*' -exec rm -rf {} +; } \
-    && ln -s "Minibox.${PROJECT}.Api.dll" /out/app.dll
+FROM golang:1.27.2-alpine@sha256:f92b6ef800e499660581efdabdf25d9d817a9d124eaf900924f0504e7e27e12d AS build
+ARG TARGET
+ARG LIBVIPS=
+RUN if [ -n "$LIBVIPS" ]; then apk add --no-cache build-base vips-dev vips-heif libheif-aom; fi
+WORKDIR /repo/src/backend
+# --migrate nhúng database/schemas/<svc>/scripts bằng embed.FS (spec §4.4): module minibox/database/schemas được go.mod
+# replace tới ../../database/schemas nên phải có trước go mod download.
+COPY database/schemas /repo/database/schemas
+COPY src/backend/go.mod src/backend/go.sum* ./
+RUN go mod download
+COPY src/backend .
+# Không libvips: binary tĩnh (CGO tắt). Có libvips: test bộ xử lý ảnh thật (gói duy nhất có test cần libvips) rồi build CGO.
+RUN test -n "$TARGET" && if [ -n "$LIBVIPS" ]; then \
+      CGO_ENABLED=1 go test -tags vips ./services/content/internal/integrations/imaging/ && \
+      CGO_ENABLED=1 go build -tags vips -trimpath -ldflags="-s -w" -o /out/app "./$TARGET"; \
+    else CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/app "./$TARGET"; fi
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine@sha256:21c3f9798416cba4c0576a947c286231cb71ea2884896cb968253f5c9668f930
-# ICU + tzdata: định dạng theo culture và múi giờ cửa hàng (Asia/Ho_Chi_Minh, spec §2.5, §6.6).
-RUN apk add --no-cache icu-libs tzdata
-ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false ASPNETCORE_HTTP_PORTS=8080
-WORKDIR /app
-COPY --from=build /out .
-# User không phải root có sẵn trong image aspnet (APP_UID).
-USER $APP_UID
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+# tzdata: múi giờ cửa hàng (Asia/Ho_Chi_Minh, spec §2.5); ca-certificates: gọi HTTPS ra ngoài (adapter provider).
+ARG LIBVIPS=
+RUN apk add --no-cache ca-certificates tzdata && if [ -n "$LIBVIPS" ]; then apk add --no-cache vips vips-heif libheif-aom; fi
+COPY --from=build /out/app /app/app
+# uid cố định (deploy.mjs BACKEND_UID): file Docker secret quyền 400 thuộc uid này.
+USER 1654:1654
 EXPOSE 8080
-HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=5 CMD wget -q -O /dev/null http://127.0.0.1:8080/health/ready || exit 1
-ENTRYPOINT ["dotnet", "app.dll"]
+HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=5 CMD wget -q -O /dev/null http://127.0.0.1:8080/health/ready || exit 1
+ENTRYPOINT ["/app/app"]

@@ -77,7 +77,7 @@ func (server *testServer) count(t *testing.T, table string) int64 {
 	return pgtest.Scalar[int64](t, server.connectionString, "SELECT count(*) FROM "+table)
 }
 
-func TestLapLaiNhanKetQuaLanDau(t *testing.T) {
+func Test_ac187_5_lap_lai_nhan_ket_qua_lan_dau(t *testing.T) {
 	server := newTestServer(t)
 	first := server.post("rau", validKey, "{}")
 	again := server.post("rau", validKey, "{}")
@@ -113,7 +113,7 @@ func TestHandlerLoiThiRollbackVaChoGuiLai(t *testing.T) {
 	}
 }
 
-func TestTrungSongSongChiChayMotLan(t *testing.T) {
+func Test_ac187_5_trung_song_song_chi_chay_mot_lan(t *testing.T) {
 	server := newTestServer(t)
 	var waitGroup sync.WaitGroup
 	responses := make([]*httptest.ResponseRecorder, 5)

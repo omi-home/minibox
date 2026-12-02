@@ -18,14 +18,14 @@ const BACKENDS = ["identity", "localization", "catalog", "content"];
 // ponytail: bỏ infra-clamav — lần đầu tải CSDL chữ ký mất ~6 phút (vượt ngân sách CI 15 phút) và chưa app nào dùng; thêm khi có service quét file.
 const SKIP = ["infra-clamav"];
 
-/** Băm PHC Argon2id cùng tham số Argon2idPasswordHasher của identity (19 MiB, t=2, p=1, tag 32 byte). */
+/** Băm PHC Argon2id cùng tham số băm mật khẩu của identity (security/password.go) (19 MiB, t=2, p=1, tag 32 byte). */
 export const argon2id = (password, salt = randomBytes(16)) => {
   const hash = argon2Sync("argon2id", { message: password, nonce: salt, parallelism: 1, tagLength: 32, memory: 19456, passes: 2 });
   const b64 = (b) => b.toString("base64").replace(/=+$/, "");
   return `$argon2id$v=19$m=19456,t=2,p=1$${b64(salt)}$${b64(hash)}`;
 };
 
-/** Chuỗi kết nối role `<svc>_<kind>` trong mạng Compose (URL cho service Go, dạng Npgsql cho .NET). */
+/** Chuỗi kết nối role `<svc>_<kind>` trong mạng Compose. */
 const appConnection = (svc, passwords, kind = "app") => connectionString(svc, kind, passwords[`${svc}_${kind}`]);
 
 const sh = (cmd, args, { env = {}, input, cwd = root } = {}) => {

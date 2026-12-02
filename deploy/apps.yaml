@@ -36,7 +36,7 @@ x-frontend: &frontend
     start_period: 20s
 
 services:
-  # Binary Go (src/backend/go.Dockerfile, #605): đọc DATABASE_URL, RABBITMQ_URL, MFA_ENCRYPTION_KEY từ /run/secrets/<TÊN>.
+  # Binary Go (src/backend/Dockerfile, #605): đọc DATABASE_URL, RABBITMQ_URL, MFA_ENCRYPTION_KEY từ /run/secrets/<TÊN>.
   backend-identity:
     <<: *backend
     image: ghcr.io/omi-home/minibox/backend-identity:${MINIBOX_TAG:-latest}
@@ -55,7 +55,7 @@ services:
       SOCIAL_FACEBOOK_CLIENT_ID: ${SOCIAL_FACEBOOK_CLIENT_ID:-}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4318
 
-  # Binary Go (src/backend/go.Dockerfile, #604): đọc DATABASE_URL, RABBITMQ_URL từ /run/secrets/<TÊN>; trace OTLP/HTTP (4318).
+  # Binary Go (src/backend/Dockerfile, #604): đọc DATABASE_URL, RABBITMQ_URL từ /run/secrets/<TÊN>; trace OTLP/HTTP (4318).
   backend-localization:
     <<: *backend
     image: ghcr.io/omi-home/minibox/backend-localization:${MINIBOX_TAG:-latest}
@@ -63,7 +63,7 @@ services:
       JWT_ISSUER: http://backend-identity:8080
       OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4318
 
-  # Binary Go có libvips (src/backend/go.Dockerfile LIBVIPS=1, #625): đọc DATABASE_URL, STORAGE_ACCESS_KEY, STORAGE_SECRET_KEY từ
+  # Binary Go có libvips (src/backend/Dockerfile LIBVIPS=1, #625): đọc DATABASE_URL, STORAGE_ACCESS_KEY, STORAGE_SECRET_KEY từ
   # /run/secrets/<TÊN>; không dùng RabbitMQ; trace OTLP/HTTP (4318).
   backend-content:
     <<: *backend
@@ -76,7 +76,7 @@ services:
       CLAMAV_ADDRESS: infra-clamav:3310
       OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4318
 
-  # Binary Go (src/backend/go.Dockerfile, #624): đọc DATABASE_URL, RABBITMQ_URL, STORAGE_ACCESS_KEY, STORAGE_SECRET_KEY từ
+  # Binary Go (src/backend/Dockerfile, #624): đọc DATABASE_URL, RABBITMQ_URL, STORAGE_ACCESS_KEY, STORAGE_SECRET_KEY từ
   # /run/secrets/<TÊN>; trace OTLP/HTTP (4318).
   backend-catalog:
     <<: *backend
@@ -89,7 +89,7 @@ services:
       CLAMAV_ADDRESS: infra-clamav:3310
       OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4318
 
-  # BFF Go của app admin (src/backend/go.Dockerfile, #606): Caddy route admin.<domain>/api/* tới đây; giữ phiên (ADMIN_SESSION_KEY
+  # BFF Go của app admin (src/backend/Dockerfile, #606): Caddy route admin.<domain>/api/* tới đây; giữ phiên (ADMIN_SESSION_KEY
   # từ /run/secrets), gọi identity/localization. Không DB, không RabbitMQ.
   bff-admin:
     restart: unless-stopped
@@ -120,7 +120,7 @@ services:
       BFF_ADMIN_URL: http://bff-admin:8080
       OTEL_EXPORTER_OTLP_ENDPOINT: http://observability-otel-collector:4318
 
-  # BFF Go của app shop (src/backend/go.Dockerfile, #607): Caddy route shop.<domain>/api/* tới đây; giữ phiên khách
+  # BFF Go của app shop (src/backend/Dockerfile, #607): Caddy route shop.<domain>/api/* tới đây; giữ phiên khách
   # (SHOP_SESSION_KEY từ /run/secrets), OAuth PKCE Google/Facebook, chuỗi giao diện. Không DB, không RabbitMQ.
   bff-shop:
     restart: unless-stopped
