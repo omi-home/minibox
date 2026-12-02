@@ -61,7 +61,9 @@ type ListMyAddresses struct {
 }
 
 // NewListMyAddresses ghép handler từ port đọc (gọi ở cmd/identity).
-func NewListMyAddresses(reader ProfileReader) *ListMyAddresses { return &ListMyAddresses{reader: reader} }
+func NewListMyAddresses(reader ProfileReader) *ListMyAddresses {
+	return &ListMyAddresses{reader: reader}
+}
 
 // Handle trả sổ địa chỉ của người gọi. Lỗi domain.ErrUnauthenticated khi ẩn danh.
 func (handler *ListMyAddresses) Handle(ctx context.Context) ([]AddressDTO, error) {
