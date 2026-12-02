@@ -22,8 +22,6 @@ test("ac174_2 runAll trả 0 khi mọi bước pass", () => {
 test("ac174_3 accept chỉ lọc test có tên chứa ac<n>_ và in tên test", () => {
   const steps = acceptSteps("42");
   const all = steps.map((s) => [s.cmd, ...s.args].join(" ")).join("\n");
-  assert.match(all, /--filter-method \*ac42_\*/);
-  assert.match(all, /--output detailed/);
   assert.match(all, /--test-name-pattern ac42_/);
   assert.match(all, /pnpm -r test -t ac42_/);
   assert.match(all, /go test -run ac42_ -v \.\/\.\.\./);

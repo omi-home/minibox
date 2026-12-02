@@ -46,7 +46,7 @@ func recordHandled(ctx context.Context, delivery Delivery) error {
 	return err
 }
 
-func TestHandleKhuTrungVaRollbackKhiHandlerLoi(t *testing.T) {
+func Test_ac187_3_handle_khu_trung_va_rollback_khi_handler_loi(t *testing.T) {
 	pool, connectionString := setup(t)
 	failing := true
 	consumer := NewConsumer("", "test", nil, uow.New(pool), func(ctx context.Context, delivery Delivery) error {
@@ -99,7 +99,7 @@ func startRabbitMQ(t *testing.T) string {
 	return url
 }
 
-func TestOutboxQuaRabbitMQToiInboxVaDeadLetter(t *testing.T) {
+func Test_ac187_3_outbox_qua_rabbitmq_toi_inbox_va_dead_letter(t *testing.T) {
 	pool, connectionString := setup(t)
 	url := startRabbitMQ(t)
 	ctx, cancel := context.WithCancel(context.Background())

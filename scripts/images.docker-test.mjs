@@ -1,4 +1,4 @@
-// Build image app (src/backend/go.Dockerfile, src/frontend/Dockerfile) và kiểm nội dung. Cần Docker; chạy ở job CI `images`
+// Build image app (src/backend/Dockerfile, src/frontend/Dockerfile) và kiểm nội dung. Cần Docker; chạy ở job CI `images`
 // (node --test scripts/images.docker-test.mjs), không nằm trong scripts/*.test.mjs vì build 4 image tốn vài phút.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -13,10 +13,10 @@ const build = (name, dockerfile, args) => {
   return tag;
 };
 
-// Service Go (CR #595): image chung go.Dockerfile, TARGET = gói main của service.
+// Service Go (CR #595): image chung Dockerfile, TARGET = gói main của service.
 for (const svc of ["identity", "localization", "catalog"]) {
   test(`#604 image Go backend-${svc}: user không phải root, binary tĩnh, health check, thiếu cấu hình thì dừng`, () => {
-    const image = build(`backend-${svc}`, "src/backend/go.Dockerfile", { TARGET: `services/${svc}/cmd/${svc}` });
+    const image = build(`backend-${svc}`, "src/backend/Dockerfile", { TARGET: `services/${svc}/cmd/${svc}` });
     assert.notEqual(inImage(image, "id -u"), "0");
     assert.equal(inImage(image, "ls /app"), "app");
     assert.match(docker(["image", "inspect", "-f", "{{json .Config.Healthcheck}}", image]), /health\/ready/);
@@ -27,7 +27,7 @@ for (const svc of ["identity", "localization", "catalog"]) {
 }
 
 for (const app of ["admin", "shop"]) test(`#606 #607 image Go bff-${app}: user không phải root, health check, thiếu cấu hình thì dừng`, () => {
-  const image = build(`bff-${app}`, "src/backend/go.Dockerfile", { TARGET: `bff/${app}/cmd/bff-${app}` });
+  const image = build(`bff-${app}`, "src/backend/Dockerfile", { TARGET: `bff/${app}/cmd/bff-${app}` });
   assert.notEqual(inImage(image, "id -u"), "0");
   assert.match(docker(["image", "inspect", "-f", "{{json .Config.Healthcheck}}", image]), /health\/ready/);
   let out = "";
@@ -37,7 +37,7 @@ for (const app of ["admin", "shop"]) test(`#606 #607 image Go bff-${app}: user k
 
 // content (#625): binary CGO với libvips; build chạy test govips (ac243_1, ac243_2) trước khi đóng image.
 test("#625 image Go backend-content: libvips nạp được, user không phải root, health check, thiếu cấu hình thì dừng", () => {
-  const image = build("backend-content", "src/backend/go.Dockerfile", { TARGET: "services/content/cmd/content", LIBVIPS: "1" });
+  const image = build("backend-content", "src/backend/Dockerfile", { TARGET: "services/content/cmd/content", LIBVIPS: "1" });
   assert.notEqual(inImage(image, "id -u"), "0");
   assert.doesNotMatch(inImage(image, "ldd /app/app 2>&1"), /not found|Error/i);
   assert.match(docker(["image", "inspect", "-f", "{{json .Config.Healthcheck}}", image]), /health\/ready/);

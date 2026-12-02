@@ -17,7 +17,7 @@ var adminConnectionString string
 
 func TestMain(m *testing.M) { pgtest.Main(m, &adminConnectionString) }
 
-// templatePath là mẫu migration thật mà task port service chép vào database/schemas/<svc>/.
+// templatePath là mẫu migration thật mà service chép vào database/schemas/<svc>/.
 const templatePath = "../../../../database/templates/outbox-inbox.sql"
 
 func readTemplate(t *testing.T) string {
@@ -156,55 +156,4 @@ func TestRelayOnceSongSongKhongGuiTrung(t *testing.T) {
 	if len(seen) != 50 {
 		t.Fatalf("gửi %d/50 message", len(seen))
 	}
-}
-
-// wolverineTables là phần bảng Wolverine mà migration kiểm trước khi xoá (DDL đầy đủ ở database/schemas/<svc>/tables/wolverine.sql).
-const wolverineTables = `
-CREATE TABLE wolverine_outgoing_envelopes (id uuid PRIMARY KEY, owner_id integer NOT NULL, destination varchar NOT NULL,
-  body bytea NOT NULL, message_type varchar NOT NULL);
-CREATE TABLE wolverine_incoming_envelopes (id uuid PRIMARY KEY, status varchar NOT NULL, owner_id integer NOT NULL,
-  body bytea NOT NULL, message_type varchar NOT NULL);
-CREATE TABLE wolverine_dead_letters (id uuid PRIMARY KEY, body bytea NOT NULL, message_type varchar NOT NULL);
-CREATE TABLE wolverine_nodes (id uuid PRIMARY KEY, node_number serial NOT NULL);
-CREATE TABLE wolverine_node_assignments (id varchar PRIMARY KEY, node_id uuid REFERENCES wolverine_nodes(id) ON DELETE CASCADE);`
-
-func TestMigrationChanKhiConMessageWolverineTonVaXoaBangKhiDaXaHet(t *testing.T) {
-	template := readTemplate(t)
-	type testCase struct {
-		name     string
-		pending  string
-		blockMsg string
-	}
-	for _, testCase := range []testCase{
-		{"outbox chưa gửi", "INSERT INTO wolverine_outgoing_envelopes VALUES (gen_random_uuid(), 0, 'rabbitmq://x', '', 'T')", "wolverine_outgoing_envelopes"},
-		{"inbox chưa xử lý", "INSERT INTO wolverine_incoming_envelopes VALUES (gen_random_uuid(), 'Incoming', 0, '', 'T')", "wolverine_incoming_envelopes"},
-		{"dead letter", "INSERT INTO wolverine_dead_letters VALUES (gen_random_uuid(), '', 'T')", "wolverine_dead_letters"},
-	} {
-		t.Run(testCase.name, func(t *testing.T) {
-			connectionString := pgtest.DB(t, adminConnectionString, wolverineTables+testCase.pending)
-			connection, err := pgxpool.New(context.Background(), connectionString)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer connection.Close()
-			if _, err := connection.Exec(context.Background(), template); err == nil || !strings.Contains(err.Error(), testCase.blockMsg) {
-				t.Fatalf("migration phải chặn vì %s: %v", testCase.blockMsg, err)
-			}
-			if exists := pgtest.Scalar[bool](t, connectionString, "SELECT to_regclass('outbox') IS NULL AND to_regclass('wolverine_nodes') IS NOT NULL"); !exists {
-				t.Fatal("migration bị chặn không được đổi schema")
-			}
-		})
-	}
-
-	t.Run("đã xả hết", func(t *testing.T) {
-		connectionString := pgtest.DB(t, adminConnectionString, wolverineTables+
-			"INSERT INTO wolverine_incoming_envelopes VALUES (gen_random_uuid(), 'Handled', 0, '', 'T')")
-		pgtest.Exec(t, connectionString, template)
-		state := pgtest.Scalar[string](t, connectionString, `SELECT
-			(SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename LIKE 'wolverine%') || ':' ||
-			(to_regclass('outbox') IS NOT NULL) || ':' || (to_regclass('inbox') IS NOT NULL)`)
-		if state != "0:true:true" {
-			t.Fatalf("bảng wolverine còn / outbox / inbox = %q", state)
-		}
-	})
 }

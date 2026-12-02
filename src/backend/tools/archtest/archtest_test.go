@@ -133,7 +133,7 @@ func violations(packages []listedPackage) []string {
 	return found
 }
 
-func TestLuatPhuThuocCuaBackend(t *testing.T) {
+func Test_ac193_1_ac455_2_luat_phu_thuoc_cua_backend(t *testing.T) {
 	command := exec.Command("go", "list", "-deps", "-json", "./...")
 	command.Dir = "../.."
 	output, err := command.Output()
@@ -157,7 +157,7 @@ func TestLuatPhuThuocCuaBackend(t *testing.T) {
 	}
 }
 
-func TestViolationsBatTungLuat(t *testing.T) {
+func Test_ac193_1_ac193_2_ac455_2_violations_bat_tung_luat(t *testing.T) {
 	standard := []listedPackage{
 		{ImportPath: "context", Standard: true}, {ImportPath: "net/http", Standard: true},
 	}

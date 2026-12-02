@@ -1,4 +1,4 @@
-// Stub service localization cho e2e: giữ trạng thái trong bộ nhớ, theo hợp đồng contracts/openapi/localization.json
+// Stub service localization cho e2e: giữ trạng thái trong bộ nhớ, theo hợp đồng contracts/openapi/localization.yaml
 // (locale, chuỗi nháp → xuất bản, chuỗi fallback). Chạy bởi webServer trong playwright.config.ts.
 // ponytail: không kiểm JWT/quyền (API thật tự kiểm, có test riêng ở backend); chỉ đòi có header Authorization ở /admin.
 import http from "node:http";

@@ -39,7 +39,7 @@ func TestPermission(t *testing.T) {
 	}
 }
 
-func TestRecentMFA(t *testing.T) {
+func Test_ac200_5_recent_mfa(t *testing.T) {
 	check := RecentMFA(5 * time.Minute)
 	staffAuthenticatedAgo := func(age time.Duration, methods ...string) context.Context {
 		user := staff(nil, methods...)

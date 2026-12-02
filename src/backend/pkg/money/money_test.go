@@ -37,7 +37,7 @@ func TestAllocateLoi(t *testing.T) {
 }
 
 // Bất biến (spec §2.5): tổng phần = số tiền; mỗi phần lệch tỉ lệ chính xác < 1 đồng; cùng dấu; xác định.
-func TestAllocateBatBien(t *testing.T) {
+func Test_ac187_6_allocate_tong_cac_phan_bang_tong_goc(t *testing.T) {
 	property := func(amount int64, rawWeights []uint32) bool {
 		if len(rawWeights) == 0 || amount == math.MinInt64 {
 			return true

@@ -347,7 +347,7 @@ const lockCategoryTree = `-- name: LockCategoryTree :exec
 SELECT pg_advisory_xact_lock(hashtext('catalog.category'))
 `
 
-// Khoá tuần tự mọi thay đổi cấu trúc cây tới hết transaction (cùng khoá với bản .NET để hai bản chạy song song vẫn loại trừ nhau).
+// Khoá tuần tự mọi thay đổi cấu trúc cây tới hết transaction.
 func (q *Queries) LockCategoryTree(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, lockCategoryTree)
 	return err

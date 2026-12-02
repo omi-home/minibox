@@ -21,12 +21,12 @@ jobs:
     strategy:
       matrix:
         include:
-          - { name: backend-identity, file: src/backend/go.Dockerfile, args: "TARGET=services/identity/cmd/identity" }
-          - { name: backend-localization, file: src/backend/go.Dockerfile, args: "TARGET=services/localization/cmd/localization" }
-          - { name: backend-catalog, file: src/backend/go.Dockerfile, args: "TARGET=services/catalog/cmd/catalog" }
-          - { name: backend-content, file: src/backend/go.Dockerfile, args: "TARGET=services/content/cmd/content\nLIBVIPS=1" }
-          - { name: bff-admin, file: src/backend/go.Dockerfile, args: "TARGET=bff/admin/cmd/bff-admin" }
-          - { name: bff-shop, file: src/backend/go.Dockerfile, args: "TARGET=bff/shop/cmd/bff-shop" }
+          - { name: backend-identity, file: src/backend/Dockerfile, args: "TARGET=services/identity/cmd/identity" }
+          - { name: backend-localization, file: src/backend/Dockerfile, args: "TARGET=services/localization/cmd/localization" }
+          - { name: backend-catalog, file: src/backend/Dockerfile, args: "TARGET=services/catalog/cmd/catalog" }
+          - { name: backend-content, file: src/backend/Dockerfile, args: "TARGET=services/content/cmd/content\nLIBVIPS=1" }
+          - { name: bff-admin, file: src/backend/Dockerfile, args: "TARGET=bff/admin/cmd/bff-admin" }
+          - { name: bff-shop, file: src/backend/Dockerfile, args: "TARGET=bff/shop/cmd/bff-shop" }
           - { name: frontend-admin, file: src/frontend/Dockerfile, args: "APP=admin" }
           - { name: frontend-shop, file: src/frontend/Dockerfile, args: "APP=shop" }
     steps:

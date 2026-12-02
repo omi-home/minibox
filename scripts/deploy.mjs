@@ -12,7 +12,7 @@ import { isMain, root } from "./run.mjs";
 const ENVS = ["staging", "production"];
 const TAG = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/; // cú pháp tag Docker
 
-// uid user chạy trong image (src/backend/Dockerfile: APP_UID của aspnet; src/frontend/Dockerfile: node). Compose không swarm mount
+// uid user chạy trong image (src/backend/Dockerfile: USER 1654; src/frontend/Dockerfile: node). Compose không swarm mount
 // file secret giữ nguyên chủ/quyền nên file phải thuộc uid này (quyền 400) thì process trong container mới đọc được.
 const BACKEND_UID = 1654;
 
@@ -22,12 +22,8 @@ const readSecret = (dir, file) => {
   return value;
 };
 
-/** Service backend đã chuyển sang Go (CR #595): binary đọc DATABASE_URL/RABBITMQ_URL, chuỗi kết nối dạng URL của pgx. */
-export const GO_SERVICES = new Set(["identity", "localization", "catalog", "content"]);
-
 /**
- * Chuỗi kết nối PostgreSQL của role `<svc>_<kind>` tới database-postgres trong mạng Compose: URL cho service Go (pgx),
- * dạng khoá=giá trị cho service .NET (Npgsql).
+ * Chuỗi kết nối PostgreSQL (URL của pgx) của role `<svc>_<kind>` tới database-postgres trong mạng Compose.
  * @param {string} svc tên service (schema)
  * @param {"app" | "migrator"} kind loại role
  * @param {string} password mật khẩu bootstrap (base64url)
@@ -35,9 +31,7 @@ export const GO_SERVICES = new Set(["identity", "localization", "catalog", "cont
 export const connectionString = (svc, kind, password) => {
   // Mật khẩu bootstrap là base64url; ký tự khác (`;`, `=`, `@`) có thể chèn thêm tham số vào chuỗi kết nối.
   if (!/^[A-Za-z0-9_-]+$/.test(password)) throw new Error(`mật khẩu ${svc}_${kind} chỉ được gồm A-Z a-z 0-9 _ -`);
-  return GO_SERVICES.has(svc)
-    ? `postgres://${svc}_${kind}:${password}@database-postgres:5432/minibox`
-    : `Host=database-postgres;Database=minibox;Username=${svc}_${kind};Password=${password}`;
+  return `postgres://${svc}_${kind}:${password}@database-postgres:5432/minibox`;
 };
 
 /** Chuỗi kết nối của role `<svc>_<kind>` với mật khẩu đọc từ thư mục secret của môi trường. */

@@ -6,7 +6,7 @@ export const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const backend = join(root, "src", "backend");
 export const frontend = join(root, "src", "frontend");
 
-// pnpm trên Windows là pnpm.cmd → cần shell; dotnet/node chạy trực tiếp để không bị shell glob tham số.
+// pnpm trên Windows là pnpm.cmd → cần shell; go/node chạy trực tiếp để không bị shell glob tham số.
 const needsShell = (cmd) => process.platform === "win32" && cmd === "pnpm";
 
 /** Chạy lần lượt; dừng ở bước đầu tiên lỗi và trả exit code của nó (0 nếu tất cả pass). */

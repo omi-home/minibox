@@ -32,7 +32,7 @@ func newRepository(t *testing.T) string {
 	return root
 }
 
-func TestGenerateDoiTenVaDuongDanTheoService(t *testing.T) {
+func Test_ac174_5_ac193_3_generate_doi_ten_va_duong_dan_theo_service(t *testing.T) {
 	root := newRepository(t)
 	if err := generate(os.DirFS(templateDirectory), root, "price_list"); err != nil {
 		t.Fatal(err)
@@ -96,27 +96,13 @@ func TestGenerateDoiTenVaDuongDanTheoService(t *testing.T) {
 	}
 }
 
-func TestGenerateGiuMigrationCuaSchemaDaCoKhiPortTuDotnet(t *testing.T) {
+func TestGenerateTuChoiSchemaDaCo(t *testing.T) {
 	root := newRepository(t)
-	existing := filepath.Join(root, "database", "schemas", "localization", "scripts", "migrations", "0001_locale.sql")
-	if err := os.MkdirAll(filepath.Dir(existing), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "database", "schemas", "localization"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(existing, []byte("CREATE TABLE locale ();"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := generate(os.DirFS(templateDirectory), root, "localization"); err != nil {
-		t.Fatal(err)
-	}
-	migrations, err := os.ReadDir(filepath.Dir(existing))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(migrations) != 1 || migrations[0].Name() != "0001_locale.sql" {
-		t.Fatalf("không được chép migration mẫu vào schema đã có: %v", migrations)
-	}
-	if _, err := os.Stat(filepath.Join(root, "database", "schemas", "localization", "embed.go")); err != nil {
-		t.Fatal("schema đã có vẫn phải nhận embed.go")
+	if err := generate(os.DirFS(templateDirectory), root, "localization"); err == nil {
+		t.Fatal("schema đã có phải bị từ chối")
 	}
 }
 

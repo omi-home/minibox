@@ -3,9 +3,8 @@
 //	cd src/backend && go run ./tools/newservice -n <svc>
 //
 // Kết quả: services/<svc>/ (cmd, contracts, internal/{domain,app,store,api}), contracts/openapi/<svc>.yaml và
-// database/schemas/<svc>/ (embed.go; migration + trạng thái đích nếu schema chưa có). Mọi chỗ "sample"/"Sample" đổi theo
-// tên service; sau đó thay aggregate Sample bằng aggregate thật. Từ chối nếu services/<svc> đã có: port service .NET thì
-// gỡ thư mục .NET cùng tên trong cùng PR trước khi sinh.
+// database/schemas/<svc>/ (embed.go, migration, trạng thái đích). Mọi chỗ "sample"/"Sample" đổi theo tên service; sau đó
+// thay aggregate Sample bằng aggregate thật. Từ chối nếu services/<svc>, hợp đồng hoặc schema của service đã có.
 package main
 
 import (
@@ -74,15 +73,16 @@ func generate(template fs.FS, repositoryRoot, service string) error {
 	}
 	serviceDirectory := filepath.Join(repositoryRoot, "src", "backend", "services", service)
 	if _, err := os.Stat(serviceDirectory); err == nil {
-		return fmt.Errorf("%s đã có: port service .NET thì gỡ thư mục .NET cùng tên trước khi sinh", serviceDirectory)
+		return fmt.Errorf("%s đã có", serviceDirectory)
 	}
 	specFile := filepath.Join(repositoryRoot, "contracts", "openapi", service+".yaml")
 	if _, err := os.Stat(specFile); err == nil {
 		return fmt.Errorf("%s đã có", specFile)
 	}
 	schemaDirectory := filepath.Join(repositoryRoot, "database", "schemas", service)
-	_, statErr := os.Stat(schemaDirectory)
-	schemaExists := statErr == nil
+	if _, err := os.Stat(schemaDirectory); err == nil {
+		return fmt.Errorf("%s đã có", schemaDirectory)
+	}
 	schemasModule := filepath.Join(repositoryRoot, "database", "schemas", "go.mod")
 	if _, err := os.Stat(schemasModule); err != nil {
 		if err := os.MkdirAll(filepath.Dir(schemasModule), 0o755); err != nil {
@@ -120,10 +120,6 @@ func generate(template fs.FS, repositoryRoot, service string) error {
 		case name == "contracts/openapi.yaml":
 			target = specFile
 		case strings.HasPrefix(name, "database/"):
-			// Schema đã có (port từ .NET): giữ nguyên migration và journal, chỉ thêm embed.go.
-			if schemaExists && name != "database/embed.go" {
-				return nil
-			}
 			target = filepath.Join(schemaDirectory, filepath.FromSlash(strings.ReplaceAll(strings.TrimPrefix(name, "database/"), templateName, service)))
 		default:
 			target = filepath.Join(serviceDirectory, filepath.FromSlash(strings.ReplaceAll(name, templateName, service)))

@@ -34,7 +34,7 @@ func insertItem(ctx context.Context, name string) error {
 	return err
 }
 
-func TestDoCommitKhiThanhCongRollbackKhiLoiHoacPanic(t *testing.T) {
+func Test_ac187_2_do_commit_khi_thanh_cong_rollback_khi_loi_hoac_panic(t *testing.T) {
 	unitOfWork, connectionString := setup(t)
 	if err := unitOfWork.Do(context.Background(), func(ctx context.Context) error { return insertItem(ctx, "committed") }); err != nil {
 		t.Fatal(err)
