@@ -1,0 +1,182 @@
+# Hợp đồng HTTP của service content bản Go (spec-first, spec §6.5; chuyển từ content.json do .NET sinh, giữ nguyên path,
+# tham số và schema). Sửa spec trước rồi `go generate ./...` trong src/backend để sinh lại internal/api/gen.
+# Port theo phần (#609 → phần 2): file này đủ mọi route; content.json giữ cho bản .NET và client TS tới khi gỡ bản .NET.
+# 2.0.0: số nguyên chỉ còn kiểu number của JSON (bản .NET khai thêm "chuỗi số" do ASP.NET tự sinh, không client nào dùng);
+# Idempotency-Key dài 16–128 ký tự (pkg/idempotency, như bản .NET kiểm lúc chạy). Mọi route cần quyền content.media.manage.
+openapi: 3.1.1
+info:
+  title: content
+  version: "2.0.0"
+tags:
+  - name: Media
+paths:
+  /admin/media:
+    post:
+      operationId: requestMediaUpload
+      tags: [Media]
+      summary: Xin presigned PUT vào quarantine/ cho ảnh công khai (cần quyền content.media.manage); client PUT xong gọi /complete.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestMediaUploadRequest"
+      responses:
+        "200":
+          description: Vé tải lên (gửi lặp cùng Idempotency-Key trả lại vé lần đầu).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaUploadTicket"
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/media/{id}/complete:
+    post:
+      operationId: completeMediaUpload
+      tags: [Media]
+      summary: Báo đã PUT xong; ảnh chuyển sang kiểm + xử lý chạy nền (cần quyền content.media.manage). Gọi lặp an toàn khi đang xử lý.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/media/{id}:
+    get:
+      operationId: getMediaImage
+      tags: [Media]
+      summary: Trạng thái và các bản công khai của ảnh (cần quyền content.media.manage).
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaImageView"
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 128
+  responses:
+    Problem:
+      description: Lỗi theo RFC 9457.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+  schemas:
+    RequestMediaUploadRequest:
+      type: object
+      required: [fileName, contentType, size]
+      properties:
+        fileName:
+          type: string
+          minLength: 1
+          maxLength: 255
+        contentType:
+          description: image/png, image/jpeg hoặc image/webp.
+          type: string
+          minLength: 1
+          maxLength: 100
+        size:
+          description: Dung lượng (byte), tối đa 20 MiB; khác dung lượng thật thì bị từ chối khi kiểm.
+          type: integer
+          format: int64
+    MediaUploadTicket:
+      type: object
+      required: [id, url, contentType, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          description: Presigned PUT vào quarantine/ của bucket content-media; PUT phải gửi header Content-Type bằng contentType.
+          type: string
+          format: uri
+        contentType:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    MediaImageView:
+      type: object
+      required: [id, fileName, status, rejectReason, width, height, renditions]
+      properties:
+        id:
+          type: string
+          format: uuid
+        fileName:
+          type: string
+        status:
+          description: pending, processing, ready, rejected.
+          type: string
+        rejectReason:
+          type: [string, "null"]
+        width:
+          type: [integer, "null"]
+          format: int32
+        height:
+          type: [integer, "null"]
+          format: int32
+        renditions:
+          description: Các bản công khai theo chiều rộng tăng dần (rỗng khi chưa ready).
+          type: array
+          items:
+            $ref: "#/components/schemas/MediaRenditionView"
+    MediaRenditionView:
+      type: object
+      required: [width, height, format, path, size]
+      properties:
+        width:
+          type: integer
+          format: int32
+        height:
+          type: integer
+          format: int32
+        format:
+          description: avif, webp hoặc jpeg.
+          type: string
+        path:
+          description: Đường dẫn công khai qua Caddy, /media/{sha256}.{đuôi}.
+          type: string
+        size:
+          type: integer
+          format: int64
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+        errors:
+          type: array
+          items:
+            type: string
