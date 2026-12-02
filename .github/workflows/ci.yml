@@ -74,6 +74,13 @@ jobs:
         with:
           go-version-file: src/backend/go.mod
           cache: false
+      # Windows (#641): cache Go trên ổ D: (ổ workspace của runner); trên C: (mặc định %LocalAppData%) giải nén ~470 MB mất 166 s
+      # trong khi go test chỉ 28 s. ponytail: số đo trên D: có sau khi develop lưu cache mới; vẫn chậm thì bỏ GOMODCACHE trên Windows.
+      - if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          echo 'GOCACHE=D:\go-build' >> "$GITHUB_ENV"
+          echo 'GOMODCACHE=D:\go-mod' >> "$GITHUB_ENV"
       - id: goenv
         shell: bash
         run: |

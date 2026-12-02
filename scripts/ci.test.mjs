@@ -95,8 +95,15 @@ test("#637/#641 job go và e2e: khôi phục cache Go theo go.sum (go test dùng
     assert.ok(job.includes(key), name);
     assert.ok(job.includes("restore-keys: |\n            go-${{ runner.os }}-${{ hashFiles('src/backend/go.sum') }}-\n"), name);
     assert.ok(job.indexOf("actions/cache/restore@") < job.indexOf("run: node scripts/test.mjs"), name);
-    assert.doesNotMatch(job, /uses: actions\/cache@\S+\n(?: {8}.*\n)* {10}path: \|\n {12}\$\{\{ steps\.goenv/, `${name}: cache Go không lưu ở PR`);
+    // Cache Go chỉ qua restore/save tách riêng (actions/cache@ vừa khôi phục vừa lưu ở mọi nhánh).
+    for (const step of job.split(/\n(?= {6}- )/).filter((block) => block.includes("steps.goenv.outputs")))
+      assert.doesNotMatch(step, /uses: actions\/cache@/, `${name}: cache Go không lưu ở PR`);
   }
+  // Windows: cache Go trên ổ D: (giải nén trên C: chậm), đặt trước khi đọc go env.
+  const windows = jobs.go.indexOf("- if: runner.os == 'Windows'");
+  assert.ok(windows > 0 && windows < jobs.go.indexOf("- id: goenv"));
+  assert.ok(jobs.go.includes("echo 'GOCACHE=D:\\go-build' >> \"$GITHUB_ENV\""));
+  assert.ok(jobs.go.includes("echo 'GOMODCACHE=D:\\go-mod' >> \"$GITHUB_ENV\""));
   const save = jobs.go.indexOf("actions/cache/save@");
   assert.ok(save > jobs.go.indexOf("run: node scripts/test.mjs go"), "lưu sau khi test");
   assert.ok(jobs.go.slice(0, save).endsWith("- if: github.ref == 'refs/heads/develop'\n        uses: "), "chỉ develop lưu");
