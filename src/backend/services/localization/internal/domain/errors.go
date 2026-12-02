@@ -6,7 +6,7 @@ import (
 	"minibox/pkg/apperr"
 )
 
-// Mã lỗi ổn định của service localization (giữ nguyên mã của bản .NET); BFF ánh xạ Code sang thông báo theo locale.
+// Mã lỗi ổn định của service localization (mã không đổi giữa các phiên bản); BFF ánh xạ Code sang thông báo theo locale.
 var (
 	// ErrLocaleCodeInvalid: mã locale không theo dạng BCP 47 được hỗ trợ (codePattern).
 	ErrLocaleCodeInvalid = apperr.New(apperr.Validation, "Localization.LocaleCodeInvalid",

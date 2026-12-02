@@ -1,5 +1,5 @@
 -- Mẫu migration bảng outbox/inbox của pkg/outbox, pkg/inbox (spec §2.1, CR #595), thay bảng wolverine_* của bản .NET.
--- Task port service sang Go chép vào database/schemas/<svc>/scripts/migrations/NNNN_outbox-inbox.sql, thêm tables/outbox.sql,
+-- Chép từ templates/service/database/scripts/migrations/0003_outbox-inbox.sql khi port service sang Go, thêm tables/outbox.sql,
 -- tables/inbox.sql (phần CREATE bên dưới) và xoá tables/wolverine.sql. Role app chỉ cần DML (quyền mặc định từ bootstrap).
 --
 -- Xả message tồn trước khi chuyển: dừng nhận request ở service .NET, chờ Wolverine gửi hết outbox và xử lý hết inbox, rồi mới

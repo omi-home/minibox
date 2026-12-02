@@ -418,7 +418,7 @@ func uniqueInOrder(items []string) []string {
 }
 
 // normalizeNumber chuẩn hoá số thập phân invariant ("+05.50" → "5.5", "-0" → "0", ".5" → "0.5"); ok = false nếu không phải số.
-// ponytail: không giới hạn số chữ số như decimal của bản .NET (28–29); chặn ở độ dài TextValueMaxLength của cột.
+// ponytail: không giới hạn số chữ số; chặn ở độ dài TextValueMaxLength của cột.
 func normalizeNumber(value string) (string, bool) {
 	if !numberPattern.MatchString(value) || len(value) > TextValueMaxLength {
 		return "", false

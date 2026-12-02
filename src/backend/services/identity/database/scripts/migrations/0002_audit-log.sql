@@ -1,5 +1,5 @@
--- Bảng audit của identity — NpgsqlUnitOfWork (BuildingBlocks.Infrastructure) ghi một dòng cho mỗi domain event,
--- cùng transaction với dữ liệu và outbox. Sinh từ database/templates/audit-log.sql.
+-- Bảng audit của identity — pkg/audit (audit.Write trong uow.Do) ghi một dòng cho mỗi domain event,
+-- cùng transaction với dữ liệu và outbox. Cùng mẫu templates/service/database/scripts/migrations/0001_audit-log.sql.
 -- Chỉ ghi thêm như append-only-table.sql: thu UPDATE/DELETE/TRUNCATE khỏi role app.
 
 CREATE TABLE audit_log (

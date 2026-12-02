@@ -32,7 +32,7 @@ const HeaderName = "Idempotency-Key"
 // MaxBodyBytes là kích thước body tối đa của route có idempotency (body được đọc hết để băm).
 const MaxBodyBytes = 1 << 20
 
-// Lỗi trả về; mã giữ như bản .NET.
+// Lỗi trả về; mã ổn định (BFF dựa vào).
 var (
 	ErrInvalidKey   = apperr.New(apperr.Validation, "Idempotency.InvalidKey", "Idempotency-Key phải dài 16–128 ký tự, không khoảng trắng.")
 	ErrKeyReused    = apperr.New(apperr.Conflict, "Idempotency.KeyReused", "Idempotency-Key đã dùng cho một yêu cầu khác.")

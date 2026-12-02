@@ -105,7 +105,7 @@ func Test_ac200_4_secret_encrypted(t *testing.T) {
 }
 
 // AAD theo thứ tự Guid.ToByteArray của .NET để giải mã secret bản .NET đã lưu.
-func TestAssociatedDataKhopGuidDotNet(t *testing.T) {
+func TestAssociatedDataTheoThuTuByteGuidCu(t *testing.T) {
 	additionalData, err := associatedData("00112233-4455-6677-8899-aabbccddeeff")
 	if err != nil {
 		t.Fatal(err)

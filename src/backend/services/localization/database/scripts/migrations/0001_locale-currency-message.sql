@@ -1,6 +1,6 @@
 -- Bảng nghiệp vụ của localization (spec §6.6, CR #387): locale cấu hình được, tiền tệ hiển thị, tỷ giá, chuỗi giao diện.
 -- Không cột/enum cố định theo ngôn ngữ: bản dịch là dòng khoá (…, locale). Khớp tables/*.sql.
--- version: concurrency token của EF Core (EfRepository.UpdateAsync).
+-- version: khoá lạc quan (repository Update chỉ ghi khi version khớp rồi tăng).
 
 CREATE TABLE locale (
   code          text        PRIMARY KEY CHECK (code ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$'), -- BCP 47: vi, en, zh-Hant

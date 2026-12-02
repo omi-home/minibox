@@ -15,7 +15,7 @@ import (
 	"minibox/services/identity/internal/app"
 )
 
-// Tham số Argon2id theo mức tối thiểu OWASP: 19 MiB, t=2, p=1 (spec §3.1); salt 16 byte, bản băm 32 byte (như bản .NET).
+// Tham số Argon2id theo mức tối thiểu OWASP: 19 MiB, t=2, p=1 (spec §3.1); salt 16 byte, bản băm 32 byte.
 const (
 	argon2Memory      = 19 * 1024
 	argon2Iterations  = 2

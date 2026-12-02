@@ -211,7 +211,7 @@ func claim(evidence, kind string) map[string]any {
 	return map[string]any{"kind": kind, "evidenceUploadId": evidence, "statements": []any{text("vi", "An toàn cho cá"), text("en", "Fish safe")}}
 }
 
-// Sản phẩm và biến thể (phần 2, #622) đi trọn đường trên DB đã migrate với role thật; port từ ApiHostTests của bản .NET
+// Sản phẩm và biến thể (phần 2, #622) đi trọn đường trên DB đã migrate với role thật
 // (phần phát catalog.VariantChanged.v1 của ac237_3 nằm ở storefront_test.go cùng outbox, #624).
 func TestSanPhamVaBienThe(t *testing.T) {
 	server, migratorConnectionString := startCatalog(t)

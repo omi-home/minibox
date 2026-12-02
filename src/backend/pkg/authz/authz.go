@@ -13,7 +13,7 @@ import (
 	"minibox/pkg/currentuser"
 )
 
-// Lỗi trả về; mã giữ như bản .NET để BFF/frontend không phải đổi.
+// Lỗi trả về; mã ổn định để BFF/frontend không phải đổi.
 var (
 	ErrUnauthenticated = apperr.New(apperr.Unauthorized, "auth.unauthenticated", "Cần đăng nhập")
 	ErrMFARequired     = apperr.New(apperr.Forbidden, "mfa_required", "Nhân viên phải đăng ký và xác thực MFA")

@@ -147,8 +147,7 @@ func repositoryRoot() string {
 	return filepath.Join(filepath.Dir(thisFile), "..", "..", "..", "..", "..", "..")
 }
 
-// Tìm kiếm, sản phẩm công khai, slug cũ và sự kiện tích hợp (phần 4, #624) đi trọn đường trên DB đã migrate với role thật;
-// port từ ApiHostTests của bản .NET.
+// Tìm kiếm, sản phẩm công khai, slug cũ và sự kiện tích hợp (phần 4, #624) đi trọn đường trên DB đã migrate với role thật.
 func TestCuaHangVaTimKiem(t *testing.T) {
 	server, migratorConnectionString := startCatalog(t)
 	newClient := func(t *testing.T) apiClient {

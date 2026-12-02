@@ -1,5 +1,5 @@
 -- Nhóm sản phẩm và bộ thuộc tính (BRD BR-CAT-01/02): mỗi nhóm (đèn, chậu, thủy sinh…) có thuộc tính với kiểu, đơn vị, giá trị cho phép,
--- cờ bắt buộc (chặn gửi duyệt sản phẩm) và cờ tạo biến thể (chỉ kiểu select). Nhãn theo locale (database/templates/translation-table.sql).
+-- cờ bắt buộc (chặn gửi duyệt sản phẩm) và cờ tạo biến thể (chỉ kiểu select). Nhãn theo locale (templates/service/database/patterns/translation-table.sql).
 -- Nhóm xóa mềm bằng archived_at; thuộc tính/giá trị bị bỏ khi sửa nhóm thì xóa dòng (bảng con cascade).
 
 CREATE TABLE product_type (

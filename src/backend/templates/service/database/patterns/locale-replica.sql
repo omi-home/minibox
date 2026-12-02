@@ -1,8 +1,7 @@
 -- Mẫu migration bảng bản sao danh sách locale cho service có bảng *_translation (spec §6.6, CR #387).
 -- Chép vào services/<svc>/database/scripts/migrations/NNNN_locale-replica.sql (và tables/locale_replica.sql cho trạng thái đích).
--- Ghi bởi handler localization.LocaleChanged.v1 (BuildingBlocks.Infrastructure.Localization, ánh xạ LocaleReplicaConfiguration):
--- service gọi .AddLocaleReplica<TDbContext>(), áp LocaleReplicaConfiguration trong OnModelCreating và
--- UseMiniboxMessaging(...).ReceiveLocaleChanges(o, "<svc>").
+-- Ghi bởi consumer localization.LocaleChanged.v1 của service (mẫu: services/catalog/internal/consumer/locale.go gọi lệnh ghi qua
+-- port LocaleReplicaWriter ở internal/app, store cài bằng sqlc); queue riêng của service bind vào exchange localization.LocaleChanged.v1.
 -- Không FK tới bảng *_translation: bản sao có thể trễ hơn bản dịch; truy vấn đi qua chuỗi fallback nên locale lạ chỉ bị bỏ qua.
 
 CREATE TABLE locale_replica (

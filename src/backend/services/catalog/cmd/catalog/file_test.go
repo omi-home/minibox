@@ -352,7 +352,7 @@ func (client apiClient) newFile(product string) string {
 	return client.create("/admin/products/"+product+"/files", fileManager, map[string]any{"name": "Mẫu", "uploadId": client.readyPrintUpload('d')})
 }
 
-// File số, hồ sơ quyền và media sản phẩm (phần 3, #623) trên DB đã migrate với role thật; port từ ApiHostTests của bản .NET.
+// File số, hồ sơ quyền và media sản phẩm (phần 3, #623) trên DB đã migrate với role thật.
 func TestFileSoVaMedia(t *testing.T) {
 	server, migratorConnectionString := startCatalog(t)
 	newClient := func(t *testing.T) apiClient {

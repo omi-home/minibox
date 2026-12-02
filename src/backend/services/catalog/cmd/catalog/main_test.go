@@ -332,7 +332,7 @@ func startCatalogWithStorage(t *testing.T, objects *storage.Storage) (*httptest.
 }
 
 // Service catalog (phần 1: danh mục, bộ sưu tập/thẻ, nhóm sản phẩm) đi trọn đường trên DB đã bootstrap + migrate với role
-// thật; port từ ApiHostTests của bản .NET.
+// thật.
 func TestCatalogDiTronDuong(t *testing.T) {
 	server, migratorConnectionString := startCatalog(t)
 	t.Run("ac236_1 danh mục lồng nhiều cấp; chuyển vào chính nó hoặc vào cháu bị 400, cây không đổi", func(t *testing.T) {

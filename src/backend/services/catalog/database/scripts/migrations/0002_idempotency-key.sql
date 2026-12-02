@@ -1,5 +1,5 @@
--- Bảng Idempotency-Key của service — PostgresIdempotencyStore (BuildingBlocks.Infrastructure) giữ chỗ khoá và lưu
--- kết quả thành công cùng transaction với dữ liệu nghiệp vụ. Sinh từ database/templates/idempotency-key.sql.
+-- Bảng Idempotency-Key của service — pkg/idempotency giữ chỗ khoá và lưu
+-- kết quả thành công cùng transaction với dữ liệu nghiệp vụ. Cùng mẫu templates/service/database/scripts/migrations/0002_idempotency-key.sql.
 -- key = "<sub>|<loại lệnh>|<Idempotency-Key>"; response chỉ chứa giá trị kết quả thành công (thường là id), không chứa PII.
 -- ponytail: chưa có TTL; khi bảng lớn thêm job dọn: DELETE FROM idempotency_key WHERE created_at < now() - interval '7 days'.
 

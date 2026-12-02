@@ -25,6 +25,24 @@ test("#610 không còn mã hay cấu hình .NET trong repo", () => {
   assert.deepEqual(dotnet, []);
 });
 
+test("#648 comment trong src/backend không còn tên kiểu/thư mục của bản .NET đã gỡ; nhắc .NET chỉ ở chỗ tương thích dữ liệu", () => {
+  const grep = (pattern) => {
+    try {
+      return execFileSync("git", ["grep", "-nE", pattern, "--", "."], { cwd: backend, encoding: "utf8" }).split("\n").filter(Boolean);
+    } catch (error) {
+      if (error.status === 1) return []; // git grep thoát 1 khi không khớp; lỗi khác (không phải repo…) phải làm test fail
+      throw error;
+    }
+  };
+  // Tên kiểu/gói .NET và thư mục đã gỡ (database/templates, database/schemas ở gốc repo) không còn nơi nào nhắc.
+  assert.deepEqual(grep("BuildingBlocks|EfUnitOfWork|NpgsqlUnitOfWork|PostgresIdempotencyStore|EfRepository|EF Core|DbContext|ApiHostTests|AddLocaleReplica|Directory\\.Build|NuGet|(^|[^/])database/(templates|schemas)/"), []);
+  // ".NET" chỉ còn ở ràng buộc tương thích dữ liệu đã lưu và migration gỡ bảng wolverine_* (thông báo xả outbox/inbox cũ).
+  const allowed = [/^pkg\/migrate\//, /^services\/identity\/internal\/integrations\/security\/(secret\.go|security_test\.go)$/,
+    /^services\/identity\/internal\/domain\/account\.go$/, /^services\/catalog\/internal\/store\/product_repository\.go$/,
+    /^services\/[a-z]+\/database\/scripts\/migrations\/\d{4}_(outbox-inbox|drop-wolverine)\.sql$/];
+  assert.deepEqual(grep("\\.NET\\b").filter((line) => !allowed.some((pattern) => pattern.test(line.split(":")[0]))), []);
+});
+
 test("ac455_4 mã Go không ghép chuỗi vào SQL (fmt.Sprintf/+ quanh câu SQL; chỉ query có tham số)", () => {
   const files = execFileSync("git", ["ls-files", "*.go"], { cwd: backend, encoding: "utf8" }).split("\n")
     // internal/pgtest chỉ dùng trong test (dựng DB tạm với mật khẩu cố định).
