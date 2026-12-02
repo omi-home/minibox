@@ -1,5 +1,5 @@
--- Mẫu migration bảng outbox/inbox của pkg/outbox, pkg/inbox (spec §2.1, CR #595). Chép vào
--- database/schemas/<svc>/scripts/migrations/NNNN_outbox-inbox.sql, thêm tables/outbox.sql, tables/inbox.sql (phần CREATE bên dưới).
+-- Mẫu migration bảng outbox/inbox của pkg/outbox, pkg/inbox (spec §2.1, CR #595). tools/newservice sinh sẵn vào
+-- services/<svc>/database/ (cùng tables/outbox.sql, tables/inbox.sql); pkg/outbox, pkg/inbox test trên chính file này.
 -- Role app chỉ cần DML (quyền mặc định từ bootstrap).
 -- ponytail: chưa dọn dòng cũ; khi bảng lớn thêm job: DELETE FROM outbox WHERE sent_at < now() - interval '7 days'
 -- (inbox giữ lâu hơn cửa sổ redeliver của broker, vd. 30 ngày).

@@ -7,7 +7,7 @@ import (
 	"unicode/utf8"
 )
 
-// Giới hạn của ProductType (khớp CHECK ở database/schemas/catalog/tables/{product_type,attribute,*_translation,product_type_warning}.sql).
+// Giới hạn của ProductType (khớp CHECK ở services/catalog/database/tables/{product_type,attribute,*_translation,product_type_warning}.sql).
 const (
 	CodeMaxLength    = 50
 	LabelMaxLength   = 200

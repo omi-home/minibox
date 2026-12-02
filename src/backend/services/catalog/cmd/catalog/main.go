@@ -23,7 +23,6 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	database "minibox/database/schemas/catalog"
 	"minibox/pkg/authn"
 	"minibox/pkg/httpx"
 	"minibox/pkg/inbox"
@@ -31,6 +30,7 @@ import (
 	"minibox/pkg/otelx"
 	"minibox/pkg/outbox"
 	"minibox/pkg/uow"
+	"minibox/services/catalog/database"
 	"minibox/services/catalog/internal/api"
 	"minibox/services/catalog/internal/app"
 	"minibox/services/catalog/internal/app/command"

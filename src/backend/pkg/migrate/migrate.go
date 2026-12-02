@@ -1,6 +1,6 @@
 // Package migrate chạy script SQL thuần của một service lên schema của nó (spec §4.4, CR #595).
 //
-// Script nằm trong fs.FS (thường là embed.FS) với đường dẫn giữ nguyên dưới database/schemas/<svc>/:
+// Script nằm trong fs.FS (thường là embed.FS) với đường dẫn giữ nguyên dưới services/<svc>/database/:
 // scripts/pre-deployment/ → scripts/migrations/ → scripts/post-deployment/, trong mỗi nhóm theo tên, mỗi script một transaction.
 // Journal <svc>.schema_versions dùng tiếp nguyên dạng bảng DbUp (.NET) đã tạo nên script cũ không chạy lại;
 // chỉ script migrations/ được ghi (chạy một lần), Pre/Post-Deployment chạy mọi lần nên phải idempotent.

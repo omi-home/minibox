@@ -28,8 +28,8 @@ test("#610 mọi file src/backend (sqlc.yaml, template, tools) → go vet + go t
   assert.ok(!cmds(testSteps()).some((c) => c.startsWith("dotnet")));
 });
 
-test("#539 migration database/schemas/<svc> → go test (migration nhúng vào binary) + database/tests", () => {
-  const sel = select(["database/schemas/content/scripts/migrations/0005_drop-wolverine.sql"]);
+test("#539 #632 migration services/<svc>/database → go test (migration nhúng vào binary) + database/tests", () => {
+  const sel = select(["src/backend/services/content/database/scripts/migrations/0005_drop-wolverine.sql"]);
   const all = cmds(checkSteps(sel));
   assert.ok(all.includes("go test ./..."), all.join(" | "));
   assert.ok(!all.some((c) => c.startsWith("dotnet")), all.join(" | "));
@@ -117,7 +117,7 @@ test("#598 Dockerfile → test tĩnh của Dockerfile Go, CI chạy job go", () 
 });
 
 test("#604 service Go (localization): file trong service hoặc migration của nó → go vet + go test, không dotnet; CI build lại image", () => {
-  for (const f of ["src/backend/services/localization/internal/store/queries/locale.sql", "database/schemas/localization/scripts/migrations/0099_x.sql"]) {
+  for (const f of ["src/backend/services/localization/internal/store/queries/locale.sql", "src/backend/services/localization/database/scripts/migrations/0099_x.sql"]) {
     const sel = select([f]);
     const all = cmds(checkSteps(sel));
     assert.ok(all.includes("go vet ./..."), f);

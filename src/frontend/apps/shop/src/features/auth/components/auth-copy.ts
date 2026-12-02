@@ -1,6 +1,6 @@
 /**
  * Chuỗi màn xác thực của khách (namespace `shop`, key `auth.*`): bản tiếng Việt làm mặc định khi localization chưa có key hoặc
- * tạm lỗi. Bản xuất bản (vi, en) seed ở database/schemas/localization/scripts/migrations/0007_shop-auth-messages.sql (+ 0008 đăng nhập xã hội, 0009 rút gọn gợi ý, 0010 liên kết tài khoản), sửa được ở
+ * tạm lỗi. Bản xuất bản (vi, en) seed ở src/backend/services/localization/database/scripts/migrations/0007_shop-auth-messages.sql (+ 0008 đăng nhập xã hội, 0009 rút gọn gợi ý, 0010 liên kết tài khoản), sửa được ở
  * trang Bản dịch của admin. Module thường (không "use client") để Server Component cũng đọc được; `auth-copy.test.ts` giữ bản vi của seed khớp bảng này.
  */
 export const AUTH_TEXT = {

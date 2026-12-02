@@ -14,7 +14,7 @@ const DefaultLocale = "vi"
 // LocaleNameMaxLength là số ký tự tối đa của tên locale (khớp CHECK của locale.name).
 const LocaleNameMaxLength = 100
 
-// codePattern khớp CHECK của cột locale.code (database/schemas/localization/tables/locale.sql): vi, en, zh-Hant, pt-BR.
+// codePattern khớp CHECK của cột locale.code (services/localization/database/tables/locale.sql): vi, en, zh-Hant, pt-BR.
 var codePattern = regexp.MustCompile(`^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$`)
 
 // IsValidLocaleCode báo code có đúng dạng BCP 47 được hỗ trợ không.

@@ -1,6 +1,6 @@
 -- Mẫu migration bảng audit của service — pkg/audit (audit.Write trong uow.Do) ghi một dòng cho mỗi domain event,
--- cùng transaction với dữ liệu và outbox. Chép vào database/schemas/<svc>/scripts/migrations/NNNN_audit-log.sql (và tables/audit_log.sql + security/audit_log.sql), thay sample.
--- Chỉ ghi thêm như append-only-table.sql: thu UPDATE/DELETE/TRUNCATE khỏi role app.
+-- cùng transaction với dữ liệu và outbox. tools/newservice sinh sẵn vào services/<svc>/database/ (cùng tables/audit_log.sql + security/audit_log.sql).
+-- Chỉ ghi thêm như templates/service/database/patterns/append-only-table.sql: thu UPDATE/DELETE/TRUNCATE khỏi role app.
 
 CREATE TABLE audit_log (
   id             uuid        PRIMARY KEY,           -- UUIDv7 do ứng dụng sinh

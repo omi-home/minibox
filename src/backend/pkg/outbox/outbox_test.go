@@ -17,8 +17,8 @@ var adminConnectionString string
 
 func TestMain(m *testing.M) { pgtest.Main(m, &adminConnectionString) }
 
-// templatePath là mẫu migration thật mà service chép vào database/schemas/<svc>/.
-const templatePath = "../../../../database/templates/outbox-inbox.sql"
+// templatePath là mẫu migration thật mà service chép vào services/<svc>/database/.
+const templatePath = "../../templates/service/database/scripts/migrations/0003_outbox-inbox.sql"
 
 func readTemplate(t *testing.T) string {
 	t.Helper()

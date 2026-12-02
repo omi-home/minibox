@@ -8,7 +8,7 @@ import (
 	"minibox/services/localization/internal/domain"
 )
 
-// Quyền của service localization (seed ở database/schemas/identity, migration 0012); kiểm trên route bằng authz.Permission
+// Quyền của service localization (seed ở services/identity/database, migration 0012); kiểm trên route bằng authz.Permission
 // và trong handler bằng authz.Ensure.
 const (
 	// PermissionMessageManage: xem và sửa bản nháp chuỗi giao diện.

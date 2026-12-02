@@ -17,10 +17,10 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 
-	database "minibox/database/schemas/content"
 	"minibox/internal/pgtest"
 	"minibox/pkg/currentuser"
 	"minibox/pkg/migrate"
+	"minibox/services/content/database"
 	"minibox/services/content/internal/app"
 	"minibox/services/content/internal/app/command"
 	"minibox/services/content/internal/integrations/imaging"

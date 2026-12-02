@@ -70,7 +70,7 @@ test("ac184_4 không role ứng dụng nào là superuser hoặc có quyền CRE
 });
 
 test("ac184_3 bảng append-only theo mẫu từ chối UPDATE/DELETE bằng role app, kể cả sau khi bootstrap lại", () => {
-  const tpl = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "templates", "append-only-table.sql"), "utf8");
+  const tpl = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", "src", "backend", "templates", "service", "database", "patterns", "append-only-table.sql"), "utf8");
   for (const svc of ["order", "finance"]) {
     const m = `${svc}_migrator`, a = `${svc}_app`;
     assert.ok(pg.sql(tpl.replaceAll("{{svc}}", svc).replaceAll("{{table}}", "audit_log"), m, pw(m)).ok);

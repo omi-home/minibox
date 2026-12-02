@@ -26,7 +26,7 @@ import (
 	"minibox/pkg/otelx"
 	"minibox/pkg/outbox"
 	"minibox/pkg/uow"
-	database "minibox/templates/service/database"
+	"minibox/templates/service/database"
 	"minibox/templates/service/internal/api"
 	"minibox/templates/service/internal/app/command"
 	"minibox/templates/service/internal/app/query"

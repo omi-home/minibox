@@ -16,7 +16,7 @@ var adminConnectionString string
 
 func TestMain(m *testing.M) { pgtest.Main(m, &adminConnectionString) }
 
-// auditLogTable giống bảng audit_log của các service (database/schemas/<svc>/tables/audit_log.sql).
+// auditLogTable giống bảng audit_log của các service (services/<svc>/database/tables/audit_log.sql).
 const auditLogTable = `CREATE TABLE audit_log (
   id uuid PRIMARY KEY, occurred_at timestamptz NOT NULL, actor text NOT NULL, action text NOT NULL,
   aggregate_type text NOT NULL, aggregate_id text NOT NULL, payload jsonb NOT NULL)`

@@ -3,7 +3,7 @@ import { createContext, type ReactNode, useContext } from "react";
 
 /**
  * Chuỗi màn đăng nhập, MFA và xác thực lại (namespace `admin`, key `auth.*`): bản tiếng Việt làm mặc định khi service
- * localization chưa có key hoặc tạm lỗi. Bản xuất bản (vi, en…) seed ở database/schemas/localization/.../0006_admin-auth-messages.sql
+ * localization chưa có key hoặc tạm lỗi. Bản xuất bản (vi, en…) seed ở src/backend/services/localization/database/.../0006_admin-auth-messages.sql
  * và sửa được ở trang Bản dịch.
  */
 export const AUTH_TEXT = {

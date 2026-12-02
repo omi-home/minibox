@@ -19,11 +19,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	database "minibox/database/schemas/localization"
 	"minibox/internal/pgtest"
 	"minibox/pkg/currentuser"
 	"minibox/pkg/migrate"
 	"minibox/services/localization/contracts"
+	"minibox/services/localization/database"
 	"minibox/services/localization/internal/app"
 )
 
@@ -326,7 +326,9 @@ func TestLocalizationDiTronDuong(t *testing.T) {
 			{"sửa thiếu version", func() int { return client.saveDraft("shop", "k", "vi", "y", nil, administrator) }, http.StatusConflict},
 			{"sửa version cũ", func() int { return client.saveDraft("shop", "k", "vi", "y", 7, administrator) }, http.StatusConflict},
 			{"version cho chuỗi chưa có", func() int { return client.saveDraft("shop", "k2", "vi", "y", 0, administrator) }, http.StatusNotFound},
-			{"quá 10000 ký tự", func() int { return client.saveDraft("shop", "k3", "vi", strings.Repeat("a", 10001), nil, administrator) }, http.StatusBadRequest},
+			{"quá 10000 ký tự", func() int {
+				return client.saveDraft("shop", "k3", "vi", strings.Repeat("a", 10001), nil, administrator)
+			}, http.StatusBadRequest},
 			{"locale không có", func() int { return client.saveDraft("shop", "k", "fr", "x", nil, administrator) }, http.StatusNotFound},
 		} {
 			if status := testCase.status(); status != testCase.want {

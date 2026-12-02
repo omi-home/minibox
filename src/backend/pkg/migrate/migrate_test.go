@@ -184,23 +184,23 @@ func TestSchemaKhongHopLeBiTuChoi(t *testing.T) {
 	}
 }
 
-// Script thật của mọi service (database/schemas/<svc>/) chạy được bằng migrator Go sau bootstrap thật,
+// Script thật của mọi service (services/<svc>/database/) chạy được bằng migrator Go sau bootstrap thật,
 // rồi chạy lại không đổi journal — bắt khác biệt với DbUp (dollar-quote, DO block, nhiều câu lệnh).
 func TestScriptThatCuaMoiServiceChayDuoc(t *testing.T) {
-	root := filepath.Join("..", "..", "..", "..", "database")
-	entries, err := os.ReadDir(filepath.Join(root, "schemas"))
+	servicesDirectory := filepath.Join("..", "..", "services")
+	entries, err := os.ReadDir(servicesDirectory)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var services []string
 	passwords := map[string]string{}
 	for _, entry := range entries {
-		if _, err := os.Stat(filepath.Join(root, "schemas", entry.Name(), "scripts", "migrations")); err == nil {
+		if _, err := os.Stat(filepath.Join(servicesDirectory, entry.Name(), "database", "scripts", "migrations")); err == nil {
 			services = append(services, entry.Name())
 			passwords[entry.Name()+"_migrator"], passwords[entry.Name()+"_app"] = "pw", "pw"
 		}
 	}
-	bootstrapSQL, err := os.ReadFile(filepath.Join(root, "bootstrap", "bootstrap.sql"))
+	bootstrapSQL, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "database", "bootstrap", "bootstrap.sql"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +222,7 @@ func TestScriptThatCuaMoiServiceChayDuoc(t *testing.T) {
 	for _, service := range services {
 		t.Run(service, func(t *testing.T) {
 			connectionString := withDB(t, adminConnectionString, "minibox", service+"_migrator")
-			serviceScripts := os.DirFS(filepath.Join(root, "schemas", service))
+			serviceScripts := os.DirFS(filepath.Join(servicesDirectory, service, "database"))
 			if err := Migrate(context.Background(), connectionString, service, serviceScripts); err != nil {
 				t.Fatal(err)
 			}

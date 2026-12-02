@@ -1,5 +1,5 @@
 -- Mẫu migration bảng dịch nội dung nghiệp vụ {{table}}_translation (spec §6.6, CR #387): sản phẩm, danh mục, bài viết, banner…
--- Chép vào database/schemas/<svc>/scripts/migrations/NNNN_mo-ta.sql (và tables/{{table}}_translation.sql), thay {{table}}
+-- Chép vào services/<svc>/database/scripts/migrations/NNNN_mo-ta.sql (và tables/{{table}}_translation.sql), thay {{table}}
 -- (bảng gốc có khoá id uuid), rồi thay cột ví dụ name/description bằng các cột cần dịch của bảng đó.
 -- Quy ước:
 --   - Khoá gồm locale: một dòng mỗi (bản ghi, locale); không cột/enum theo ngôn ngữ, thêm ngôn ngữ không đổi schema.

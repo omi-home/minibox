@@ -2,9 +2,9 @@
 //
 //	cd src/backend && go run ./tools/newservice -n <svc>
 //
-// Kết quả: services/<svc>/ (cmd, contracts, internal/{domain,app,store,api}), contracts/openapi/<svc>.yaml và
-// database/schemas/<svc>/ (embed.go, migration, trạng thái đích). Mọi chỗ "sample"/"Sample" đổi theo tên service; sau đó
-// thay aggregate Sample bằng aggregate thật. Từ chối nếu services/<svc>, hợp đồng hoặc schema của service đã có.
+// Kết quả: services/<svc>/ (cmd, contracts, internal/{domain,app,store,api}, database/ gồm embed.go, migration, trạng thái
+// đích) và contracts/openapi/<svc>.yaml. Mọi chỗ "sample"/"Sample" đổi theo tên service; sau đó thay aggregate Sample
+// bằng aggregate thật. Không chép database/patterns/ (mẫu SQL để chép tay). Từ chối nếu services/<svc> hoặc hợp đồng đã có.
 package main
 
 import (
@@ -24,9 +24,6 @@ const templateName = "sample"
 
 // serviceNamePattern giới hạn tên service: dùng làm schema PostgreSQL, role và tên gói Go.
 var serviceNamePattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
-
-// goDirectivePattern lấy dòng `go <phiên bản>` của src/backend/go.mod để module schemas cùng phiên bản Go.
-var goDirectivePattern = regexp.MustCompile(`(?m)^go \S+$`)
 
 func main() {
 	name := flag.String("n", "", "tên service mới (^[a-z][a-z0-9_]*$)")
@@ -49,9 +46,7 @@ func run(service string) error {
 	if err := generate(os.DirFS(filepath.Join(backend, "templates", "service")), repositoryRoot, service); err != nil {
 		return err
 	}
-	// Module minibox/database/schemas chứa embed.go của mọi service; backend trỏ tới bằng replace.
 	for _, arguments := range [][]string{
-		{"mod", "edit", "-require=minibox/database/schemas@v0.0.0", "-replace=minibox/database/schemas=../../database/schemas"},
 		{"mod", "tidy"},
 		{"generate", "./services/" + service + "/..."},
 	} {
@@ -79,50 +74,27 @@ func generate(template fs.FS, repositoryRoot, service string) error {
 	if _, err := os.Stat(specFile); err == nil {
 		return fmt.Errorf("%s đã có", specFile)
 	}
-	schemaDirectory := filepath.Join(repositoryRoot, "database", "schemas", service)
-	if _, err := os.Stat(schemaDirectory); err == nil {
-		return fmt.Errorf("%s đã có", schemaDirectory)
-	}
-	schemasModule := filepath.Join(repositoryRoot, "database", "schemas", "go.mod")
-	if _, err := os.Stat(schemasModule); err != nil {
-		if err := os.MkdirAll(filepath.Dir(schemasModule), 0o755); err != nil {
-			return err
-		}
-		backendModule, err := os.ReadFile(filepath.Join(repositoryRoot, "src", "backend", "go.mod"))
-		if err != nil {
-			return err
-		}
-		goDirective := goDirectivePattern.FindString(string(backendModule))
-		if goDirective == "" {
-			return fmt.Errorf("src/backend/go.mod thiếu dòng go")
-		}
-		module := "// Module nhúng script migration của các service Go (embed.go trong database/schemas/<svc>/), src/backend replace tới đây.\nmodule minibox/database/schemas\n\n" + goDirective + "\n"
-		if err := os.WriteFile(schemasModule, []byte(module), 0o644); err != nil {
-			return err
-		}
-	}
 
 	replacer := strings.NewReplacer(
-		"minibox/templates/service/database", "minibox/database/schemas/"+service,
 		"minibox/templates/service", "minibox/services/"+service,
-		// go:generate ở internal/api/gen và schema của sqlc ở internal/store: đường dẫn tương đối từ services/<svc>/.
+		// go:generate ở internal/api/gen: đường dẫn tương đối từ services/<svc>/ (sqlc trỏ ../../database/ nên giữ nguyên).
 		"../../../contracts/openapi.yaml", "../../../../../../../contracts/openapi/"+service+".yaml",
-		"../../database/", "../../../../../../database/schemas/"+service+"/",
 		strings.ToUpper(templateName[:1])+templateName[1:], pascalCase(service),
 		templateName, service,
 	)
 	return fs.WalkDir(template, ".", func(name string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() || strings.HasSuffix(name, ".gen.go") {
+		if err != nil {
 			return err
 		}
-		var target string
-		switch {
-		case name == "contracts/openapi.yaml":
+		if entry.IsDir() && name == "database/patterns" {
+			return fs.SkipDir
+		}
+		if entry.IsDir() || strings.HasSuffix(name, ".gen.go") {
+			return nil
+		}
+		target := filepath.Join(serviceDirectory, filepath.FromSlash(strings.ReplaceAll(name, templateName, service)))
+		if name == "contracts/openapi.yaml" {
 			target = specFile
-		case strings.HasPrefix(name, "database/"):
-			target = filepath.Join(schemaDirectory, filepath.FromSlash(strings.ReplaceAll(strings.TrimPrefix(name, "database/"), templateName, service)))
-		default:
-			target = filepath.Join(serviceDirectory, filepath.FromSlash(strings.ReplaceAll(name, templateName, service)))
 		}
 		content, err := fs.ReadFile(template, name)
 		if err != nil {

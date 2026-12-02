@@ -2,7 +2,7 @@
 // trong transaction của uow.Do; Relay đọc theo lô bằng FOR UPDATE SKIP LOCKED, gửi qua Publisher (RabbitMQ có publisher
 // confirm) và chỉ đánh dấu đã gửi sau khi broker xác nhận (at-least-once).
 //
-// Bảng tạo bằng migration từ database/templates/outbox-inbox.sql. Tầng app không import gói này: app định nghĩa port
+// Bảng tạo bằng migration từ templates/service/database/scripts/migrations/0003_outbox-inbox.sql. Tầng app không import gói này: app định nghĩa port
 // phát sự kiện, adapter ở store gọi Add.
 package outbox
 

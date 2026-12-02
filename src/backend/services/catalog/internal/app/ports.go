@@ -10,7 +10,7 @@ import (
 	"minibox/services/catalog/internal/domain"
 )
 
-// Quyền của service catalog (seed ở database/schemas/identity: catalog.product.manage từ migration 0007, còn lại 0014);
+// Quyền của service catalog (seed ở services/identity/database: catalog.product.manage từ migration 0007, còn lại 0014);
 // kiểm trên route bằng authz.Permission và trong handler bằng authz.Ensure. Quyền của catalog không có phạm vi dữ liệu.
 const (
 	// PermissionCategoryManage: tạo/sửa/di chuyển/xóa mềm danh mục.

@@ -14,7 +14,7 @@ import (
 	"minibox/internal/pgtest"
 	"minibox/pkg/currentuser"
 	"minibox/pkg/migrate"
-	database "minibox/templates/service/database"
+	"minibox/templates/service/database"
 )
 
 var adminConnectionString string

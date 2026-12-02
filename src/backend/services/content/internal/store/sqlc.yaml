@@ -3,8 +3,8 @@ version: "2"
 sql:
   - engine: postgresql
     schema:
-      - ../../../../../../database/schemas/content/tables/media_image.sql
-      - ../../../../../../database/schemas/content/tables/media_rendition.sql
+      - ../../database/tables/media_image.sql
+      - ../../database/tables/media_rendition.sql
     queries: queries
     gen:
       go:

@@ -28,13 +28,13 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	database "minibox/database/schemas/identity"
 	"minibox/pkg/authn"
 	"minibox/pkg/httpx"
 	"minibox/pkg/migrate"
 	"minibox/pkg/otelx"
 	"minibox/pkg/outbox"
 	"minibox/pkg/uow"
+	"minibox/services/identity/database"
 	"minibox/services/identity/internal/api"
 	"minibox/services/identity/internal/app"
 	"minibox/services/identity/internal/app/command"

@@ -14,14 +14,14 @@ import (
 // DefaultLocale là locale mặc định và fallback cuối của mọi chuỗi fallback; mọi bản dịch của catalog bắt buộc có nó.
 const DefaultLocale = "vi"
 
-// Giới hạn độ dài của bản dịch danh mục/bộ sưu tập/thẻ (khớp CHECK ở database/schemas/catalog/tables/*_translation.sql).
+// Giới hạn độ dài của bản dịch danh mục/bộ sưu tập/thẻ (khớp CHECK ở services/catalog/database/tables/*_translation.sql).
 const (
 	NameMaxLength        = 200
 	DescriptionMaxLength = 5000
 	SlugMaxLength        = 200
 )
 
-// Dạng locale/slug/mã dùng chung cho catalog, khớp CHECK ở database/schemas/catalog. RE2 không có chế độ nhiều dòng nên
+// Dạng locale/slug/mã dùng chung cho catalog, khớp CHECK ở services/catalog/database. RE2 không có chế độ nhiều dòng nên
 // '$' không nhận '\n' cuối chuỗi.
 var (
 	localePattern = regexp.MustCompile(`^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$`)

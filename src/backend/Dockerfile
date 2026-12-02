@@ -11,9 +11,6 @@ ARG TARGET
 ARG LIBVIPS=
 RUN if [ -n "$LIBVIPS" ]; then apk add --no-cache build-base vips-dev vips-heif libheif-aom; fi
 WORKDIR /repo/src/backend
-# --migrate nhúng database/schemas/<svc>/scripts bằng embed.FS (spec §4.4): module minibox/database/schemas được go.mod
-# replace tới ../../database/schemas nên phải có trước go mod download.
-COPY database/schemas /repo/database/schemas
 COPY src/backend/go.mod src/backend/go.sum* ./
 RUN go mod download
 COPY src/backend .
