@@ -30,6 +30,8 @@ for (const [app, base] of Object.entries(APPS)) {
   for (const bp of breakpoints) {
     test(`ac231_3 ${app} /design ${bp.name} ${bp.width}px: khớp ảnh chuẩn, mobile có điều hướng dưới và bảng thành thẻ`, async ({ page }) => {
       await page.setViewportSize(bp);
+      // Ảnh sản phẩm mẫu tải lazy từ Unsplash: chặn hẳn để khung ảnh luôn ở cùng trạng thái (mask theo khung từng lúc áp lúc không, #641).
+      await page.route(/images\.unsplash\.com/, (route) => route.abort());
       await page.goto(`${base}/design`);
       const mobile = bp.width < 640;
       const nav = page.getByRole("navigation", { name: "Điều hướng chính" });
@@ -41,11 +43,11 @@ for (const [app, base] of Object.entries(APPS)) {
       if (mobile) await expect(cards.getByRole("listitem")).toHaveCount(4);
       await settle(page);
       // Ảnh chuẩn (e2e/design.spec.ts-snapshots) chụp trên Linux như CI; máy Windows/macOS render font khác nên chỉ so trên Linux.
-      // Che khung chứa ảnh sản phẩm mẫu (tải lazy từ Unsplash), không che thẻ img: ảnh chưa tải thì img rộng 0 nên mask không che gì (#572).
-      // Đổi giao diện có chủ đích (kể cả ở packages/ui): `pnpm exec playwright test e2e/design.spec.ts --update-snapshots` trong container
-      // mcr.microsoft.com/playwright cùng phiên bản rồi commit ảnh mới — ngưỡng 1% không đủ che ảnh chuẩn đã cũ.
+      // Ảnh chuẩn chụp trên bản build (next start như e2e CI, #636: không có nút dev của next dev). Đổi giao diện có chủ đích (kể cả ở
+      // packages/ui): xoá ảnh chuẩn cũ, đẩy lên CI, lấy file *-actual.png trong artifact playwright-results rồi commit (hoặc
+      // `--update-snapshots` với CI=1 trong container mcr.microsoft.com/playwright cùng phiên bản) — ngưỡng 1% không đủ che ảnh chuẩn đã cũ.
       if (process.platform === "linux")
-        await expect(page).toHaveScreenshot(`${app}-${bp.name}.png`, { fullPage: true, animations: "disabled", mask: [page.locator("img").locator("xpath=..")], maxDiffPixelRatio: 0.01 });
+        await expect(page).toHaveScreenshot(`${app}-${bp.name}.png`, { fullPage: true, animations: "disabled", maxDiffPixelRatio: 0.01 });
     });
   }
 
