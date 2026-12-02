@@ -86,7 +86,7 @@ func (AccountRepository) GetForUpdate(ctx context.Context, id string) (*domain.A
 	}
 	state := domain.AccountState{ID: row.ID, Kind: kind, Email: valueOf(row.Email), Username: valueOf(row.Username),
 		PasswordHash: valueOf(row.PasswordHash), EmailVerifiedAt: timeOf(row.EmailVerifiedAt), Locale: valueOf(row.Locale),
-		TimeZone: row.TimeZone, Version: row.Version}
+		TimeZone: row.TimeZone, FullName: valueOf(row.FullName), Phone: valueOf(row.Phone), Version: row.Version}
 	if err := loadParts(ctx, queries, &state); err != nil {
 		return nil, false, err
 	}
@@ -209,7 +209,7 @@ func (AccountRepository) Add(ctx context.Context, account *domain.Account) error
 	state := account.State()
 	if err := queries.InsertAccount(ctx, db.InsertAccountParams{ID: state.ID, Kind: string(state.Kind), Email: nullable(state.Email),
 		Username: nullable(state.Username), PasswordHash: nullable(state.PasswordHash), EmailVerifiedAt: nullableTime(state.EmailVerifiedAt),
-		Locale: nullable(state.Locale), TimeZone: state.TimeZone}); err != nil {
+		Locale: nullable(state.Locale), TimeZone: state.TimeZone, FullName: nullable(state.FullName), Phone: nullable(state.Phone)}); err != nil {
 		return wrap("thêm tài khoản", err)
 	}
 	return saveParts(ctx, queries, account, state)
@@ -223,7 +223,8 @@ func (AccountRepository) Update(ctx context.Context, account *domain.Account) er
 	}
 	state := account.State()
 	updated, err := queries.UpdateAccount(ctx, db.UpdateAccountParams{ID: state.ID, PasswordHash: nullable(state.PasswordHash),
-		EmailVerifiedAt: nullableTime(state.EmailVerifiedAt), Locale: nullable(state.Locale), TimeZone: state.TimeZone, Version: state.Version})
+		EmailVerifiedAt: nullableTime(state.EmailVerifiedAt), Locale: nullable(state.Locale), TimeZone: state.TimeZone, FullName: nullable(state.FullName),
+		Phone: nullable(state.Phone), Version: state.Version})
 	if err != nil {
 		return wrap("cập nhật tài khoản", err)
 	}

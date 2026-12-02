@@ -375,6 +375,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hồ sơ của người đang đăng nhập (định danh chỉ đọc, họ tên, số điện thoại liên hệ). */
+        get: operations["getMyProfile"];
+        /** Đổi họ tên và số điện thoại liên hệ (null = xoá); số điện thoại không dùng để đăng nhập. */
+        put: operations["updateMyProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/addresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sổ địa chỉ của người đang đăng nhập, mặc định đứng đầu rồi theo thứ tự thêm. */
+        get: operations["listMyAddresses"];
+        put?: never;
+        /** Thêm địa chỉ (tối đa 20; địa chỉ đầu tiên luôn là mặc định; isDefault = true bỏ mặc định cũ). */
+        post: operations["addMyAddress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/addresses/{addressId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                addressId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Sửa địa chỉ của mình; địa chỉ không có hoặc của người khác trả 404. */
+        put: operations["updateMyAddress"];
+        post?: never;
+        /** Xoá địa chỉ của mình; địa chỉ không có hoặc của người khác trả 404. */
+        delete: operations["removeMyAddress"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/password/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Đổi mật khẩu của người đang đăng nhập: cần mật khẩu hiện tại (sai nhiều lần bị khoá tạm), thu hồi mọi phiên khác, giữ phiên của refreshToken (phiên hiện tại do BFF giữ). Không dùng Idempotency-Key (lần sai phải được đếm). */
+        post: operations["changePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -395,6 +468,41 @@ export interface components {
             kid: string;
             x: string;
             y: string;
+        };
+        AddressDto: {
+            id: string;
+            recipientName: string;
+            phone: string;
+            line: string;
+            ward: string;
+            province: string;
+            isDefault: boolean;
+        };
+        /** @description Địa chỉ nhận hàng theo đơn vị hành chính hai cấp (tỉnh/thành, phường/xã); line là số nhà, đường. */
+        AddressRequest: {
+            recipientName: string;
+            phone: string;
+            line: string;
+            ward: string;
+            province: string;
+            isDefault: boolean;
+        };
+        ChangePasswordRequest: {
+            currentPassword: string;
+            newPassword: string;
+            refreshToken: string;
+        };
+        ProfileDto: {
+            kind: string;
+            email: string | null;
+            username: string | null;
+            emailVerified: boolean;
+            fullName: string | null;
+            phone: string | null;
+        };
+        ProfileRequest: {
+            fullName: string | null;
+            phone: string | null;
         };
         AssignmentRequest: {
             role: string;
@@ -1014,6 +1122,165 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PreferencesRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getMyProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDto"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateMyProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listMyAddresses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressDto"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    addMyAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddressRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressDto"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateMyAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                addressId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddressRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    removeMyAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                addressId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequest"];
             };
         };
         responses: {

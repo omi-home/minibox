@@ -115,6 +115,7 @@ Khách không thấy "đã xác nhận" trước bước 3 (BRD §6.1 bước 3)
 - Số điện thoại chỉ là thông tin liên hệ; đăng nhập bằng số điện thoại tắt bằng cờ đến khi OPEN-07 được quyết định.
 - Mật khẩu băm Argon2id, tham số tối thiểu theo OWASP (19 MiB, t=2, p=1); băm lại khi đăng nhập nếu đổi tham số. Tối thiểu 10 ký tự, chặn danh sách mật khẩu phổ biến (offline).
 - Không tiết lộ tài khoản tồn tại (thông báo lỗi chung). Giới hạn tốc độ theo tài khoản và IP, khóa tạm tăng dần.
+- Dữ liệu của chính khách (#517): `GET|PUT /me/profile` (họ tên, số điện thoại liên hệ chuẩn hoá trên `account`), sổ địa chỉ `GET|POST /me/addresses`, `PUT|DELETE /me/addresses/{id}` (bảng `address`, hai cấp tỉnh/thành + phường/xã, tối đa 20, một mặc định; địa chỉ không có hoặc của người khác trả 404). Đổi mật khẩu `POST /auth/password/change` cần mật khẩu hiện tại (sai đếm theo tài khoản, khoá tạm như đăng nhập), thu hồi mọi phiên khác và giữ phiên của refresh token BFF gửi kèm.
 
 ### 3.2 Token (tự viết)
 

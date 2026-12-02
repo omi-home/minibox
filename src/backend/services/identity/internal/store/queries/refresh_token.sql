@@ -14,3 +14,6 @@ UPDATE refresh_token SET revoked_at = $2, version = version + 1 WHERE family_id 
 
 -- name: RevokeAccountRefreshTokens :exec
 UPDATE refresh_token SET revoked_at = $2, version = version + 1 WHERE account_id = $1 AND revoked_at IS NULL;
+
+-- name: RevokeAccountRefreshTokensExceptFamily :exec
+UPDATE refresh_token SET revoked_at = $2, version = version + 1 WHERE account_id = $1 AND family_id <> $3 AND revoked_at IS NULL;

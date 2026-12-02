@@ -157,7 +157,7 @@ func (q *Queries) FindAccountIDByPasswordResetToken(ctx context.Context, tokenHa
 }
 
 const getAccountForUpdate = `-- name: GetAccountForUpdate :one
-SELECT id, kind, email, username, password_hash, email_verified_at, locale, time_zone, version FROM account WHERE id = $1 FOR UPDATE
+SELECT id, kind, email, username, password_hash, email_verified_at, locale, time_zone, full_name, phone, version FROM account WHERE id = $1 FOR UPDATE
 `
 
 type GetAccountForUpdateRow struct {
@@ -169,6 +169,8 @@ type GetAccountForUpdateRow struct {
 	EmailVerifiedAt *time.Time
 	Locale          *string
 	TimeZone        string
+	FullName        *string
+	Phone           *string
 	Version         int64
 }
 
@@ -184,6 +186,8 @@ func (q *Queries) GetAccountForUpdate(ctx context.Context, id string) (GetAccoun
 		&i.EmailVerifiedAt,
 		&i.Locale,
 		&i.TimeZone,
+		&i.FullName,
+		&i.Phone,
 		&i.Version,
 	)
 	return i, err
@@ -202,6 +206,33 @@ func (q *Queries) GetAccountPreferences(ctx context.Context, id string) (GetAcco
 	row := q.db.QueryRow(ctx, getAccountPreferences, id)
 	var i GetAccountPreferencesRow
 	err := row.Scan(&i.Locale, &i.TimeZone)
+	return i, err
+}
+
+const getAccountProfile = `-- name: GetAccountProfile :one
+SELECT kind, email, username, email_verified_at, full_name, phone FROM account WHERE id = $1
+`
+
+type GetAccountProfileRow struct {
+	Kind            string
+	Email           *string
+	Username        *string
+	EmailVerifiedAt *time.Time
+	FullName        *string
+	Phone           *string
+}
+
+func (q *Queries) GetAccountProfile(ctx context.Context, id string) (GetAccountProfileRow, error) {
+	row := q.db.QueryRow(ctx, getAccountProfile, id)
+	var i GetAccountProfileRow
+	err := row.Scan(
+		&i.Kind,
+		&i.Email,
+		&i.Username,
+		&i.EmailVerifiedAt,
+		&i.FullName,
+		&i.Phone,
+	)
 	return i, err
 }
 
@@ -291,8 +322,8 @@ func (q *Queries) GetPasswordReset(ctx context.Context, accountID string) (GetPa
 }
 
 const insertAccount = `-- name: InsertAccount :exec
-INSERT INTO account (id, kind, email, username, password_hash, email_verified_at, locale, time_zone, version)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0)
+INSERT INTO account (id, kind, email, username, password_hash, email_verified_at, locale, time_zone, full_name, phone, version)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 0)
 `
 
 type InsertAccountParams struct {
@@ -304,6 +335,8 @@ type InsertAccountParams struct {
 	EmailVerifiedAt *time.Time
 	Locale          *string
 	TimeZone        string
+	FullName        *string
+	Phone           *string
 }
 
 func (q *Queries) InsertAccount(ctx context.Context, arg InsertAccountParams) error {
@@ -316,6 +349,8 @@ func (q *Queries) InsertAccount(ctx context.Context, arg InsertAccountParams) er
 		arg.EmailVerifiedAt,
 		arg.Locale,
 		arg.TimeZone,
+		arg.FullName,
+		arg.Phone,
 	)
 	return err
 }
@@ -470,8 +505,8 @@ func (q *Queries) LockGlobalOwners(ctx context.Context) error {
 }
 
 const updateAccount = `-- name: UpdateAccount :execrows
-UPDATE account SET password_hash = $2, email_verified_at = $3, locale = $4, time_zone = $5, version = version + 1
-WHERE id = $1 AND version = $6
+UPDATE account SET password_hash = $2, email_verified_at = $3, locale = $4, time_zone = $5, full_name = $6, phone = $7, version = version + 1
+WHERE id = $1 AND version = $8
 `
 
 type UpdateAccountParams struct {
@@ -480,6 +515,8 @@ type UpdateAccountParams struct {
 	EmailVerifiedAt *time.Time
 	Locale          *string
 	TimeZone        string
+	FullName        *string
+	Phone           *string
 	Version         int64
 }
 
@@ -490,6 +527,8 @@ func (q *Queries) UpdateAccount(ctx context.Context, arg UpdateAccountParams) (i
 		arg.EmailVerifiedAt,
 		arg.Locale,
 		arg.TimeZone,
+		arg.FullName,
+		arg.Phone,
 		arg.Version,
 	)
 	if err != nil {

@@ -4,9 +4,6 @@ package query
 import (
 	"context"
 
-	"github.com/google/uuid"
-
-	"minibox/pkg/currentuser"
 	"minibox/services/identity/internal/domain"
 )
 
@@ -33,14 +30,11 @@ func NewGetMyPreferences(reader PreferencesReader) *GetMyPreferences {
 
 // Handle trả tùy chọn của người gọi (theo sub). Lỗi domain.ErrUnauthenticated khi ẩn danh hoặc tài khoản không còn.
 func (handler *GetMyPreferences) Handle(ctx context.Context) (PreferencesDTO, error) {
-	user, ok := currentuser.From(ctx)
-	if !ok {
-		return PreferencesDTO{}, domain.ErrUnauthenticated
+	accountID, err := callerID(ctx)
+	if err != nil {
+		return PreferencesDTO{}, err
 	}
-	if _, err := uuid.Parse(user.ID); err != nil {
-		return PreferencesDTO{}, domain.ErrUnauthenticated
-	}
-	dto, found, err := handler.reader.GetPreferences(ctx, user.ID)
+	dto, found, err := handler.reader.GetPreferences(ctx, accountID)
 	if err != nil {
 		return PreferencesDTO{}, err
 	}

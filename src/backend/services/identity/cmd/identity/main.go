@@ -226,6 +226,7 @@ func socialProviders(production bool) ([]app.ExternalIdentityProvider, error) {
 // production, cũng dùng trong test) và chạy trước luật của từng route.
 func newAPI(pool *pgxpool.Pool, dependencies dependencies, authenticate func(http.Handler) http.Handler) (http.Handler, error) {
 	unitOfWork := uow.New(pool)
+	reader := store.NewReader(pool)
 	accounts, throttles, tokens, roles := store.AccountRepository{}, store.LoginThrottleRepository{}, store.RefreshTokenRepository{}, store.RoleRepository{}
 	events := store.OutboxPublisher{}
 	hasher := security.Argon2idHasher{}
@@ -252,7 +253,12 @@ func newAPI(pool *pgxpool.Pool, dependencies dependencies, authenticate func(htt
 		GrantAssignment:         command.NewGrantAssignment(unitOfWork, accounts, roles),
 		RevokeAssignment:        command.NewRevokeAssignment(unitOfWork, accounts, roles),
 		UpdatePreferences:       command.NewUpdatePreferences(unitOfWork, accounts),
-		GetMyPreferences:        query.NewGetMyPreferences(store.NewReader(pool)),
+		GetMyPreferences:        query.NewGetMyPreferences(reader),
+		UpdateProfile:           command.NewUpdateProfile(unitOfWork, accounts),
+		GetMyProfile:            query.NewGetMyProfile(reader),
+		AddressBook:             command.NewAddressBook(unitOfWork, accounts, store.AddressRepository{}),
+		ListMyAddresses:         query.NewListMyAddresses(reader),
+		ChangePassword:          command.NewChangePassword(unitOfWork, accounts, throttles, tokens, hasher, now),
 		GetJWKS:                 query.NewGetJWKS(keys),
 		GetOpenIDConfiguration:  query.NewGetOpenIDConfiguration(dependencies.issuer),
 	})

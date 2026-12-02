@@ -87,6 +87,20 @@ var (
 	ErrInvalidLocale = apperr.New(apperr.Validation, "Identity.InvalidLocale", "Mã ngôn ngữ không hợp lệ.")
 	// ErrInvalidTimeZone: múi giờ không phải mã IANA có thật.
 	ErrInvalidTimeZone = apperr.New(apperr.Validation, "Identity.InvalidTimeZone", "Múi giờ không hợp lệ.")
+	// ErrInvalidFullName: họ tên rỗng sau khi cắt khoảng trắng, dài quá FullNameMaxLength hoặc có ký tự điều khiển.
+	ErrInvalidFullName = apperr.New(apperr.Validation, "Identity.InvalidFullName", fmt.Sprintf("Họ tên gồm 1–%d ký tự.", FullNameMaxLength))
+	// ErrInvalidPhone: số điện thoại không phải 8–15 chữ số (cho phép + đầu, khoảng trắng, dấu chấm, gạch ngang).
+	ErrInvalidPhone = apperr.New(apperr.Validation, "Identity.InvalidPhone", "Số điện thoại không hợp lệ.")
+	// ErrInvalidAddress: thiếu trường địa chỉ, quá dài hoặc có ký tự điều khiển.
+	ErrInvalidAddress = apperr.New(apperr.Validation, "Identity.InvalidAddress", "Địa chỉ cần đủ người nhận, số nhà/đường, phường/xã và tỉnh/thành.")
+	// ErrAddressNotFound: địa chỉ không có hoặc thuộc tài khoản khác (không phân biệt để không lộ địa chỉ của người khác).
+	ErrAddressNotFound = apperr.New(apperr.NotFound, "Identity.AddressNotFound", "Không tìm thấy địa chỉ.")
+	// ErrAddressLimitReached: sổ địa chỉ đã đủ MaxAddressesPerAccount.
+	ErrAddressLimitReached = apperr.New(apperr.Conflict, "Identity.AddressLimitReached", fmt.Sprintf("Sổ địa chỉ tối đa %d địa chỉ.", MaxAddressesPerAccount))
+	// ErrInvalidCurrentPassword: mật khẩu hiện tại sai, hoặc tài khoản chưa có mật khẩu (đặt qua quên mật khẩu).
+	ErrInvalidCurrentPassword = apperr.New(apperr.Validation, "Identity.InvalidCurrentPassword", "Mật khẩu hiện tại không đúng.")
+	// ErrPasswordChangeThrottled: nhập sai mật khẩu hiện tại nhiều lần (cùng mã lỗi với ErrLoginThrottled).
+	ErrPasswordChangeThrottled = apperr.New(apperr.Failure, "Identity.LoginThrottled", "Nhập sai mật khẩu nhiều lần, vui lòng thử lại sau ít phút.")
 	// ErrVersionConflict: bản ghi đã bị lệnh khác sửa giữa lúc tải và lúc lưu.
 	ErrVersionConflict = apperr.New(apperr.Conflict, "Identity.VersionConflict", "Dữ liệu đã thay đổi, hãy thử lại.")
 )

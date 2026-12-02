@@ -19,6 +19,21 @@ type Account struct {
 	Locale          *string
 	TimeZone        string
 	EmailVerifiedAt *time.Time
+	FullName        *string
+	Phone           *string
+}
+
+type Address struct {
+	ID            string
+	AccountID     string
+	RecipientName string
+	Phone         string
+	Line          string
+	Ward          string
+	Province      string
+	IsDefault     bool
+	CreatedAt     time.Time
+	Version       int64
 }
 
 type EmailVerification struct {
