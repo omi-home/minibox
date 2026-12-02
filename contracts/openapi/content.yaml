@@ -1,6 +1,6 @@
 # Hợp đồng HTTP của service content bản Go (spec-first, spec §6.5; chuyển từ content.json do .NET sinh, giữ nguyên path,
 # tham số và schema). Sửa spec trước rồi `go generate ./...` trong src/backend để sinh lại internal/api/gen.
-# Port theo phần (#609 → phần 2): file này đủ mọi route; content.json giữ cho bản .NET và client TS tới khi gỡ bản .NET.
+# Port theo phần (#609 → #625): file này đủ mọi route; content.json của bản .NET đã xoá ở #625.
 # 2.0.0: số nguyên chỉ còn kiểu number của JSON (bản .NET khai thêm "chuỗi số" do ASP.NET tự sinh, không client nào dùng);
 # Idempotency-Key dài 16–128 ký tự (pkg/idempotency, như bản .NET kiểm lúc chạy). Mọi route cần quyền content.media.manage.
 openapi: 3.1.1

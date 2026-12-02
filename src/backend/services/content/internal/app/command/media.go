@@ -40,12 +40,27 @@ type Media struct {
 	unitOfWork app.UnitOfWork
 	images     app.MediaImageRepository
 	signer     app.UploadSigner
+	storage    app.ObjectStorage
+	scanner    app.MalwareScanner
+	processor  app.MediaImageProcessor
 	now        app.Clock
 }
 
+// MediaPorts là các port Media cần.
+type MediaPorts struct {
+	UnitOfWork app.UnitOfWork
+	Images     app.MediaImageRepository
+	Signer     app.UploadSigner
+	Storage    app.ObjectStorage
+	Scanner    app.MalwareScanner
+	Processor  app.MediaImageProcessor
+	Now        app.Clock
+}
+
 // NewMedia ghép handler từ các port (gọi ở cmd/content).
-func NewMedia(unitOfWork app.UnitOfWork, images app.MediaImageRepository, signer app.UploadSigner, now app.Clock) *Media {
-	return &Media{unitOfWork: unitOfWork, images: images, signer: signer, now: now}
+func NewMedia(ports MediaPorts) *Media {
+	return &Media{unitOfWork: ports.UnitOfWork, images: ports.Images, signer: ports.Signer, storage: ports.Storage, scanner: ports.Scanner,
+		processor: ports.Processor, now: ports.Now}
 }
 
 // RequestUpload tạo ảnh chờ tải và ký presigned PUT vào quarantine/ của app.MediaBucket; gửi lặp cùng Idempotency-Key trả lại
