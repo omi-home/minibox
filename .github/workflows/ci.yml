@@ -4,7 +4,8 @@
 # Mỗi job chạy một nhóm của scripts/test.mjs (định nghĩa bước ở đó, không chép lệnh vào YAML).
 # Push main chạy đủ; push develop chỉ chạy job go để lưu cache Go ở nhánh mặc định (PR chỉ khôi phục được cache của nhánh mình
 # và develop), không kiểm lại code đã kiểm ở PR; deploy.yml tự chạy khi push develop.
-# Cache Go (#637): key theo run, restore-keys theo go.sum → go test dùng lại kết quả gói không đổi (Go tự huỷ khi mã, file
+# Cache chỉ develop/deploy ghi, PR chỉ đọc (#641): cache của PR chỉ PR đó đọc được, ghi mỗi run làm vượt hạn mức 10 GB và đẩy
+# cache develop ra ngoài. Cache Go (#637): key theo run, restore-keys theo go.sum → go test dùng lại kết quả gói không đổi (Go tự huỷ khi mã, file
 # nhúng như migration, file test đọc như bootstrap.sql hay biến môi trường đổi; Go tự dọn mục không dùng sau 5 ngày).
 # Action ghim theo commit SHA (tag ghi đè được), dependabot (.github/dependabot.yml) đề xuất nâng (217.1).
 name: ci
@@ -78,12 +79,13 @@ jobs:
         run: |
           echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
           echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      # PR chỉ khôi phục; job go khi push develop lưu (#641).
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ${{ steps.goenv.outputs.build }}
             ${{ steps.goenv.outputs.mod }}
-          key: go-${{ runner.os }}-${{ hashFiles('src/backend/go.sum') }}-${{ github.run_id }}-${{ github.job }}
+          key: go-${{ runner.os }}-${{ hashFiles('src/backend/go.sum') }}-${{ github.run_id }}
           restore-keys: |
             go-${{ runner.os }}-${{ hashFiles('src/backend/go.sum') }}-
             go-${{ runner.os }}-
@@ -91,6 +93,13 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: node scripts/test.mjs go
+      - if: github.ref == 'refs/heads/develop'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ${{ steps.goenv.outputs.build }}
+            ${{ steps.goenv.outputs.mod }}
+          key: go-${{ runner.os }}-${{ hashFiles('src/backend/go.sum') }}-${{ github.run_id }}
   frontend:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
@@ -144,12 +153,13 @@ jobs:
         run: |
           echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
           echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      # PR chỉ khôi phục; job go khi push develop lưu (#641).
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ${{ steps.goenv.outputs.build }}
             ${{ steps.goenv.outputs.mod }}
-          key: go-${{ runner.os }}-${{ hashFiles('src/backend/go.sum') }}-${{ github.run_id }}-${{ github.job }}
+          key: go-${{ runner.os }}-${{ hashFiles('src/backend/go.sum') }}-${{ github.run_id }}
           restore-keys: |
             go-${{ runner.os }}-${{ hashFiles('src/backend/go.sum') }}-
             go-${{ runner.os }}-
@@ -158,13 +168,12 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('src/frontend/pnpm-lock.yaml') }}
-      # e2e trên CI chạy next build + next start (#636): cache build Next theo run, khôi phục theo lockfile.
+      # e2e trên CI chạy next build + next start (#636): cache build Next lưu một lần mỗi PR theo lockfile (#641: không lưu mỗi run,
+      # cache PR chỉ PR đó đọc được và chiếm hạn mức 10 GB của repo).
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: src/frontend/apps/*/.next/cache
-          key: next-${{ runner.os }}-${{ hashFiles('src/frontend/pnpm-lock.yaml') }}-${{ github.run_id }}
-          restore-keys: |
-            next-${{ runner.os }}-${{ hashFiles('src/frontend/pnpm-lock.yaml') }}-
+          key: next-${{ runner.os }}-${{ hashFiles('src/frontend/pnpm-lock.yaml') }}
       - run: node scripts/test.mjs e2e
       # Ảnh chụp /design 4 breakpoint (bằng chứng nghiệm thu #231) và trace khi lỗi.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -197,7 +206,9 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('src/frontend/pnpm-lock.yaml') }}
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
-      - run: node scripts/images.mjs bake --tag ci --cache gha > docker-bake.json
+        with:
+          cleanup: false # runner tạm, không cần dọn builder (bước post từng mất 147 s)
+      - run: node scripts/images.mjs bake --tag ci --cache gha-read > docker-bake.json
       # source: . = build từ thư mục đã checkout (mặc định bake-action dùng Git context, không thấy docker-bake.json).
       - uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
         with:

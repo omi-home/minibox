@@ -3,7 +3,7 @@
 //   src/backend/bff/<x>/cmd/bff-<x>      → bff-<x>
 //   src/frontend/apps/<x>                → frontend-<x>
 // Tag `ghcr.io/omi-home/minibox/<name>:<tag>` khớp image trong deploy/apps.yaml (compose ci dùng tag `ci`).
-//   node scripts/images.mjs bake --tag <tag> [--cache gha] > docker-bake.json   (CI/deploy: docker/bake-action đọc file)
+//   node scripts/images.mjs bake --tag <tag> [--cache gha|gha-read] > docker-bake.json   (deploy/CI: docker/bake-action đọc file)
 //   node scripts/images.mjs build [--tag ci]                                   (máy dev: build mọi image từ mã hiện tại)
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -36,7 +36,10 @@ export function images() {
 
 export const imageTag = (name, tag) => `${REGISTRY}/${name}:${tag}`;
 
-/** Định nghĩa bake (JSON) build song song mọi image; cache "gha" → cache GitHub Actions riêng từng image. */
+/**
+ * Định nghĩa bake (JSON) build song song mọi image. cache "gha": đọc + ghi cache GitHub Actions riêng từng image (deploy trên
+ * develop); "gha-read": chỉ đọc (PR: cache PR chỉ PR đó dùng được, ghi mode=max mỗi run làm vượt hạn mức 10 GB, #641).
+ */
 export function bakeDefinition({ tag, cache } = {}) {
   const target = Object.fromEntries(
     images().map(({ name, dockerfile, args }) => [
@@ -46,7 +49,8 @@ export function bakeDefinition({ tag, cache } = {}) {
         dockerfile,
         args,
         tags: [imageTag(name, tag)],
-        ...(cache === "gha" ? { "cache-from": [`type=gha,scope=${name}`], "cache-to": [`type=gha,mode=max,scope=${name}`] } : {}),
+        ...(cache?.startsWith("gha") ? { "cache-from": [`type=gha,scope=${name}`] } : {}),
+        ...(cache === "gha" ? { "cache-to": [`type=gha,mode=max,scope=${name}`] } : {}),
       },
     ]),
   );

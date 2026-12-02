@@ -84,22 +84,35 @@ test("ac217_1 CI chạy smoke e2e trên stack Compose (sau khi build image) và 
   assert.equal(ci.match(/path: ~\/\.cache\/ms-playwright/g)?.length, 2);
 });
 
-test("#637 job go và e2e: cache Go theo run, khôi phục theo go.sum (go test dùng lại kết quả gói không đổi), tắt cache cố định của setup-go", () => {
+test("#637/#641 job go và e2e: khôi phục cache Go theo go.sum (go test dùng lại kết quả gói không đổi); chỉ job go khi push develop lưu", () => {
+  const key = "key: go-${{ runner.os }}-${{ hashFiles('src/backend/go.sum') }}-${{ github.run_id }}\n";
   for (const name of ["go", "e2e"]) {
     const job = jobs[name];
     assert.match(job, /cache: false/, name);
     assert.doesNotMatch(job, /cache-dependency-path: src\/backend/, name);
     assert.match(job, /go env GOCACHE/, name);
     assert.match(job, /go env GOMODCACHE/, name);
-    assert.ok(job.includes("key: go-${{ runner.os }}-${{ hashFiles('src/backend/go.sum') }}-${{ github.run_id }}-${{ github.job }}"), name);
+    assert.ok(job.includes(key), name);
     assert.ok(job.includes("restore-keys: |\n            go-${{ runner.os }}-${{ hashFiles('src/backend/go.sum') }}-\n"), name);
-    assert.ok(job.indexOf("actions/cache@") < job.indexOf("run: node scripts/test.mjs"), name);
+    assert.ok(job.indexOf("actions/cache/restore@") < job.indexOf("run: node scripts/test.mjs"), name);
+    assert.doesNotMatch(job, /uses: actions\/cache@\S+\n(?: {8}.*\n)* {10}path: \|\n {12}\$\{\{ steps\.goenv/, `${name}: cache Go không lưu ở PR`);
   }
+  const save = jobs.go.indexOf("actions/cache/save@");
+  assert.ok(save > jobs.go.indexOf("run: node scripts/test.mjs go"), "lưu sau khi test");
+  assert.ok(jobs.go.slice(0, save).endsWith("- if: github.ref == 'refs/heads/develop'\n        uses: "), "chỉ develop lưu");
+  assert.ok(jobs.go.slice(save).includes(key));
+  assert.doesNotMatch(jobs.e2e, /actions\/cache\/save@/);
+});
+
+test("#641 cache build Next lưu một lần mỗi PR (key theo lockfile), job images chỉ đọc cache buildkit, setup-buildx không dọn builder", () => {
+  assert.ok(jobs.e2e.includes("key: next-${{ runner.os }}-${{ hashFiles('src/frontend/pnpm-lock.yaml') }}\n"));
+  assert.ok(jobs.images.includes("run: node scripts/images.mjs bake --tag ci --cache gha-read > docker-bake.json"));
+  for (const [name, text] of workflows)
+    for (const match of text.matchAll(/uses: docker\/setup-buildx-action@\S+.*\n((?: {8}.*\n)*)/g)) assert.match(match[1], /cleanup: false/, name);
 });
 
 test("#636 e2e trên CI: next build + next start (cache .next/cache), BFF binary, 4 worker song song, spec sửa stub localization chạy sau cùng", () => {
   assert.ok(jobs.e2e.includes("path: src/frontend/apps/*/.next/cache\n"));
-  assert.ok(jobs.e2e.includes("key: next-${{ runner.os }}-${{ hashFiles('src/frontend/pnpm-lock.yaml') }}-${{ github.run_id }}"));
   assert.ok(jobs.e2e.indexOf(".next/cache") < jobs.e2e.indexOf("run: node scripts/test.mjs e2e"));
   const config = readFileSync(join(root, "src", "frontend", "playwright.config.ts"), "utf8");
   assert.match(config, /CI \? `pnpm -C apps\/\$\{app\} build && pnpm -C apps\/\$\{app\} exec next start -p \$\{port\}`/);
@@ -130,7 +143,7 @@ test("ac217_1/#637 mọi workflow: action ghim theo commit SHA, mọi job có ti
 
 test("#638 job images: bake song song mọi image (danh sách scripts/images.mjs, cache gha) trước test image và smoke", () => {
   const images = jobs.images;
-  const bakeFile = images.indexOf("run: node scripts/images.mjs bake --tag ci --cache gha > docker-bake.json");
+  const bakeFile = images.indexOf("run: node scripts/images.mjs bake --tag ci --cache gha-read > docker-bake.json");
   const bake = images.indexOf("docker/bake-action@");
   assert.ok(images.indexOf("docker/setup-buildx-action@") < bakeFile && bakeFile < bake, "setup-buildx → sinh bake → bake-action");
   assert.match(images.slice(bake), /source: \.\n {10}files: docker-bake\.json\n {10}load: true\n/);

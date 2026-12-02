@@ -48,6 +48,10 @@ test("#638 bake: mọi image trong nhóm default, tag ghcr theo tag truyền và
     assert.deepEqual(target["cache-to"], [`type=gha,mode=max,scope=${name}`]);
   }
   assert.equal(bakeDefinition({ tag: "ci" }).target["bff-shop"]["cache-from"], undefined);
+  // #641: PR chỉ đọc cache develop, không ghi.
+  const readOnly = bakeDefinition({ tag: "ci", cache: "gha-read" }).target["bff-shop"];
+  assert.deepEqual(readOnly["cache-from"], ["type=gha,scope=bff-shop"]);
+  assert.equal(readOnly["cache-to"], undefined);
 });
 
 test("#638 tag image khớp deploy/apps.yaml; compose ci không build, dùng image tag MINIBOX_TAG", () => {
