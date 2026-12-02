@@ -12,7 +12,7 @@ globalThis.ResizeObserver ??= class {
 Element.prototype.scrollIntoView ??= () => {};
 
 const nav: AdminNavItem[] = [
-  { href: "/kho", label: "Kho", group: "Nghiệp vụ", current: true },
+  { href: "/inventory", label: "Kho", group: "Nghiệp vụ", current: true },
   { href: "/loi", label: "Lỗi hệ thống", group: "Kỹ thuật và tích hợp" },
   { href: "/don", label: "Đơn hàng", group: "Nghiệp vụ" },
   { href: "/phan-quyen", label: "Vai trò và phân quyền", short: "Phân quyền", group: "Cài đặt" },

@@ -14,8 +14,8 @@ const directories = (path) => readdirSync(path, { withFileTypes: true }).filter(
 test("#638 danh sách image khớp thư mục services/*/cmd, bff/*/cmd, apps/* (thêm service không sửa YAML/test)", () => {
   const expected = [
     ...directories(join(backend, "services")).filter((service) => existsSync(join(backend, "services", service, "cmd", service))).map((service) => `backend-${service}`),
-    ...directories(join(backend, "bff")).map((app) => `bff-${app}`),
-    ...directories(join(root, "src", "frontend", "apps")).map((app) => `frontend-${app}`),
+    ...directories(join(backend, "bff")).filter((app) => existsSync(join(backend, "bff", app, "cmd", `bff-${app}`))).map((app) => `bff-${app}`),
+    ...directories(join(root, "src", "frontend", "apps")).filter((app) => existsSync(join(root, "src", "frontend", "apps", app, "package.json"))).map((app) => `frontend-${app}`),
   ].sort();
   const list = images();
   assert.deepEqual(list.map(({ name }) => name).sort(), expected);
