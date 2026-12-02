@@ -171,13 +171,13 @@ jobs:
             go-${{ runner.os }}-${{ hashFiles('src/backend/go.sum') }}-
             go-${{ runner.os }}-
       # Trình duyệt Playwright theo phiên bản trong lockfile (217.2); thư viện hệ thống vẫn cài bằng --with-deps.
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('src/frontend/pnpm-lock.yaml') }}
       # e2e trên CI chạy next build + next start (#636): cache build Next lưu một lần mỗi PR theo lockfile (#641: không lưu mỗi run,
       # cache PR chỉ PR đó đọc được và chiếm hạn mức 10 GB của repo).
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: src/frontend/apps/*/.next/cache
           key: next-${{ runner.os }}-${{ hashFiles('src/frontend/pnpm-lock.yaml') }}
@@ -208,7 +208,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
           cache-dependency-path: src/frontend/pnpm-lock.yaml
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('src/frontend/pnpm-lock.yaml') }}
