@@ -2,7 +2,7 @@
 
 Luồng (spec §8.3, `.github/workflows/deploy.yml`):
 
-- Merge vào `develop`: build image (`src/backend/Dockerfile` cho mỗi binary Go, `src/frontend/Dockerfile` cho admin/shop), đẩy `ghcr.io/omi-home/minibox/<service>:<commit>`, rồi deploy staging.
+- Merge vào `develop`: build song song mọi image bằng `docker buildx bake` (danh sách suy từ thư mục ở `scripts/images.mjs`: `src/backend/Dockerfile` cho mỗi binary Go, `src/frontend/Dockerfile` cho mỗi app), đẩy `ghcr.io/omi-home/minibox/<service>:<commit>`, rồi deploy staging.
 - Release lên `main` (PR develop→main, merge commit): chờ owner duyệt Environment `production`, rồi deploy production đúng commit develop đang chạy staging. Nếu tag hoặc digest khác staging thì `deploy.sh` dừng (exit 3).
 
 Job deploy vào tailnet, SSH vào homeserver, checkout commit trong `/srv/minibox/repo` rồi chạy `deploy/deploy.sh <env> <commit>`.

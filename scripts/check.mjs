@@ -44,7 +44,8 @@ export function select(files) {
     } else if (/^(scripts|deploy|\.github)\//.test(f)) {
       // deploy/**: thêm test đọc compose qua scripts/dev.mjs; CI build lại image + smoke.
       // .github/workflows/**: CI chạy đủ mọi job để kiểm chính workflow; check local chỉ chạy test đọc workflow.
-      if (f.startsWith("deploy/")) sel.deploy = true;
+      // Danh sách image, smoke và test image chỉ chạy được ở job images (cần build image).
+      if (f.startsWith("deploy/") || /^scripts\/(images\.mjs|images\.docker-test\.mjs|smoke\.mjs)$/.test(f)) sel.deploy = true;
       if (f.startsWith(".github/workflows/")) sel.workflow = true;
       const refs = [...referencing(f), ...(f.startsWith("deploy/") ? referencing("dev.mjs") : [])];
       if (refs.length) refs.forEach((t) => sel.scripts.add(t));

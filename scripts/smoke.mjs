@@ -1,20 +1,21 @@
-// Smoke e2e trên stack Compose (NFR #217, task #219): build image app như lúc deploy → bootstrap DB → `--migrate` từng backend
+// Smoke e2e trên stack Compose (NFR #217, task #219): image app (scripts/images.mjs; CI đã build sẵn) → bootstrap DB → `--migrate` từng backend
 // → tạo nhân viên thử → up --wait → Playwright (src/frontend/e2e/smoke: health mọi service, đăng nhập admin + MFA bằng identity thật,
 // khách đăng ký shop → mã xác minh qua Mailpit → đăng nhập)
-// → down -v. Cần Docker. Chạy: `node scripts/smoke.mjs` (CI job `images`, sau khi image đã build nên dùng lại cache).
+// → down -v. Cần Docker. Chạy: `node scripts/smoke.mjs` (CI job `images` dùng lại image bake đã build).
 import { spawnSync } from "node:child_process";
 import { argon2Sync, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { bootstrap, composePsql, ensurePasswords } from "../database/bootstrap/run.mjs";
 import { connectionString } from "./deploy.mjs";
 import { composeArgs } from "./dev.mjs";
+import { ensureImages, images } from "./images.mjs";
 import { frontend, isMain, root } from "./run.mjs";
 
 const ENV = "ci";
 const PORT = process.env.SMOKE_ADMIN_PORT ?? "3201";
 const SHOP_PORT = process.env.SMOKE_SHOP_PORT ?? "3200";
 const MAILPIT_PORT = process.env.SMOKE_MAILPIT_PORT ?? "8225";
-const BACKENDS = ["identity", "localization", "catalog", "content"];
+const BACKENDS = images().filter(({ name }) => name.startsWith("backend-")).map(({ name }) => name.slice("backend-".length));
 // ponytail: bỏ infra-clamav — lần đầu tải CSDL chữ ký mất ~6 phút (vượt ngân sách CI 15 phút) và chưa app nào dùng; thêm khi có service quét file.
 const SKIP = ["infra-clamav"];
 
@@ -45,14 +46,13 @@ export function smoke() {
   let env = { MINIBOX_TAG: ENV, SMOKE_ADMIN_PORT: PORT, SMOKE_SHOP_PORT: SHOP_PORT, SMOKE_MAILPIT_PORT: MAILPIT_PORT };
   const run = (args, extra = {}) => sh("docker", [...dc, ...args], { env: { ...env, ...extra } });
   try {
-    if (run(["build"]) || run(["up", "-d", "--wait", "database-postgres", "infra-rabbitmq"])) return 1;
+    ensureImages(ENV);
+    if (run(["up", "-d", "--wait", "database-postgres", "infra-rabbitmq"])) return 1;
     process.chdir(root);
     if (bootstrap(composePsql(ENV), secrets)) return 1;
     // bootstrap đã sinh/đọc mật khẩu role; ensurePasswords chỉ đọc lại.
     const { passwords } = ensurePasswords(secrets);
-    env = { ...env, IDENTITY_APP_CONNECTION: appConnection("identity", passwords), LOCALIZATION_APP_CONNECTION: appConnection("localization", passwords),
-      CATALOG_APP_CONNECTION: appConnection("catalog", passwords),
-      CONTENT_APP_CONNECTION: appConnection("content", passwords) };
+    env = { ...env, ...Object.fromEntries(BACKENDS.map((svc) => [`${svc.toUpperCase()}_APP_CONNECTION`, appConnection(svc, passwords)])) };
     for (const svc of BACKENDS) {
       const migrator = appConnection(svc, passwords, "migrator");
       if (run(["run", "--rm", "--no-deps", "-e", "MINIBOX_MIGRATOR_CONNECTION", `backend-${svc}`, "--migrate"], { MINIBOX_MIGRATOR_CONNECTION: migrator })) return 1;

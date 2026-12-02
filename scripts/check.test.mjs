@@ -110,6 +110,11 @@ test("#598 file Go → go vet + go test cả module, không dotnet; CI chạy jo
   }
 });
 
+test("#638 danh sách image, smoke, test image → CI chạy job images (cần build image)", () => {
+  for (const f of ["scripts/images.mjs", "scripts/images.docker-test.mjs", "scripts/smoke.mjs"]) assert.equal(ciOutputs(select([f])).images, true, f);
+  assert.equal(ciOutputs(select(["scripts/run.mjs"])).images, false);
+});
+
 test("#598 Dockerfile → test tĩnh của Dockerfile Go, CI chạy job go", () => {
   const sel = select(["src/backend/Dockerfile"]);
   assert.ok(cmds(checkSteps(sel)).some((c) => c.startsWith("node --test") && c.includes("scripts/backend-go.test.mjs")));

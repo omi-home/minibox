@@ -1,4 +1,5 @@
-# Stack smoke e2e trong CI (NFR #217, task #219): `node scripts/smoke.mjs`. Image app build tại chỗ từ Dockerfile như lúc deploy;
+# Stack smoke e2e trong CI (NFR #217, task #219): `node scripts/smoke.mjs`. Image app lấy từ deploy/apps.yaml với MINIBOX_TAG=ci,
+# build trước bằng scripts/images.mjs (bake, cùng nguồn danh sách với deploy; #638);
 # cấu hình qua biến môi trường thay Docker secret. Chỉ admin, shop và hộp thư Mailpit mở cổng (127.0.0.1) cho Playwright.
 # Mật khẩu/khoá dưới đây chỉ dùng cho stack tạm (down -v sau mỗi lần chạy), không sao chép sang môi trường thật.
 # Chuỗi kết nối role app do smoke.mjs đặt (mật khẩu sinh bởi bootstrap vào deploy/ci/secrets/).
@@ -31,7 +32,6 @@ services:
   backend-identity:
     extends: { file: apps.yaml, service: backend-identity }
     container_name: minibox-ci-backend-identity
-    build: { context: .., dockerfile: src/backend/Dockerfile, args: { TARGET: services/identity/cmd/identity } }
     environment:
       DATABASE_URL: ${IDENTITY_APP_CONNECTION:-}
       RABBITMQ_URL: *amqp
@@ -42,7 +42,6 @@ services:
   backend-localization:
     extends: { file: apps.yaml, service: backend-localization }
     container_name: minibox-ci-backend-localization
-    build: { context: .., dockerfile: src/backend/Dockerfile, args: { TARGET: services/localization/cmd/localization } }
     environment:
       DATABASE_URL: ${LOCALIZATION_APP_CONNECTION:-}
       RABBITMQ_URL: *amqp
@@ -50,7 +49,6 @@ services:
   backend-content:
     extends: { file: apps.yaml, service: backend-content }
     container_name: minibox-ci-backend-content
-    build: { context: .., dockerfile: src/backend/Dockerfile, args: { TARGET: services/content/cmd/content, LIBVIPS: "1" } }
     environment:
       DATABASE_URL: ${CONTENT_APP_CONNECTION:-}
       # Smoke không upload: khoá S3 giả chỉ để khởi động (kho chỉ kết nối khi ký URL/xử lý ảnh).
@@ -60,7 +58,6 @@ services:
   backend-catalog:
     extends: { file: apps.yaml, service: backend-catalog }
     container_name: minibox-ci-backend-catalog
-    build: { context: .., dockerfile: src/backend/Dockerfile, args: { TARGET: services/catalog/cmd/catalog } }
     environment:
       DATABASE_URL: ${CATALOG_APP_CONNECTION:-}
       RABBITMQ_URL: *amqp
@@ -71,7 +68,6 @@ services:
   bff-admin:
     extends: { file: apps.yaml, service: bff-admin }
     container_name: minibox-ci-bff-admin
-    build: { context: .., dockerfile: src/backend/Dockerfile, args: { TARGET: bff/admin/cmd/bff-admin } }
     environment:
       ADMIN_ORIGIN: http://localhost:${SMOKE_ADMIN_PORT:-3201}
       ADMIN_SESSION_KEY: BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=
@@ -80,13 +76,11 @@ services:
   frontend-admin:
     extends: { file: apps.yaml, service: frontend-admin }
     container_name: minibox-ci-frontend-admin
-    build: { context: .., dockerfile: src/frontend/Dockerfile, args: { APP: admin } }
     ports: ["127.0.0.1:${SMOKE_ADMIN_PORT:-3201}:3000"]
 
   bff-shop:
     extends: { file: apps.yaml, service: bff-shop }
     container_name: minibox-ci-bff-shop
-    build: { context: .., dockerfile: src/backend/Dockerfile, args: { TARGET: bff/shop/cmd/bff-shop } }
     environment:
       SHOP_ORIGIN: http://localhost:${SMOKE_SHOP_PORT:-3200}
       SHOP_SESSION_KEY: CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=
@@ -95,5 +89,4 @@ services:
   frontend-shop:
     extends: { file: apps.yaml, service: frontend-shop }
     container_name: minibox-ci-frontend-shop
-    build: { context: .., dockerfile: src/frontend/Dockerfile, args: { APP: shop } }
     ports: ["127.0.0.1:${SMOKE_SHOP_PORT:-3200}:3000"]

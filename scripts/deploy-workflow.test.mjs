@@ -9,15 +9,15 @@ const wf = readFileSync(join(root, ".github", "workflows", "deploy.yml"), "utf8"
 /** Khối YAML của một job (tới job kế tiếp). */
 const job = (name) => wf.match(new RegExp(`\\n  ${name}:\\n((?:    .*\\n|\\n)*)`))?.[1] ?? "";
 
-test("ac220_1 merge develop: build 4 image một lần, đẩy GHCR theo tag commit, rồi deploy staging cùng tag", () => {
+test("ac220_1 merge develop: build mọi image một lần (bake, danh sách scripts/images.mjs), đẩy GHCR theo tag commit, rồi deploy staging cùng tag", () => {
   assert.match(wf, /^on:\n  push:\n    branches: \[develop, main\]/m);
   const build = job("build");
   assert.match(build, /if: github\.ref == 'refs\/heads\/develop'/);
   assert.match(build, /packages: write/);
-  for (const name of ["backend-identity", "backend-localization", "backend-catalog", "backend-content", "bff-admin", "bff-shop", "frontend-admin", "frontend-shop"]) assert.match(build, new RegExp(`name: ${name},`));
-  assert.match(build, /push: true/);
-  assert.match(build, /tags: \$\{\{ env\.REGISTRY \}\}\/\$\{\{ matrix\.name \}\}:\$\{\{ github\.sha \}\}/);
-  assert.match(wf, /REGISTRY: ghcr\.io\/omi-home\/minibox/);
+  assert.ok(build.includes("run: node scripts/images.mjs bake --tag ${{ github.sha }} --cache gha > docker-bake.json"));
+  assert.match(build, /docker\/bake-action@[0-9a-f]{40} # v\S+\n {8}with:\n {10}source: \.\n {10}files: docker-bake\.json\n {10}push: true\n/);
+  assert.ok(build.indexOf("docker/login-action@") < build.indexOf("docker/bake-action@"));
+  assert.doesNotMatch(build, /matrix/);
   const staging = job("deploy-staging");
   assert.match(staging, /needs: build/);
   assert.match(staging, /deploy\/deploy\.sh staging \$\{\{ github\.sha \}\}/);

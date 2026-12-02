@@ -1,4 +1,4 @@
-# Deploy (spec §8.3): merge develop → build image một lần, tag theo commit, đẩy GHCR → deploy staging.
+# Deploy (spec §8.3): merge develop → build image một lần (bake song song, danh sách từ scripts/images.mjs), tag theo commit, đẩy GHCR → deploy staging.
 # Release lên main (PR develop→main, merge commit) → deploy production đúng commit develop đã chạy staging (parent thứ hai của
 # merge commit), sau khi owner duyệt Environment `production`. deploy.sh trên homeserver kiểm tag + digest khớp staging.
 # Action ghim theo commit SHA (tag ghi đè được), dependabot đề xuất nâng (#637).
@@ -9,8 +9,6 @@ on:
     branches: [develop, main]
 permissions:
   contents: read
-env:
-  REGISTRY: ghcr.io/omi-home/minibox
 jobs:
   build:
     if: github.ref == 'refs/heads/develop'
@@ -19,34 +17,24 @@ jobs:
     permissions:
       contents: read
       packages: write
-    strategy:
-      matrix:
-        include:
-          - { name: backend-identity, file: src/backend/Dockerfile, args: "TARGET=services/identity/cmd/identity" }
-          - { name: backend-localization, file: src/backend/Dockerfile, args: "TARGET=services/localization/cmd/localization" }
-          - { name: backend-catalog, file: src/backend/Dockerfile, args: "TARGET=services/catalog/cmd/catalog" }
-          - { name: backend-content, file: src/backend/Dockerfile, args: "TARGET=services/content/cmd/content\nLIBVIPS=1" }
-          - { name: bff-admin, file: src/backend/Dockerfile, args: "TARGET=bff/admin/cmd/bff-admin" }
-          - { name: bff-shop, file: src/backend/Dockerfile, args: "TARGET=bff/shop/cmd/bff-shop" }
-          - { name: frontend-admin, file: src/frontend/Dockerfile, args: "APP=admin" }
-          - { name: frontend-shop, file: src/frontend/Dockerfile, args: "APP=shop" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+      # Danh sách image + tag ghcr.io/omi-home/minibox/<name>:<commit> từ scripts/images.mjs (cùng nguồn với CI), build song song.
+      - run: node scripts/images.mjs bake --tag ${{ github.sha }} --cache gha > docker-bake.json
+      - uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
         with:
-          context: .
-          file: ${{ matrix.file }}
-          build-args: ${{ matrix.args }}
+          source: .
+          files: docker-bake.json
           push: true
-          tags: ${{ env.REGISTRY }}/${{ matrix.name }}:${{ github.sha }}
-          cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
   deploy-staging:
     if: github.ref == 'refs/heads/develop'

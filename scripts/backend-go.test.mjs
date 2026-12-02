@@ -61,3 +61,11 @@ test("#598 Dockerfile: build tĩnh trên image golang ghim digest, runtime alpin
   assert.match(df, /HEALTHCHECK .*\/health\/ready/);
   assert.match(df, /apk add --no-cache .*tzdata/);
 });
+
+test("#638 Dockerfile Go: go build/go test qua cache mount go-build (image build cùng lúc dùng lại gói đã biên dịch)", () => {
+  const df = read("Dockerfile");
+  const build = df.slice(df.indexOf("RUN --mount=type=cache,target=/root/.cache/go-build "));
+  assert.ok(build.length < df.length, "thiếu cache mount go-build");
+  assert.match(build.split("\n\n")[0], /go build/);
+  assert.match(build.split("\n\n")[0], /go test -tags vips/);
+});
