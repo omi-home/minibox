@@ -11,6 +11,7 @@ Ngưỡng theo `docs/technical-spec.md` §10: đọc p95 ≤ 300 ms; tìm kiếm
    Seed chạy lại là no-op (đã có nhóm `demo-search`). Muốn xoá để nạp lại, xoá thủ công các dòng `demo-*` trên staging.
 2. Chạy k6 (10 rps, 2 phút; đổi bằng `DURATION`):
    ```powershell
+   New-Item -ItemType Directory -Force perf/reports | Out-Null  # handleSummary ghi báo cáo vào đây
    $env:BASE_URL = "https://<staging>"; k6 run perf/k6/search.js
    ```
    Kịch bản trộn cụm có/không dấu, lỗi gõ, SKU chính xác, bộ lọc và sắp xếp; 30% lượt gọi thêm `/search/facets`.

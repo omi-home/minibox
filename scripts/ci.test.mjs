@@ -96,7 +96,7 @@ test("#637/#641 job go và e2e: khôi phục cache Go theo go.sum (go test dùng
     assert.ok(job.includes("restore-keys: |\n            go-${{ runner.os }}-${{ hashFiles('src/backend/go.sum') }}-\n"), name);
     assert.ok(job.indexOf("actions/cache/restore@") < job.indexOf("run: node scripts/test.mjs"), name);
     // Cache Go chỉ qua restore/save tách riêng (actions/cache@ vừa khôi phục vừa lưu ở mọi nhánh).
-    for (const step of job.split(/\n(?= {6}- )/).filter((block) => block.includes("steps.goenv.outputs")))
+    for (const step of job.split(/\n(?=\s*- )/).filter((block) => block.includes("steps.goenv.outputs")))
       assert.doesNotMatch(step, /uses: actions\/cache@/, `${name}: cache Go không lưu ở PR`);
   }
   // Windows: cache Go trên ổ D: (giải nén trên C: chậm), đặt trước khi đọc go env.
