@@ -24,12 +24,12 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	database "minibox/database/schemas/content"
 	"minibox/pkg/authn"
 	"minibox/pkg/httpx"
 	"minibox/pkg/migrate"
 	"minibox/pkg/otelx"
 	"minibox/pkg/uow"
+	"minibox/services/content/database"
 	"minibox/services/content/internal/api"
 	"minibox/services/content/internal/app"
 	"minibox/services/content/internal/app/command"

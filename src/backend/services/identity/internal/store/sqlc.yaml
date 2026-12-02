@@ -4,21 +4,21 @@ version: "2"
 sql:
   - engine: postgresql
     schema:
-      - ../../../../../../database/schemas/identity/functions/revoke_sessions_on_assignment_change.sql
-      - ../../../../../../database/schemas/identity/functions/revoke_sessions_on_role_permission_change.sql
-      - ../../../../../../database/schemas/identity/tables/account.sql
-      - ../../../../../../database/schemas/identity/tables/permission.sql
-      - ../../../../../../database/schemas/identity/tables/role.sql
-      - ../../../../../../database/schemas/identity/tables/role_permission.sql
-      - ../../../../../../database/schemas/identity/tables/role_assignment.sql
-      - ../../../../../../database/schemas/identity/tables/mfa_totp.sql
-      - ../../../../../../database/schemas/identity/tables/mfa_recovery_code.sql
-      - ../../../../../../database/schemas/identity/tables/email_verification.sql
-      - ../../../../../../database/schemas/identity/tables/password_reset.sql
-      - ../../../../../../database/schemas/identity/tables/external_login.sql
-      - ../../../../../../database/schemas/identity/tables/external_link_request.sql
-      - ../../../../../../database/schemas/identity/tables/login_throttle.sql
-      - ../../../../../../database/schemas/identity/tables/refresh_token.sql
+      - ../../database/functions/revoke_sessions_on_assignment_change.sql
+      - ../../database/functions/revoke_sessions_on_role_permission_change.sql
+      - ../../database/tables/account.sql
+      - ../../database/tables/permission.sql
+      - ../../database/tables/role.sql
+      - ../../database/tables/role_permission.sql
+      - ../../database/tables/role_assignment.sql
+      - ../../database/tables/mfa_totp.sql
+      - ../../database/tables/mfa_recovery_code.sql
+      - ../../database/tables/email_verification.sql
+      - ../../database/tables/password_reset.sql
+      - ../../database/tables/external_login.sql
+      - ../../database/tables/external_link_request.sql
+      - ../../database/tables/login_throttle.sql
+      - ../../database/tables/refresh_token.sql
     queries: queries
     gen:
       go:

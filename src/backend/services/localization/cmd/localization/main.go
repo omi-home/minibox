@@ -21,13 +21,13 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	database "minibox/database/schemas/localization"
 	"minibox/pkg/authn"
 	"minibox/pkg/httpx"
 	"minibox/pkg/migrate"
 	"minibox/pkg/otelx"
 	"minibox/pkg/outbox"
 	"minibox/pkg/uow"
+	"minibox/services/localization/database"
 	"minibox/services/localization/internal/api"
 	"minibox/services/localization/internal/app/command"
 	"minibox/services/localization/internal/app/query"

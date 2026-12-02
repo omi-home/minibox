@@ -1,5 +1,5 @@
 -- Mẫu migration bảng bản sao danh sách locale cho service có bảng *_translation (spec §6.6, CR #387).
--- Chép vào database/schemas/<svc>/scripts/migrations/NNNN_locale-replica.sql (và tables/locale_replica.sql cho trạng thái đích).
+-- Chép vào services/<svc>/database/scripts/migrations/NNNN_locale-replica.sql (và tables/locale_replica.sql cho trạng thái đích).
 -- Ghi bởi handler localization.LocaleChanged.v1 (BuildingBlocks.Infrastructure.Localization, ánh xạ LocaleReplicaConfiguration):
 -- service gọi .AddLocaleReplica<TDbContext>(), áp LocaleReplicaConfiguration trong OnModelCreating và
 -- UseMiniboxMessaging(...).ReceiveLocaleChanges(o, "<svc>").

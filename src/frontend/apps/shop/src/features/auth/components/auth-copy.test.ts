@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { AUTH_TEXT } from "./auth-copy";
 
-const migration = (f: string) => readFileSync(new URL(`../../../../../../../../database/schemas/localization/scripts/migrations/${f}`, import.meta.url), "utf8");
+const migration = (f: string) => readFileSync(new URL(`../../../../../../../../src/backend/services/localization/database/scripts/migrations/${f}`, import.meta.url), "utf8");
 const seed = migration("0007_shop-auth-messages.sql") + "\n" + migration("0008_shop-social-login-messages.sql") + "\n" + migration("0010_shop-social-link-messages.sql");
 const updates = migration("0009_shop-auth-hints-short.sql");
 const text = "'((?:[^']|'')*)'";

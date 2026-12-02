@@ -21,10 +21,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	database "minibox/database/schemas/identity"
 	"minibox/internal/pgtest"
 	"minibox/pkg/authn"
 	"minibox/pkg/migrate"
+	"minibox/services/identity/database"
 	"minibox/services/identity/internal/app"
 	"minibox/services/identity/internal/app/command"
 	"minibox/services/identity/internal/domain"

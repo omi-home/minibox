@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 )
 
-// Giới hạn của Product (khớp CHECK ở database/schemas/catalog/tables/{product_translation,product_attribute_value,product_variant*,
+// Giới hạn của Product (khớp CHECK ở services/catalog/database/tables/{product_translation,product_attribute_value,product_variant*,
 // product_status_history}.sql). Tên và slug dùng NameMaxLength, SlugMaxLength chung.
 const (
 	ProductDescriptionMaxLength = 20000

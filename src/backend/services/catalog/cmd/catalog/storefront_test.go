@@ -19,11 +19,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	database "minibox/database/schemas/catalog"
 	"minibox/internal/pgtest"
 	"minibox/pkg/inbox"
 	"minibox/pkg/migrate"
 	"minibox/pkg/uow"
+	"minibox/services/catalog/database"
 	"minibox/services/catalog/internal/consumer"
 	localization "minibox/services/localization/contracts"
 )

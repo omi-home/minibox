@@ -53,9 +53,9 @@ test("#598 Dockerfile: build tĩnh trên image golang ghim digest, runtime alpin
   assert.ok(froms[0].startsWith(`golang:${read("go.mod").match(/^go (\S+)$/m)[1]}`), froms[0]);
   assert.match(df, /^ARG TARGET$/m);
   assert.match(df, /go build .*-trimpath/);
-  assert.match(df, /COPY database\/schemas/); // --migrate nhúng script bằng embed.FS
-  // go.mod replace minibox/database/schemas => ../../database/schemas: thư mục phải có trước go mod download.
-  assert.ok(df.search(/^COPY database\/schemas/m) < df.search(/^RUN go mod download/m), "COPY database/schemas trước go mod download");
+  // #632: migration nằm trong services/<svc>/database (cùng module), không COPY gì ngoài src/backend.
+  assert.doesNotMatch(df, /^COPY database/m);
+  assert.doesNotMatch(read("go.mod"), /minibox\/database/);
   assert.match(df, /^USER \d+:\d+$/m);
   assert.doesNotMatch(df, /^USER 0/m);
   assert.match(df, /HEALTHCHECK .*\/health\/ready/);

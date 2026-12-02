@@ -2,7 +2,7 @@
 // message id bằng bảng inbox trong cùng transaction với handler (uow.Do), retry có backoff, quá số lần thì chuyển
 // dead-letter queue <queue>.dead-letter.
 //
-// Bảng tạo bằng migration từ database/templates/outbox-inbox.sql. Handler nằm ở tầng consumer của service, gọi app.
+// Bảng tạo bằng migration từ templates/service/database/scripts/migrations/0003_outbox-inbox.sql. Handler nằm ở tầng consumer của service, gọi app.
 package inbox
 
 import (

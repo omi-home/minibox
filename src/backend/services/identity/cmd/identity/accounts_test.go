@@ -13,10 +13,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	database "minibox/database/schemas/identity"
 	"minibox/pkg/migrate"
 	"minibox/pkg/outbox"
 	"minibox/services/identity/contracts"
+	"minibox/services/identity/database"
 	"minibox/services/identity/internal/domain"
 )
 

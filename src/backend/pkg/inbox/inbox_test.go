@@ -23,7 +23,7 @@ var adminConnectionString string
 func TestMain(m *testing.M) { pgtest.Main(m, &adminConnectionString) }
 
 func setup(t *testing.T) (*pgxpool.Pool, string) {
-	template, err := os.ReadFile("../../../../database/templates/outbox-inbox.sql")
+	template, err := os.ReadFile("../../templates/service/database/scripts/migrations/0003_outbox-inbox.sql")
 	if err != nil {
 		t.Fatal(err)
 	}

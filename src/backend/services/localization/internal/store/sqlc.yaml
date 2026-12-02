@@ -3,10 +3,10 @@ version: "2"
 sql:
   - engine: postgresql
     schema:
-      - ../../../../../../database/schemas/localization/tables/locale.sql
-      - ../../../../../../database/schemas/localization/tables/currency.sql
-      - ../../../../../../database/schemas/localization/tables/exchange_rate.sql
-      - ../../../../../../database/schemas/localization/tables/ui_message.sql
+      - ../../database/tables/locale.sql
+      - ../../database/tables/currency.sql
+      - ../../database/tables/exchange_rate.sql
+      - ../../database/tables/ui_message.sql
     queries: queries
     gen:
       go:

@@ -15,10 +15,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	database "minibox/database/schemas/catalog"
 	"minibox/internal/pgtest"
 	"minibox/pkg/currentuser"
 	"minibox/pkg/migrate"
+	"minibox/services/catalog/database"
 	"minibox/services/catalog/internal/app"
 	"minibox/services/catalog/internal/app/command"
 	"minibox/services/catalog/internal/integrations/malware"
@@ -237,7 +237,9 @@ func (client apiClient) taxonVersion(path, id string) int64 {
 	return 0
 }
 
-func label(locale, text string) map[string]string { return map[string]string{"locale": locale, "label": text} }
+func label(locale, text string) map[string]string {
+	return map[string]string{"locale": locale, "label": text}
+}
 
 // lamp là nhóm sản phẩm mẫu: power-source (select, bắt buộc, 2 giá trị) và wattage (number, đơn vị W).
 func lamp(code string, variant bool) map[string]any {

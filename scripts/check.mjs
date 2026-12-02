@@ -28,6 +28,8 @@ export function select(files) {
       sel.go = true;
       if (f.startsWith("src/backend/bff/")) sel.bff = true; // e2e chạy app Next cùng BFF Go (playwright.config.ts)
       if (/^src\/backend\/[^/]+$/.test(f)) referencing(f).forEach((t) => sel.scripts.add(t)); // go.mod, Dockerfile có test tĩnh
+      // Migration/trạng thái đích của service: database/tests chạy bootstrap + migrate trên DB thật.
+      if (/^src\/backend\/services\/[^/]+\/database\//.test(f)) tests.filter((t) => t.startsWith("database/")).forEach((t) => sel.scripts.add(t));
     } else if (f.startsWith("src/frontend/")) {
       sel.frontend = true;
       if (f.startsWith("src/frontend/packages/api-clients/")) sel.contracts = true;
@@ -37,7 +39,6 @@ export function select(files) {
     } else if (tests.includes(f)) {
       sel.scripts.add(f);
     } else if (f.startsWith("database/")) {
-      if (f.startsWith("database/schemas/")) sel.go = true; // migration nhúng vào binary Go (embed.go)
       tests.filter((t) => t.startsWith("database/")).forEach((t) => sel.scripts.add(t));
       referencing(f).forEach((t) => sel.scripts.add(t));
     } else if (/^(scripts|deploy|\.github)\//.test(f)) {

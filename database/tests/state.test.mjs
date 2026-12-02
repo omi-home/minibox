@@ -1,4 +1,4 @@
-// File trạng thái đích database/schemas/<svc>/{tables,views,functions,stored-procedures,security}/ phải khớp schema sau khi chạy
+// File trạng thái đích src/backend/services/<svc>/database/{tables,views,functions,stored-procedures,security}/ phải khớp schema sau khi chạy
 // scripts/ (pre-deployment → migrations → post-deployment) — spec §4.4. Cần Docker.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -10,11 +10,12 @@ import { fileURLToPath } from "node:url";
 import { bootstrap } from "../bootstrap/run.mjs";
 import { startPostgres } from "./pg.mjs";
 
-const database = join(dirname(fileURLToPath(import.meta.url)), "..", "schemas");
-// Service = thư mục dưới database/schemas/ có scripts/migrations.
-const services = readdirSync(database).filter((d) => existsSync(join(database, d, "scripts", "migrations")));
-const sqlFiles = (...dir) => {
-  const p = join(database, ...dir);
+const servicesDirectory = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "src", "backend", "services");
+const schemaDirectory = (svc) => join(servicesDirectory, svc, "database");
+// Service = thư mục dưới src/backend/services/ có database/scripts/migrations.
+const services = readdirSync(servicesDirectory).filter((d) => existsSync(join(schemaDirectory(d), "scripts", "migrations")));
+const sqlFiles = (svc, ...dir) => {
+  const p = join(schemaDirectory(svc), ...dir);
   return existsSync(p) ? readdirSync(p).filter((f) => f.endsWith(".sql")).sort().map((f) => join(p, f)) : [];
 };
 
@@ -56,7 +57,7 @@ function applyState(svc) {
     while (pending.length) {
       const failed = pending.filter((f) => !asMigrator(svc, `SET check_function_bodies = off;\nBEGIN;\n${readFileSync(f, "utf8")}\nCOMMIT;`).ok);
       if (failed.length === pending.length)
-        assert.fail(`${svc}/${g}: không áp được ${failed.map((f) => f.slice(database.length + 1)).join(", ")}: ${asMigrator(svc, `BEGIN;\n${readFileSync(failed[0], "utf8")}\nROLLBACK;`).err}`);
+        assert.fail(`${svc}/${g}: không áp được ${failed.map((f) => f.slice(servicesDirectory.length + 1)).join(", ")}: ${asMigrator(svc, `BEGIN;\n${readFileSync(failed[0], "utf8")}\nROLLBACK;`).err}`);
       pending = failed;
     }
   }
@@ -86,5 +87,5 @@ test("mỗi service có đủ thư mục kiểu SSDT", () => {
   assert.ok(services.length > 0);
   for (const svc of services)
     for (const d of ["tables", "views", "functions", "stored-procedures", "security", "scripts/pre-deployment", "scripts/post-deployment"])
-      assert.ok(existsSync(join(database, svc, d)), `thiếu database/schemas/${svc}/${d}`);
+      assert.ok(existsSync(join(schemaDirectory(svc), d)), `thiếu src/backend/services/${svc}/database/${d}`);
 });

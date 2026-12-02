@@ -18,22 +18,8 @@ func readFile(t *testing.T, name string) string {
 	return string(content)
 }
 
-// newRepository tạo gốc repo tạm có src/backend/go.mod (generate lấy dòng go từ đây cho module schemas).
-func newRepository(t *testing.T) string {
-	t.Helper()
-	root := t.TempDir()
-	backendModule := filepath.Join(root, "src", "backend", "go.mod")
-	if err := os.MkdirAll(filepath.Dir(backendModule), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(backendModule, []byte("module minibox\n\ngo 1.27.2\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return root
-}
-
 func Test_ac174_5_ac193_3_generate_doi_ten_va_duong_dan_theo_service(t *testing.T) {
-	root := newRepository(t)
+	root := t.TempDir()
 	if err := generate(os.DirFS(templateDirectory), root, "price_list"); err != nil {
 		t.Fatal(err)
 	}
@@ -44,10 +30,9 @@ func Test_ac174_5_ac193_3_generate_doi_ten_va_duong_dan_theo_service(t *testing.
 		filepath.Join(service, "internal", "app", "command", "create_price_list.go"),
 		filepath.Join(service, "internal", "store", "queries", "price_list.sql"),
 		filepath.Join(root, "contracts", "openapi", "price_list.yaml"),
-		filepath.Join(root, "database", "schemas", "price_list", "embed.go"),
-		filepath.Join(root, "database", "schemas", "price_list", "scripts", "migrations", "0004_price_list.sql"),
-		filepath.Join(root, "database", "schemas", "price_list", "views", ".gitkeep"),
-		filepath.Join(root, "database", "schemas", "go.mod"),
+		filepath.Join(service, "database", "embed.go"),
+		filepath.Join(service, "database", "scripts", "migrations", "0004_price_list.sql"),
+		filepath.Join(service, "database", "views", ".gitkeep"),
 	} {
 		if _, err := os.Stat(name); err != nil {
 			t.Errorf("thiếu %s", name)
@@ -72,22 +57,25 @@ func Test_ac174_5_ac193_3_generate_doi_ten_va_duong_dan_theo_service(t *testing.
 		t.Fatal(err)
 	}
 	main := readFile(t, filepath.Join(service, "cmd", "price_list", "main.go"))
-	if !strings.Contains(main, `database "minibox/database/schemas/price_list"`) || !strings.Contains(main, `"minibox/services/price_list/internal/api"`) {
+	if !strings.Contains(main, `"minibox/services/price_list/database"`) || !strings.Contains(main, `"minibox/services/price_list/internal/api"`) {
 		t.Error("import của main.go chưa trỏ tới service mới")
 	}
 	if generate := readFile(t, filepath.Join(service, "internal", "api", "gen", "generate.go")); !strings.Contains(generate, "../../../../../../../contracts/openapi/price_list.yaml") {
 		t.Errorf("go:generate chưa trỏ tới contracts/openapi/price_list.yaml:\n%s", generate)
 	}
-	if sqlc := readFile(t, filepath.Join(service, "internal", "store", "sqlc.yaml")); !strings.Contains(sqlc, "../../../../../../database/schemas/price_list/scripts/migrations/0004_price_list.sql") {
+	if sqlc := readFile(t, filepath.Join(service, "internal", "store", "sqlc.yaml")); !strings.Contains(sqlc, "../../database/scripts/migrations/0004_price_list.sql") {
 		t.Errorf("sqlc.yaml chưa trỏ tới migration của service:\n%s", sqlc)
 	}
 	if domain := readFile(t, filepath.Join(service, "internal", "domain", "price_list.go")); !strings.Contains(domain, "type PriceList struct") {
 		t.Error("aggregate phải đổi thành PriceList")
 	}
-	if schemasModule := readFile(t, filepath.Join(root, "database", "schemas", "go.mod")); !strings.Contains(schemasModule, "\ngo 1.27.2\n") {
-		t.Errorf("module schemas phải cùng phiên bản go với src/backend/go.mod:\n%s", schemasModule)
+	if _, err := os.Stat(filepath.Join(service, "database", "patterns")); err == nil {
+		t.Error("không chép mẫu patterns/ vào service")
 	}
-	if security := readFile(t, filepath.Join(root, "database", "schemas", "price_list", "security", "audit_log.sql")); !strings.Contains(security, "FROM price_list_app") {
+	if _, err := os.Stat(filepath.Join(root, "database")); err == nil {
+		t.Error("không sinh gì ở database/ gốc repo")
+	}
+	if security := readFile(t, filepath.Join(service, "database", "security", "audit_log.sql")); !strings.Contains(security, "FROM price_list_app") {
 		t.Error("quyền phải thu khỏi role price_list_app")
 	}
 
@@ -96,35 +84,10 @@ func Test_ac174_5_ac193_3_generate_doi_ten_va_duong_dan_theo_service(t *testing.
 	}
 }
 
-func TestGenerateTuChoiSchemaDaCo(t *testing.T) {
-	root := newRepository(t)
-	if err := os.MkdirAll(filepath.Join(root, "database", "schemas", "localization"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := generate(os.DirFS(templateDirectory), root, "localization"); err == nil {
-		t.Fatal("schema đã có phải bị từ chối")
-	}
-}
-
 func TestGenerateTuChoiTenServiceSai(t *testing.T) {
 	for _, name := range []string{"", "Order", "1order", "order-line", "order/../x"} {
 		if err := generate(os.DirFS(templateDirectory), t.TempDir(), name); err == nil {
 			t.Errorf("tên %q phải bị từ chối", name)
-		}
-	}
-}
-
-// Migration dùng chung của template là bản chép database/templates/*.sql (thay {{svc}}): sửa mẫu thì chép lại.
-func TestMigrationTemplateKhopDatabaseTemplates(t *testing.T) {
-	for migration, source := range map[string]string{
-		"0001_audit-log.sql":       "audit-log.sql",
-		"0002_idempotency-key.sql": "idempotency-key.sql",
-		"0003_outbox-inbox.sql":    "outbox-inbox.sql",
-	} {
-		want := strings.ReplaceAll(readFile(t, filepath.Join("..", "..", "..", "..", "database", "templates", source)), "{{svc}}", templateName)
-		got := readFile(t, filepath.Join(templateDirectory, "database", "scripts", "migrations", migration))
-		if strings.ReplaceAll(got, "\r\n", "\n") != strings.ReplaceAll(want, "\r\n", "\n") {
-			t.Errorf("templates/service/database/scripts/migrations/%s lệch database/templates/%s", migration, source)
 		}
 	}
 }
