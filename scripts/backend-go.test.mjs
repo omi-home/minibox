@@ -29,8 +29,9 @@ test("#648 comment trong src/backend không còn tên kiểu/thư mục của b�
   const grep = (pattern) => {
     try {
       return execFileSync("git", ["grep", "-nE", pattern, "--", "."], { cwd: backend, encoding: "utf8" }).split("\n").filter(Boolean);
-    } catch {
-      return []; // git grep thoát 1 khi không khớp
+    } catch (error) {
+      if (error.status === 1) return []; // git grep thoát 1 khi không khớp; lỗi khác (không phải repo…) phải làm test fail
+      throw error;
     }
   };
   // Tên kiểu/gói .NET và thư mục đã gỡ (database/templates, database/schemas ở gốc repo) không còn nơi nào nhắc.
