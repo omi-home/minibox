@@ -15,7 +15,9 @@ COPY src/backend/go.mod src/backend/go.sum* ./
 RUN go mod download
 COPY src/backend .
 # Không libvips: binary tĩnh (CGO tắt). Có libvips: test bộ xử lý ảnh thật (gói duy nhất có test cần libvips) rồi build CGO.
-RUN test -n "$TARGET" && if [ -n "$LIBVIPS" ]; then \
+# Cache mount go-build (#638): các image build cùng lúc (bake) và lần build sau trên cùng builder dùng lại gói đã biên dịch.
+# Module tải ở layer `go mod download` phía trên (không mount) để cache layer gha giữ được trên runner mới.
+RUN --mount=type=cache,target=/root/.cache/go-build test -n "$TARGET" && if [ -n "$LIBVIPS" ]; then \
       CGO_ENABLED=1 go test -tags vips ./services/content/internal/integrations/imaging/ && \
       CGO_ENABLED=1 go build -tags vips -trimpath -ldflags="-s -w" -o /out/app "./$TARGET"; \
     else CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/app "./$TARGET"; fi

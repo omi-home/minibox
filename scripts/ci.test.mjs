@@ -115,11 +115,21 @@ test("ac217_1/#637 mọi workflow: action ghim theo commit SHA, mọi job có ti
   assert.match(readFileSync(join(root, ".github", "dependabot.yml"), "utf8"), /package-ecosystem: github-actions/);
 });
 
-test("ac217_1 compose ci: image app build tại chỗ từ Dockerfile, chỉ admin, shop và Mailpit (smoke #514) mở cổng trên 127.0.0.1", () => {
-  const c = JSON.parse(execFileSync("docker", [...composeArgs("ci"), "config", "--format", "json"], { cwd: root, encoding: "utf8" }));
+test("#638 job images: bake song song mọi image (danh sách scripts/images.mjs, cache gha) trước test image và smoke", () => {
+  const images = jobs.images;
+  const bakeFile = images.indexOf("run: node scripts/images.mjs bake --tag ci --cache gha > docker-bake.json");
+  const bake = images.indexOf("docker/bake-action@");
+  assert.ok(images.indexOf("docker/setup-buildx-action@") < bakeFile && bakeFile < bake, "setup-buildx → sinh bake → bake-action");
+  assert.match(images.slice(bake), /source: \.\n {10}files: docker-bake\.json\n {10}load: true\n/);
+  assert.ok(bake < images.indexOf("run: node --test scripts/images.docker-test.mjs"));
+  assert.match(images, /\n {4}env:\n {6}MINIBOX_IMAGES_BUILT: "1"/);
+});
+
+test("ac217_1 compose ci: image app (tag ci, build bằng scripts/images.mjs), chỉ admin, shop và Mailpit (smoke #514) mở cổng trên 127.0.0.1", () => {
+  const c = JSON.parse(execFileSync("docker", [...composeArgs("ci"), "config", "--format", "json"], { cwd: root, encoding: "utf8", env: { ...process.env, MINIBOX_TAG: "ci" } }));
   assert.equal(c.name, "minibox-ci");
   for (const svc of ["backend-identity", "backend-localization", "backend-catalog", "backend-content", "bff-admin", "bff-shop", "frontend-admin", "frontend-shop"]) {
-    assert.match(c.services[svc].build?.dockerfile ?? "", /src\/(backend|frontend)\/Dockerfile$/, svc);
+    assert.equal(c.services[svc].image, `ghcr.io/omi-home/minibox/${svc}:ci`, svc);
     assert.ok(c.services[svc].healthcheck?.test, `${svc} thiếu healthcheck`);
   }
   const published = Object.entries(c.services).filter(([, s]) => s.ports?.length).map(([n, s]) => [n, s.ports.map((p) => p.host_ip)]);
