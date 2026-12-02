@@ -19,6 +19,7 @@ sql:
       - ../../database/tables/external_link_request.sql
       - ../../database/tables/login_throttle.sql
       - ../../database/tables/refresh_token.sql
+      - ../../database/tables/address.sql
     queries: queries
     gen:
       go:

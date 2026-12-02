@@ -62,6 +62,25 @@ type RefreshTokenRepository interface {
 	RevokeFamily(ctx context.Context, familyID string, now time.Time) error
 	// RevokeAccount thu hồi mọi token chưa thu hồi của tài khoản, mọi phiên.
 	RevokeAccount(ctx context.Context, accountID string, now time.Time) error
+	// RevokeOtherSessions thu hồi mọi token chưa thu hồi của tài khoản trừ phiên keepFamilyID.
+	RevokeOtherSessions(ctx context.Context, accountID, keepFamilyID string, now time.Time) error
+}
+
+// AddressRepository lưu aggregate Address; mọi method chạy trong UnitOfWork.Do, sau khi đã khoá tài khoản sở hữu (tuần tự
+// thao tác trên sổ địa chỉ của một tài khoản).
+type AddressRepository interface {
+	// GetForUpdate tải và khoá địa chỉ; found = false nếu không có.
+	GetForUpdate(ctx context.Context, id string) (address *domain.Address, found bool, err error)
+	// Count đếm địa chỉ của tài khoản.
+	Count(ctx context.Context, accountID string) (int, error)
+	// ClearDefault bỏ cờ mặc định của mọi địa chỉ khác keepID của tài khoản (gọi trước khi lưu địa chỉ mặc định mới).
+	ClearDefault(ctx context.Context, accountID, keepID string) error
+	// Add lưu địa chỉ mới.
+	Add(ctx context.Context, address *domain.Address) error
+	// Update lưu địa chỉ đã tải nếu version trong DB vẫn bằng address.Version(), nếu không trả domain.ErrVersionConflict.
+	Update(ctx context.Context, address *domain.Address) error
+	// Remove xoá địa chỉ.
+	Remove(ctx context.Context, address *domain.Address) error
 }
 
 // RoleRepository đọc danh mục vai trò (chỉ đọc; vai trò do migration/seed quản).

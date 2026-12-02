@@ -126,6 +126,8 @@ type AccountState struct {
 	EmailVerifiedAt     time.Time
 	Locale              string
 	TimeZone            string
+	FullName            string
+	Phone               string
 	Version             int64
 	MFA                 *MFA
 	RecoveryCodes       []RecoveryCode

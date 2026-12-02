@@ -67,3 +67,13 @@ func (RefreshTokenRepository) RevokeAccount(ctx context.Context, accountID strin
 	return wrap("thu hồi phiên của tài khoản", queries.RevokeAccountRefreshTokens(ctx, db.RevokeAccountRefreshTokensParams{AccountID: accountID,
 		RevokedAt: &now}))
 }
+
+// RevokeOtherSessions thu hồi mọi token chưa thu hồi của tài khoản trừ phiên keepFamilyID.
+func (RefreshTokenRepository) RevokeOtherSessions(ctx context.Context, accountID, keepFamilyID string, now time.Time) error {
+	queries, err := queriesInTransaction(ctx)
+	if err != nil {
+		return err
+	}
+	return wrap("thu hồi phiên khác của tài khoản", queries.RevokeAccountRefreshTokensExceptFamily(ctx,
+		db.RevokeAccountRefreshTokensExceptFamilyParams{AccountID: accountID, RevokedAt: &now, FamilyID: keepFamilyID}))
+}

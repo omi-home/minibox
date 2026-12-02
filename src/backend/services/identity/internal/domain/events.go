@@ -27,7 +27,26 @@ const (
 	ActionRoleAssignmentRevoked     = "RoleAssignmentRevoked"
 	ActionExternalLoginLinked       = "ExternalLoginLinked"
 	ActionExternalLoginUnlinked     = "ExternalLoginUnlinked"
+	ActionAccountProfileChanged     = "AccountProfileChanged"
+	ActionPasswordChanged           = "PasswordChanged"
 )
+
+// Tên sự kiện của Address.
+const (
+	ActionAddressAdded   = "AddressAdded"
+	ActionAddressChanged = "AddressChanged"
+	ActionAddressRemoved = "AddressRemoved"
+)
+
+// AddressAggregateType là AggregateType của mọi event của Address.
+const AddressAggregateType = "Address"
+
+// AddressEventPayload là payload của event Address: chỉ id (họ tên, số điện thoại, địa chỉ là PII, không ghi vào audit).
+type AddressEventPayload struct {
+	AccountID string `json:"accountId"`
+	AddressID string `json:"addressId"`
+	IsDefault bool   `json:"isDefault"`
+}
 
 // AccountAggregateType là AggregateType của mọi event của Account.
 const AccountAggregateType = "Account"

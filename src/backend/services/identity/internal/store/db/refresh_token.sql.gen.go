@@ -104,6 +104,21 @@ func (q *Queries) RevokeAccountRefreshTokens(ctx context.Context, arg RevokeAcco
 	return err
 }
 
+const revokeAccountRefreshTokensExceptFamily = `-- name: RevokeAccountRefreshTokensExceptFamily :exec
+UPDATE refresh_token SET revoked_at = $2, version = version + 1 WHERE account_id = $1 AND family_id <> $3 AND revoked_at IS NULL
+`
+
+type RevokeAccountRefreshTokensExceptFamilyParams struct {
+	AccountID string
+	RevokedAt *time.Time
+	FamilyID  string
+}
+
+func (q *Queries) RevokeAccountRefreshTokensExceptFamily(ctx context.Context, arg RevokeAccountRefreshTokensExceptFamilyParams) error {
+	_, err := q.db.Exec(ctx, revokeAccountRefreshTokensExceptFamily, arg.AccountID, arg.RevokedAt, arg.FamilyID)
+	return err
+}
+
 const revokeRefreshTokenFamily = `-- name: RevokeRefreshTokenFamily :exec
 UPDATE refresh_token SET revoked_at = $2, version = version + 1 WHERE family_id = $1 AND revoked_at IS NULL
 `

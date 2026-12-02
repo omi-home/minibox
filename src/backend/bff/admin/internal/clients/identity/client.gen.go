@@ -16,10 +16,38 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// AddressDto defines model for AddressDto.
+type AddressDto struct {
+	Id            string `json:"id"`
+	IsDefault     bool   `json:"isDefault"`
+	Line          string `json:"line"`
+	Phone         string `json:"phone"`
+	Province      string `json:"province"`
+	RecipientName string `json:"recipientName"`
+	Ward          string `json:"ward"`
+}
+
+// AddressRequest Địa chỉ nhận hàng theo đơn vị hành chính hai cấp (tỉnh/thành, phường/xã); line là số nhà, đường.
+type AddressRequest struct {
+	IsDefault     bool   `json:"isDefault"`
+	Line          string `json:"line"`
+	Phone         string `json:"phone"`
+	Province      string `json:"province"`
+	RecipientName string `json:"recipientName"`
+	Ward          string `json:"ward"`
+}
+
 // AssignmentRequest defines model for AssignmentRequest.
 type AssignmentRequest struct {
 	Role  string `json:"role"`
 	Scope string `json:"scope"`
+}
+
+// ChangePasswordRequest defines model for ChangePasswordRequest.
+type ChangePasswordRequest struct {
+	CurrentPassword string `json:"currentPassword"`
+	NewPassword     string `json:"newPassword"`
+	RefreshToken    string `json:"refreshToken"`
 }
 
 // ForgotPasswordRequest defines model for ForgotPasswordRequest.
@@ -94,6 +122,22 @@ type Problem struct {
 	Status  int       `json:"status"`
 	Title   string    `json:"title"`
 	Type    string    `json:"type"`
+}
+
+// ProfileDto defines model for ProfileDto.
+type ProfileDto struct {
+	Email         *string `json:"email"`
+	EmailVerified bool    `json:"emailVerified"`
+	FullName      *string `json:"fullName"`
+	Kind          string  `json:"kind"`
+	Phone         *string `json:"phone"`
+	Username      *string `json:"username"`
+}
+
+// ProfileRequest defines model for ProfileRequest.
+type ProfileRequest struct {
+	FullName *string `json:"fullName"`
+	Phone    *string `json:"phone"`
 }
 
 // RefreshRequest defines model for RefreshRequest.
@@ -178,6 +222,9 @@ type ConfirmMfaEnrollmentJSONRequestBody = MfaConfirmRequest
 // VerifyMfaJSONRequestBody defines body for VerifyMfa for application/json ContentType.
 type VerifyMfaJSONRequestBody = MfaVerifyRequest
 
+// ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
+type ChangePasswordJSONRequestBody = ChangePasswordRequest
+
 // ForgotPasswordJSONRequestBody defines body for ForgotPassword for application/json ContentType.
 type ForgotPasswordJSONRequestBody = ForgotPasswordRequest
 
@@ -202,8 +249,17 @@ type VerifySocialLinkJSONRequestBody = SocialLinkVerifyRequest
 // SocialLoginJSONRequestBody defines body for SocialLogin for application/json ContentType.
 type SocialLoginJSONRequestBody = SocialLoginRequest
 
+// AddMyAddressJSONRequestBody defines body for AddMyAddress for application/json ContentType.
+type AddMyAddressJSONRequestBody = AddressRequest
+
+// UpdateMyAddressJSONRequestBody defines body for UpdateMyAddress for application/json ContentType.
+type UpdateMyAddressJSONRequestBody = AddressRequest
+
 // UpdateMyPreferencesJSONRequestBody defines body for UpdateMyPreferences for application/json ContentType.
 type UpdateMyPreferencesJSONRequestBody = PreferencesRequest
+
+// UpdateMyProfileJSONRequestBody defines body for UpdateMyProfile for application/json ContentType.
+type UpdateMyProfileJSONRequestBody = ProfileRequest
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -402,6 +458,20 @@ type ClientInterface interface {
 	// Corresponds with POST /auth/mfa/verify (the `VerifyMfa` operationId).
 	VerifyMfa(ctx context.Context, body VerifyMfaJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ChangePasswordWithBody Đổi mật khẩu của người đang đăng nhập: cần mật khẩu hiện tại (sai nhiều lần bị khoá tạm), thu hồi mọi phiên khác, giữ phiên của refreshToken (phiên hiện tại do BFF giữ). Không dùng Idempotency-Key (lần sai phải được đếm).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /auth/password/change (the `ChangePassword` operationId).
+	ChangePasswordWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangePassword Đổi mật khẩu của người đang đăng nhập: cần mật khẩu hiện tại (sai nhiều lần bị khoá tạm), thu hồi mọi phiên khác, giữ phiên của refreshToken (phiên hiện tại do BFF giữ). Không dùng Idempotency-Key (lần sai phải được đếm).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /auth/password/change (the `ChangePassword` operationId).
+	ChangePassword(ctx context.Context, body ChangePasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ForgotPasswordWithBody Gửi link đặt lại mật khẩu; 204 cả khi email không có tài khoản.
 	//
 	// Takes any type of body and a specified content type.
@@ -519,6 +589,44 @@ type ClientInterface interface {
 	// Corresponds with DELETE /auth/social/{provider} (the `UnlinkSocialLogin` operationId).
 	UnlinkSocialLogin(ctx context.Context, provider string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListMyAddresses Sổ địa chỉ của người đang đăng nhập, mặc định đứng đầu rồi theo thứ tự thêm.
+	//
+	// Corresponds with GET /me/addresses (the `ListMyAddresses` operationId).
+	ListMyAddresses(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddMyAddressWithBody Thêm địa chỉ (tối đa 20; địa chỉ đầu tiên luôn là mặc định; isDefault = true bỏ mặc định cũ).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /me/addresses (the `AddMyAddress` operationId).
+	AddMyAddressWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddMyAddress Thêm địa chỉ (tối đa 20; địa chỉ đầu tiên luôn là mặc định; isDefault = true bỏ mặc định cũ).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /me/addresses (the `AddMyAddress` operationId).
+	AddMyAddress(ctx context.Context, body AddMyAddressJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveMyAddress Xoá địa chỉ của mình; địa chỉ không có hoặc của người khác trả 404.
+	//
+	// Corresponds with DELETE /me/addresses/{addressId} (the `RemoveMyAddress` operationId).
+	RemoveMyAddress(ctx context.Context, addressId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateMyAddressWithBody Sửa địa chỉ của mình; địa chỉ không có hoặc của người khác trả 404.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /me/addresses/{addressId} (the `UpdateMyAddress` operationId).
+	UpdateMyAddressWithBody(ctx context.Context, addressId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateMyAddress Sửa địa chỉ của mình; địa chỉ không có hoặc của người khác trả 404.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /me/addresses/{addressId} (the `UpdateMyAddress` operationId).
+	UpdateMyAddress(ctx context.Context, addressId openapi_types.UUID, body UpdateMyAddressJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetMyPreferences Locale và múi giờ của người đang đăng nhập.
 	//
 	// Corresponds with GET /me/preferences (the `GetMyPreferences` operationId).
@@ -537,6 +645,25 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /me/preferences (the `UpdateMyPreferences` operationId).
 	UpdateMyPreferences(ctx context.Context, body UpdateMyPreferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMyProfile Hồ sơ của người đang đăng nhập (định danh chỉ đọc, họ tên, số điện thoại liên hệ).
+	//
+	// Corresponds with GET /me/profile (the `GetMyProfile` operationId).
+	GetMyProfile(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateMyProfileWithBody Đổi họ tên và số điện thoại liên hệ (null = xoá); số điện thoại không dùng để đăng nhập.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /me/profile (the `UpdateMyProfile` operationId).
+	UpdateMyProfileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateMyProfile Đổi họ tên và số điện thoại liên hệ (null = xoá); số điện thoại không dùng để đăng nhập.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /me/profile (the `UpdateMyProfile` operationId).
+	UpdateMyProfile(ctx context.Context, body UpdateMyProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetJwks Khoá công khai ES256 đang công bố (trước, hiện tại, kế tiếp) để service khác kiểm chữ ký access token.
@@ -852,6 +979,40 @@ func (c *Client) VerifyMfa(ctx context.Context, body VerifyMfaJSONRequestBody, r
 	return c.Client.Do(req)
 }
 
+// ChangePasswordWithBody Đổi mật khẩu của người đang đăng nhập: cần mật khẩu hiện tại (sai nhiều lần bị khoá tạm), thu hồi mọi phiên khác, giữ phiên của refreshToken (phiên hiện tại do BFF giữ). Không dùng Idempotency-Key (lần sai phải được đếm).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /auth/password/change (the `ChangePassword` operationId).
+func (c *Client) ChangePasswordWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangePasswordRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangePassword Đổi mật khẩu của người đang đăng nhập: cần mật khẩu hiện tại (sai nhiều lần bị khoá tạm), thu hồi mọi phiên khác, giữ phiên của refreshToken (phiên hiện tại do BFF giữ). Không dùng Idempotency-Key (lần sai phải được đếm).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /auth/password/change (the `ChangePassword` operationId).
+func (c *Client) ChangePassword(ctx context.Context, body ChangePasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangePasswordRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ForgotPasswordWithBody Gửi link đặt lại mật khẩu; 204 cả khi email không có tài khoản.
 //
 // Takes any type of body and a specified content type.
@@ -1139,6 +1300,104 @@ func (c *Client) UnlinkSocialLogin(ctx context.Context, provider string, reqEdit
 	return c.Client.Do(req)
 }
 
+// ListMyAddresses Sổ địa chỉ của người đang đăng nhập, mặc định đứng đầu rồi theo thứ tự thêm.
+//
+// Corresponds with GET /me/addresses (the `ListMyAddresses` operationId).
+func (c *Client) ListMyAddresses(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyAddressesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddMyAddressWithBody Thêm địa chỉ (tối đa 20; địa chỉ đầu tiên luôn là mặc định; isDefault = true bỏ mặc định cũ).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /me/addresses (the `AddMyAddress` operationId).
+func (c *Client) AddMyAddressWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddMyAddressRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddMyAddress Thêm địa chỉ (tối đa 20; địa chỉ đầu tiên luôn là mặc định; isDefault = true bỏ mặc định cũ).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /me/addresses (the `AddMyAddress` operationId).
+func (c *Client) AddMyAddress(ctx context.Context, body AddMyAddressJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddMyAddressRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveMyAddress Xoá địa chỉ của mình; địa chỉ không có hoặc của người khác trả 404.
+//
+// Corresponds with DELETE /me/addresses/{addressId} (the `RemoveMyAddress` operationId).
+func (c *Client) RemoveMyAddress(ctx context.Context, addressId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveMyAddressRequest(c.Server, addressId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateMyAddressWithBody Sửa địa chỉ của mình; địa chỉ không có hoặc của người khác trả 404.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /me/addresses/{addressId} (the `UpdateMyAddress` operationId).
+func (c *Client) UpdateMyAddressWithBody(ctx context.Context, addressId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateMyAddressRequestWithBody(c.Server, addressId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateMyAddress Sửa địa chỉ của mình; địa chỉ không có hoặc của người khác trả 404.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /me/addresses/{addressId} (the `UpdateMyAddress` operationId).
+func (c *Client) UpdateMyAddress(ctx context.Context, addressId openapi_types.UUID, body UpdateMyAddressJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateMyAddressRequest(c.Server, addressId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetMyPreferences Locale và múi giờ của người đang đăng nhập.
 //
 // Corresponds with GET /me/preferences (the `GetMyPreferences` operationId).
@@ -1178,6 +1437,55 @@ func (c *Client) UpdateMyPreferencesWithBody(ctx context.Context, contentType st
 // Corresponds with PUT /me/preferences (the `UpdateMyPreferences` operationId).
 func (c *Client) UpdateMyPreferences(ctx context.Context, body UpdateMyPreferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateMyPreferencesRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMyProfile Hồ sơ của người đang đăng nhập (định danh chỉ đọc, họ tên, số điện thoại liên hệ).
+//
+// Corresponds with GET /me/profile (the `GetMyProfile` operationId).
+func (c *Client) GetMyProfile(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMyProfileRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateMyProfileWithBody Đổi họ tên và số điện thoại liên hệ (null = xoá); số điện thoại không dùng để đăng nhập.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /me/profile (the `UpdateMyProfile` operationId).
+func (c *Client) UpdateMyProfileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateMyProfileRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateMyProfile Đổi họ tên và số điện thoại liên hệ (null = xoá); số điện thoại không dùng để đăng nhập.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /me/profile (the `UpdateMyProfile` operationId).
+func (c *Client) UpdateMyProfile(ctx context.Context, body UpdateMyProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateMyProfileRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -1631,6 +1939,46 @@ func NewVerifyMfaRequestWithBody(server string, contentType string, body io.Read
 	return req, nil
 }
 
+// NewChangePasswordRequest calls the generic ChangePassword builder with application/json body
+func NewChangePasswordRequest(server string, body ChangePasswordJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangePasswordRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewChangePasswordRequestWithBody constructs an http.Request for the ChangePassword method, with any body, and a specified content type
+func NewChangePasswordRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/auth/password/change"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewForgotPasswordRequest calls the generic ForgotPassword builder with application/json body
 func NewForgotPasswordRequest(server string, body ForgotPasswordJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -1985,6 +2333,154 @@ func NewUnlinkSocialLoginRequest(server string, provider string) (*http.Request,
 	return req, nil
 }
 
+// NewListMyAddressesRequest constructs an http.Request for the ListMyAddresses method
+func NewListMyAddressesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/addresses"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAddMyAddressRequest calls the generic AddMyAddress builder with application/json body
+func NewAddMyAddressRequest(server string, body AddMyAddressJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddMyAddressRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewAddMyAddressRequestWithBody constructs an http.Request for the AddMyAddress method, with any body, and a specified content type
+func NewAddMyAddressRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/addresses"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRemoveMyAddressRequest constructs an http.Request for the RemoveMyAddress method
+func NewRemoveMyAddressRequest(server string, addressId openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "addressId", addressId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/addresses/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateMyAddressRequest calls the generic UpdateMyAddress builder with application/json body
+func NewUpdateMyAddressRequest(server string, addressId openapi_types.UUID, body UpdateMyAddressJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateMyAddressRequestWithBody(server, addressId, "application/json", bodyReader)
+}
+
+// NewUpdateMyAddressRequestWithBody constructs an http.Request for the UpdateMyAddress method, with any body, and a specified content type
+func NewUpdateMyAddressRequestWithBody(server string, addressId openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "addressId", addressId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/addresses/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetMyPreferencesRequest constructs an http.Request for the GetMyPreferences method
 func NewGetMyPreferencesRequest(server string) (*http.Request, error) {
 	var err error
@@ -2033,6 +2529,73 @@ func NewUpdateMyPreferencesRequestWithBody(server string, contentType string, bo
 	}
 
 	operationPath := "/me/preferences"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetMyProfileRequest constructs an http.Request for the GetMyProfile method
+func NewGetMyProfileRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/profile"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateMyProfileRequest calls the generic UpdateMyProfile builder with application/json body
+func NewUpdateMyProfileRequest(server string, body UpdateMyProfileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateMyProfileRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewUpdateMyProfileRequestWithBody constructs an http.Request for the UpdateMyProfile method, with any body, and a specified content type
+func NewUpdateMyProfileRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/profile"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -2229,6 +2792,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /auth/mfa/verify (the `VerifyMfa` operationId).
 	VerifyMfaWithResponse(ctx context.Context, body VerifyMfaJSONRequestBody, reqEditors ...RequestEditorFn) (*VerifyMfaResponse, error)
 
+	// ChangePasswordWithBodyWithResponse Đổi mật khẩu của người đang đăng nhập: cần mật khẩu hiện tại (sai nhiều lần bị khoá tạm), thu hồi mọi phiên khác, giữ phiên của refreshToken (phiên hiện tại do BFF giữ). Không dùng Idempotency-Key (lần sai phải được đếm).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/password/change (the `ChangePassword` operationId).
+	ChangePasswordWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangePasswordResponse, error)
+
+	// ChangePasswordWithResponse Đổi mật khẩu của người đang đăng nhập: cần mật khẩu hiện tại (sai nhiều lần bị khoá tạm), thu hồi mọi phiên khác, giữ phiên của refreshToken (phiên hiện tại do BFF giữ). Không dùng Idempotency-Key (lần sai phải được đếm).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /auth/password/change (the `ChangePassword` operationId).
+	ChangePasswordWithResponse(ctx context.Context, body ChangePasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangePasswordResponse, error)
+
 	// ForgotPasswordWithBodyWithResponse Gửi link đặt lại mật khẩu; 204 cả khi email không có tài khoản.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -2348,6 +2925,48 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /auth/social/{provider} (the `UnlinkSocialLogin` operationId).
 	UnlinkSocialLoginWithResponse(ctx context.Context, provider string, reqEditors ...RequestEditorFn) (*UnlinkSocialLoginResponse, error)
 
+	// ListMyAddressesWithResponse Sổ địa chỉ của người đang đăng nhập, mặc định đứng đầu rồi theo thứ tự thêm.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /me/addresses (the `ListMyAddresses` operationId).
+	ListMyAddressesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyAddressesResponse, error)
+
+	// AddMyAddressWithBodyWithResponse Thêm địa chỉ (tối đa 20; địa chỉ đầu tiên luôn là mặc định; isDefault = true bỏ mặc định cũ).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/addresses (the `AddMyAddress` operationId).
+	AddMyAddressWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddMyAddressResponse, error)
+
+	// AddMyAddressWithResponse Thêm địa chỉ (tối đa 20; địa chỉ đầu tiên luôn là mặc định; isDefault = true bỏ mặc định cũ).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/addresses (the `AddMyAddress` operationId).
+	AddMyAddressWithResponse(ctx context.Context, body AddMyAddressJSONRequestBody, reqEditors ...RequestEditorFn) (*AddMyAddressResponse, error)
+
+	// RemoveMyAddressWithResponse Xoá địa chỉ của mình; địa chỉ không có hoặc của người khác trả 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /me/addresses/{addressId} (the `RemoveMyAddress` operationId).
+	RemoveMyAddressWithResponse(ctx context.Context, addressId openapi_types.UUID, reqEditors ...RequestEditorFn) (*RemoveMyAddressResponse, error)
+
+	// UpdateMyAddressWithBodyWithResponse Sửa địa chỉ của mình; địa chỉ không có hoặc của người khác trả 404.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /me/addresses/{addressId} (the `UpdateMyAddress` operationId).
+	UpdateMyAddressWithBodyWithResponse(ctx context.Context, addressId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateMyAddressResponse, error)
+
+	// UpdateMyAddressWithResponse Sửa địa chỉ của mình; địa chỉ không có hoặc của người khác trả 404.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /me/addresses/{addressId} (the `UpdateMyAddress` operationId).
+	UpdateMyAddressWithResponse(ctx context.Context, addressId openapi_types.UUID, body UpdateMyAddressJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMyAddressResponse, error)
+
 	// GetMyPreferencesWithResponse Locale và múi giờ của người đang đăng nhập.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -2368,6 +2987,27 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /me/preferences (the `UpdateMyPreferences` operationId).
 	UpdateMyPreferencesWithResponse(ctx context.Context, body UpdateMyPreferencesJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMyPreferencesResponse, error)
+
+	// GetMyProfileWithResponse Hồ sơ của người đang đăng nhập (định danh chỉ đọc, họ tên, số điện thoại liên hệ).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /me/profile (the `GetMyProfile` operationId).
+	GetMyProfileWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMyProfileResponse, error)
+
+	// UpdateMyProfileWithBodyWithResponse Đổi họ tên và số điện thoại liên hệ (null = xoá); số điện thoại không dùng để đăng nhập.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /me/profile (the `UpdateMyProfile` operationId).
+	UpdateMyProfileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateMyProfileResponse, error)
+
+	// UpdateMyProfileWithResponse Đổi họ tên và số điện thoại liên hệ (null = xoá); số điện thoại không dùng để đăng nhập.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /me/profile (the `UpdateMyProfile` operationId).
+	UpdateMyProfileWithResponse(ctx context.Context, body UpdateMyProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMyProfileResponse, error)
 }
 
 type GetJwksResponse struct {
@@ -2890,6 +3530,47 @@ func (r VerifyMfaResponse) ContentType() string {
 	return ""
 }
 
+type ChangePasswordResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ChangePasswordResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangePasswordResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangePasswordResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangePasswordResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangePasswordResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ForgotPasswordResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -3280,6 +3961,184 @@ func (r UnlinkSocialLoginResponse) ContentType() string {
 	return ""
 }
 
+type ListMyAddressesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]AddressDto
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyAddressesResponse) GetJSON200() *[]AddressDto {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ListMyAddressesResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyAddressesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyAddressesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyAddressesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyAddressesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddMyAddressResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *AddressDto
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r AddMyAddressResponse) GetJSON201() *AddressDto {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r AddMyAddressResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AddMyAddressResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddMyAddressResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddMyAddressResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddMyAddressResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveMyAddressResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r RemoveMyAddressResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveMyAddressResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveMyAddressResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveMyAddressResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveMyAddressResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateMyAddressResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r UpdateMyAddressResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateMyAddressResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateMyAddressResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateMyAddressResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateMyAddressResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetMyPreferencesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -3363,6 +4222,95 @@ func (r UpdateMyPreferencesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateMyPreferencesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMyProfileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProfileDto
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMyProfileResponse) GetJSON200() *ProfileDto {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r GetMyProfileResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMyProfileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMyProfileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMyProfileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMyProfileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateMyProfileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r UpdateMyProfileResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateMyProfileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateMyProfileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateMyProfileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateMyProfileResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -3616,6 +4564,32 @@ func (c *ClientWithResponses) VerifyMfaWithResponse(ctx context.Context, body Ve
 	return ParseVerifyMfaResponse(rsp)
 }
 
+// ChangePasswordWithBodyWithResponse Đổi mật khẩu của người đang đăng nhập: cần mật khẩu hiện tại (sai nhiều lần bị khoá tạm), thu hồi mọi phiên khác, giữ phiên của refreshToken (phiên hiện tại do BFF giữ). Không dùng Idempotency-Key (lần sai phải được đếm).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/password/change (the `ChangePassword` operationId).
+func (c *ClientWithResponses) ChangePasswordWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangePasswordResponse, error) {
+	rsp, err := c.ChangePasswordWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangePasswordResponse(rsp)
+}
+
+// ChangePasswordWithResponse Đổi mật khẩu của người đang đăng nhập: cần mật khẩu hiện tại (sai nhiều lần bị khoá tạm), thu hồi mọi phiên khác, giữ phiên của refreshToken (phiên hiện tại do BFF giữ). Không dùng Idempotency-Key (lần sai phải được đếm).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /auth/password/change (the `ChangePassword` operationId).
+func (c *ClientWithResponses) ChangePasswordWithResponse(ctx context.Context, body ChangePasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangePasswordResponse, error) {
+	rsp, err := c.ChangePassword(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangePasswordResponse(rsp)
+}
+
 // ForgotPasswordWithBodyWithResponse Gửi link đặt lại mật khẩu; 204 cả khi email không có tài khoản.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -3837,6 +4811,84 @@ func (c *ClientWithResponses) UnlinkSocialLoginWithResponse(ctx context.Context,
 	return ParseUnlinkSocialLoginResponse(rsp)
 }
 
+// ListMyAddressesWithResponse Sổ địa chỉ của người đang đăng nhập, mặc định đứng đầu rồi theo thứ tự thêm.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /me/addresses (the `ListMyAddresses` operationId).
+func (c *ClientWithResponses) ListMyAddressesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMyAddressesResponse, error) {
+	rsp, err := c.ListMyAddresses(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyAddressesResponse(rsp)
+}
+
+// AddMyAddressWithBodyWithResponse Thêm địa chỉ (tối đa 20; địa chỉ đầu tiên luôn là mặc định; isDefault = true bỏ mặc định cũ).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/addresses (the `AddMyAddress` operationId).
+func (c *ClientWithResponses) AddMyAddressWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddMyAddressResponse, error) {
+	rsp, err := c.AddMyAddressWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddMyAddressResponse(rsp)
+}
+
+// AddMyAddressWithResponse Thêm địa chỉ (tối đa 20; địa chỉ đầu tiên luôn là mặc định; isDefault = true bỏ mặc định cũ).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/addresses (the `AddMyAddress` operationId).
+func (c *ClientWithResponses) AddMyAddressWithResponse(ctx context.Context, body AddMyAddressJSONRequestBody, reqEditors ...RequestEditorFn) (*AddMyAddressResponse, error) {
+	rsp, err := c.AddMyAddress(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddMyAddressResponse(rsp)
+}
+
+// RemoveMyAddressWithResponse Xoá địa chỉ của mình; địa chỉ không có hoặc của người khác trả 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /me/addresses/{addressId} (the `RemoveMyAddress` operationId).
+func (c *ClientWithResponses) RemoveMyAddressWithResponse(ctx context.Context, addressId openapi_types.UUID, reqEditors ...RequestEditorFn) (*RemoveMyAddressResponse, error) {
+	rsp, err := c.RemoveMyAddress(ctx, addressId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveMyAddressResponse(rsp)
+}
+
+// UpdateMyAddressWithBodyWithResponse Sửa địa chỉ của mình; địa chỉ không có hoặc của người khác trả 404.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /me/addresses/{addressId} (the `UpdateMyAddress` operationId).
+func (c *ClientWithResponses) UpdateMyAddressWithBodyWithResponse(ctx context.Context, addressId openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateMyAddressResponse, error) {
+	rsp, err := c.UpdateMyAddressWithBody(ctx, addressId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateMyAddressResponse(rsp)
+}
+
+// UpdateMyAddressWithResponse Sửa địa chỉ của mình; địa chỉ không có hoặc của người khác trả 404.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /me/addresses/{addressId} (the `UpdateMyAddress` operationId).
+func (c *ClientWithResponses) UpdateMyAddressWithResponse(ctx context.Context, addressId openapi_types.UUID, body UpdateMyAddressJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMyAddressResponse, error) {
+	rsp, err := c.UpdateMyAddress(ctx, addressId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateMyAddressResponse(rsp)
+}
+
 // GetMyPreferencesWithResponse Locale và múi giờ của người đang đăng nhập.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -3874,6 +4926,45 @@ func (c *ClientWithResponses) UpdateMyPreferencesWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseUpdateMyPreferencesResponse(rsp)
+}
+
+// GetMyProfileWithResponse Hồ sơ của người đang đăng nhập (định danh chỉ đọc, họ tên, số điện thoại liên hệ).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /me/profile (the `GetMyProfile` operationId).
+func (c *ClientWithResponses) GetMyProfileWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMyProfileResponse, error) {
+	rsp, err := c.GetMyProfile(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMyProfileResponse(rsp)
+}
+
+// UpdateMyProfileWithBodyWithResponse Đổi họ tên và số điện thoại liên hệ (null = xoá); số điện thoại không dùng để đăng nhập.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /me/profile (the `UpdateMyProfile` operationId).
+func (c *ClientWithResponses) UpdateMyProfileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateMyProfileResponse, error) {
+	rsp, err := c.UpdateMyProfileWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateMyProfileResponse(rsp)
+}
+
+// UpdateMyProfileWithResponse Đổi họ tên và số điện thoại liên hệ (null = xoá); số điện thoại không dùng để đăng nhập.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /me/profile (the `UpdateMyProfile` operationId).
+func (c *ClientWithResponses) UpdateMyProfileWithResponse(ctx context.Context, body UpdateMyProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMyProfileResponse, error) {
+	rsp, err := c.UpdateMyProfile(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateMyProfileResponse(rsp)
 }
 
 // ParseGetJwksResponse parses an HTTP response from a GetJwksWithResponse call
@@ -4234,6 +5325,35 @@ func ParseVerifyMfaResponse(rsp *http.Response) (*VerifyMfaResponse, error) {
 	return response, nil
 }
 
+// ParseChangePasswordResponse parses an HTTP response from a ChangePasswordWithResponse call
+func ParseChangePasswordResponse(rsp *http.Response) (*ChangePasswordResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangePasswordResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseForgotPasswordResponse parses an HTTP response from a ForgotPasswordWithResponse call
 func ParseForgotPasswordResponse(rsp *http.Response) (*ForgotPasswordResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -4507,6 +5627,130 @@ func ParseUnlinkSocialLoginResponse(rsp *http.Response) (*UnlinkSocialLoginRespo
 	return response, nil
 }
 
+// ParseListMyAddressesResponse parses an HTTP response from a ListMyAddressesWithResponse call
+func ParseListMyAddressesResponse(rsp *http.Response) (*ListMyAddressesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyAddressesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []AddressDto
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddMyAddressResponse parses an HTTP response from a AddMyAddressWithResponse call
+func ParseAddMyAddressResponse(rsp *http.Response) (*AddMyAddressResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddMyAddressResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest AddressDto
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveMyAddressResponse parses an HTTP response from a RemoveMyAddressWithResponse call
+func ParseRemoveMyAddressResponse(rsp *http.Response) (*RemoveMyAddressResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveMyAddressResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateMyAddressResponse parses an HTTP response from a UpdateMyAddressWithResponse call
+func ParseUpdateMyAddressResponse(rsp *http.Response) (*UpdateMyAddressResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateMyAddressResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetMyPreferencesResponse parses an HTTP response from a GetMyPreferencesWithResponse call
 func ParseGetMyPreferencesResponse(rsp *http.Response) (*GetMyPreferencesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -4549,6 +5793,68 @@ func ParseUpdateMyPreferencesResponse(rsp *http.Response) (*UpdateMyPreferencesR
 	}
 
 	response := &UpdateMyPreferencesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMyProfileResponse parses an HTTP response from a GetMyProfileWithResponse call
+func ParseGetMyProfileResponse(rsp *http.Response) (*GetMyProfileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMyProfileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProfileDto
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateMyProfileResponse parses an HTTP response from a UpdateMyProfileWithResponse call
+func ParseUpdateMyProfileResponse(rsp *http.Response) (*UpdateMyProfileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateMyProfileResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

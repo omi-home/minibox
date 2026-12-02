@@ -4,10 +4,11 @@
 # Idempotency-Key khi ghi (pkg/idempotency); /auth/* không dùng Idempotency-Key (đếm sai phải được ghi cả khi trả lỗi, và lệnh
 # tự idempotent hoặc mở phiên mới mỗi lần) — client gửi kèm thì bị bỏ qua.
 # 1.1.0: /.well-known/* khai kiểu tường minh (bản .NET là AnonymousType/schema rỗng); lỗi khai application/problem+json.
+# 1.2.0 (#517): /me/profile, /me/addresses, /auth/password/change.
 openapi: 3.1.1
 info:
   title: identity
-  version: "1.1.0"
+  version: "1.2.0"
 tags:
   - name: Auth
   - name: Assignments
@@ -407,6 +408,120 @@ paths:
           description: No Content
         default:
           $ref: "#/components/responses/Problem"
+  /me/profile:
+    get:
+      operationId: getMyProfile
+      tags: [Me]
+      summary: Hồ sơ của người đang đăng nhập (định danh chỉ đọc, họ tên, số điện thoại liên hệ).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileDto"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updateMyProfile
+      tags: [Me]
+      summary: Đổi họ tên và số điện thoại liên hệ (null = xoá); số điện thoại không dùng để đăng nhập.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/addresses:
+    get:
+      operationId: listMyAddresses
+      tags: [Me]
+      summary: Sổ địa chỉ của người đang đăng nhập, mặc định đứng đầu rồi theo thứ tự thêm.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AddressDto"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: addMyAddress
+      tags: [Me]
+      summary: Thêm địa chỉ (tối đa 20; địa chỉ đầu tiên luôn là mặc định; isDefault = true bỏ mặc định cũ).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddressRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AddressDto"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/addresses/{addressId}:
+    parameters:
+      - name: addressId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: updateMyAddress
+      tags: [Me]
+      summary: Sửa địa chỉ của mình; địa chỉ không có hoặc của người khác trả 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddressRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: removeMyAddress
+      tags: [Me]
+      summary: Xoá địa chỉ của mình; địa chỉ không có hoặc của người khác trả 404.
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/password/change:
+    post:
+      operationId: changePassword
+      tags: [Auth]
+      summary: >-
+        Đổi mật khẩu của người đang đăng nhập: cần mật khẩu hiện tại (sai nhiều lần bị khoá tạm), thu hồi mọi phiên khác, giữ phiên
+        của refreshToken (phiên hiện tại do BFF giữ). Không dùng Idempotency-Key (lần sai phải được đếm).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+      responses:
+        "204":
+          description: No Content
+        default:
+          $ref: "#/components/responses/Problem"
 components:
   responses:
     Problem:
@@ -451,6 +566,75 @@ components:
           type: string
         "y":
           type: string
+    AddressDto:
+      type: object
+      required: [id, recipientName, phone, line, ward, province, isDefault]
+      properties:
+        id:
+          type: string
+        recipientName:
+          type: string
+        phone:
+          type: string
+        line:
+          type: string
+        ward:
+          type: string
+        province:
+          type: string
+        isDefault:
+          type: boolean
+    AddressRequest:
+      description: Địa chỉ nhận hàng theo đơn vị hành chính hai cấp (tỉnh/thành, phường/xã); line là số nhà, đường.
+      type: object
+      required: [recipientName, phone, line, ward, province, isDefault]
+      properties:
+        recipientName:
+          type: string
+        phone:
+          type: string
+        line:
+          type: string
+        ward:
+          type: string
+        province:
+          type: string
+        isDefault:
+          type: boolean
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword, refreshToken]
+      properties:
+        currentPassword:
+          type: string
+        newPassword:
+          type: string
+        refreshToken:
+          type: string
+    ProfileDto:
+      type: object
+      required: [kind, email, username, emailVerified, fullName, phone]
+      properties:
+        kind:
+          type: string
+        email:
+          type: [string, "null"]
+        username:
+          type: [string, "null"]
+        emailVerified:
+          type: boolean
+        fullName:
+          type: [string, "null"]
+        phone:
+          type: [string, "null"]
+    ProfileRequest:
+      type: object
+      required: [fullName, phone]
+      properties:
+        fullName:
+          type: [string, "null"]
+        phone:
+          type: [string, "null"]
     AssignmentRequest:
       type: object
       required: [role, scope]

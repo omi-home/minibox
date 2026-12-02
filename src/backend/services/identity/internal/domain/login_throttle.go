@@ -114,6 +114,9 @@ func PasswordResetThrottleKey(normalizedEmail string) string {
 	return "pwreset:" + sha256Hex(normalizedEmail)
 }
 
+// PasswordChangeThrottleKey là khoá đếm mật khẩu hiện tại nhập sai khi đổi mật khẩu của tài khoản.
+func PasswordChangeThrottleKey(accountID string) string { return "pwd:" + accountID }
+
 // MFAThrottleKey là khoá đếm mã MFA sai của tài khoản.
 func MFAThrottleKey(accountID string) string { return "mfa:" + accountID }
 

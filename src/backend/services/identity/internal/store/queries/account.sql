@@ -1,5 +1,5 @@
 -- name: GetAccountForUpdate :one
-SELECT id, kind, email, username, password_hash, email_verified_at, locale, time_zone, version FROM account WHERE id = $1 FOR UPDATE;
+SELECT id, kind, email, username, password_hash, email_verified_at, locale, time_zone, full_name, phone, version FROM account WHERE id = $1 FOR UPDATE;
 
 -- name: GetMFA :one
 SELECT secret_enc, confirmed_at, last_used_step FROM mfa_totp WHERE account_id = $1;
@@ -38,12 +38,12 @@ SELECT account_id FROM password_reset WHERE token_hash = $1;
 SELECT account_id FROM external_link_request WHERE token_hash = $1;
 
 -- name: InsertAccount :exec
-INSERT INTO account (id, kind, email, username, password_hash, email_verified_at, locale, time_zone, version)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0);
+INSERT INTO account (id, kind, email, username, password_hash, email_verified_at, locale, time_zone, full_name, phone, version)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 0);
 
 -- name: UpdateAccount :execrows
-UPDATE account SET password_hash = $2, email_verified_at = $3, locale = $4, time_zone = $5, version = version + 1
-WHERE id = $1 AND version = $6;
+UPDATE account SET password_hash = $2, email_verified_at = $3, locale = $4, time_zone = $5, full_name = $6, phone = $7, version = version + 1
+WHERE id = $1 AND version = $8;
 
 -- name: UpsertMFA :exec
 INSERT INTO mfa_totp (account_id, secret_enc, confirmed_at, last_used_step) VALUES ($1, $2, $3, $4)
@@ -105,3 +105,6 @@ SELECT count(*) FROM role_assignment ra JOIN role r ON r.id = ra.role_id WHERE r
 
 -- name: GetAccountPreferences :one
 SELECT locale, time_zone FROM account WHERE id = $1;
+
+-- name: GetAccountProfile :one
+SELECT kind, email, username, email_verified_at, full_name, phone FROM account WHERE id = $1;

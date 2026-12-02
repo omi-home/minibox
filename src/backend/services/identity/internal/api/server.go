@@ -55,6 +55,7 @@ var routePolicies = map[string]routePolicy{
 	"POST /auth/email/resend":                                       public,
 	"POST /auth/password/forgot":                                    public,
 	"POST /auth/password/reset":                                     public,
+	"POST /auth/password/change":                                    authenticated,
 	"POST /auth/login":                                              public,
 	"POST /auth/social/login":                                       public,
 	"POST /auth/social/link/code":                                   public,
@@ -69,6 +70,12 @@ var routePolicies = map[string]routePolicy{
 	"POST /auth/mfa/disable":                                        {check: authz.RecentMFA(sensitiveMaxAge)},
 	"GET /me/preferences":                                           authenticated,
 	"PUT /me/preferences":                                           {check: authz.Authenticated, idempotent: true},
+	"GET /me/profile":                                               authenticated,
+	"PUT /me/profile":                                               {check: authz.Authenticated, idempotent: true},
+	"GET /me/addresses":                                             authenticated,
+	"POST /me/addresses":                                            {check: authz.Authenticated, idempotent: true},
+	"PUT /me/addresses/{addressId}":                                 {check: authz.Authenticated, idempotent: true},
+	"DELETE /me/addresses/{addressId}":                              {check: authz.Authenticated, idempotent: true},
 	"POST /admin/accounts/{accountId}/assignments":                  {check: manageAssignments, idempotent: true},
 	"DELETE /admin/accounts/{accountId}/assignments/{role}/{scope}": {check: manageAssignments, idempotent: true},
 }
@@ -117,6 +124,11 @@ type Handlers struct {
 	RevokeAssignment        *command.RevokeAssignment
 	UpdatePreferences       *command.UpdatePreferences
 	GetMyPreferences        *query.GetMyPreferences
+	UpdateProfile           *command.UpdateProfile
+	GetMyProfile            *query.GetMyProfile
+	AddressBook             *command.AddressBook
+	ListMyAddresses         *query.ListMyAddresses
+	ChangePassword          *command.ChangePassword
 	GetJWKS                 *query.GetJWKS
 	GetOpenIDConfiguration  *query.GetOpenIDConfiguration
 }
@@ -396,4 +408,83 @@ func (server *Server) UpdateMyPreferences(ctx context.Context, request gen.Updat
 		return nil, err
 	}
 	return gen.UpdateMyPreferences204Response{}, nil
+}
+
+// GetMyProfile cài GET /me/profile.
+func (server *Server) GetMyProfile(ctx context.Context, _ gen.GetMyProfileRequestObject) (gen.GetMyProfileResponseObject, error) {
+	profile, err := server.handlers.GetMyProfile.Handle(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetMyProfile200JSONResponse{Kind: profile.Kind, Email: optional(profile.Email), Username: optional(profile.Username),
+		EmailVerified: profile.EmailVerified, FullName: optional(profile.FullName), Phone: optional(profile.Phone)}, nil
+}
+
+// UpdateMyProfile cài PUT /me/profile.
+func (server *Server) UpdateMyProfile(ctx context.Context, request gen.UpdateMyProfileRequestObject) (gen.UpdateMyProfileResponseObject, error) {
+	if err := server.handlers.UpdateProfile.Handle(ctx, command.UpdateProfileInput{FullName: valueOf(request.Body.FullName),
+		Phone: valueOf(request.Body.Phone)}); err != nil {
+		return nil, err
+	}
+	return gen.UpdateMyProfile204Response{}, nil
+}
+
+// ListMyAddresses cài GET /me/addresses.
+func (server *Server) ListMyAddresses(ctx context.Context, _ gen.ListMyAddressesRequestObject) (gen.ListMyAddressesResponseObject, error) {
+	addresses, err := server.handlers.ListMyAddresses.Handle(ctx)
+	if err != nil {
+		return nil, err
+	}
+	response := make(gen.ListMyAddresses200JSONResponse, 0, len(addresses))
+	for _, address := range addresses {
+		response = append(response, addressResponse(address.ID, address.Fields, address.IsDefault))
+	}
+	return response, nil
+}
+
+// AddMyAddress cài POST /me/addresses.
+func (server *Server) AddMyAddress(ctx context.Context, request gen.AddMyAddressRequestObject) (gen.AddMyAddressResponseObject, error) {
+	added, err := server.handlers.AddressBook.Add(ctx, addressInput(*request.Body))
+	if err != nil {
+		return nil, err
+	}
+	return gen.AddMyAddress201JSONResponse(addressResponse(added.ID, added.Fields, added.IsDefault)), nil
+}
+
+// UpdateMyAddress cài PUT /me/addresses/{addressId}.
+func (server *Server) UpdateMyAddress(ctx context.Context, request gen.UpdateMyAddressRequestObject) (gen.UpdateMyAddressResponseObject, error) {
+	if err := server.handlers.AddressBook.Change(ctx, request.AddressId.String(), addressInput(*request.Body)); err != nil {
+		return nil, err
+	}
+	return gen.UpdateMyAddress204Response{}, nil
+}
+
+// RemoveMyAddress cài DELETE /me/addresses/{addressId}.
+func (server *Server) RemoveMyAddress(ctx context.Context, request gen.RemoveMyAddressRequestObject) (gen.RemoveMyAddressResponseObject, error) {
+	if err := server.handlers.AddressBook.Remove(ctx, request.AddressId.String()); err != nil {
+		return nil, err
+	}
+	return gen.RemoveMyAddress204Response{}, nil
+}
+
+// ChangePassword cài POST /auth/password/change.
+func (server *Server) ChangePassword(ctx context.Context, request gen.ChangePasswordRequestObject) (gen.ChangePasswordResponseObject, error) {
+	body := request.Body
+	if err := server.handlers.ChangePassword.Handle(ctx, command.ChangePasswordInput{CurrentPassword: body.CurrentPassword,
+		NewPassword: body.NewPassword, RefreshToken: body.RefreshToken}); err != nil {
+		return nil, err
+	}
+	return gen.ChangePassword204Response{}, nil
+}
+
+// addressInput map thân request địa chỉ sang input của app.
+func addressInput(body gen.AddressRequest) command.AddressInput {
+	return command.AddressInput{IsDefault: body.IsDefault, Fields: domain.AddressFields{RecipientName: body.RecipientName, Phone: body.Phone,
+		Line: body.Line, Ward: body.Ward, Province: body.Province}}
+}
+
+// addressResponse map địa chỉ sang hợp đồng.
+func addressResponse(id string, fields domain.AddressFields, isDefault bool) gen.AddressDto {
+	return gen.AddressDto{Id: id, RecipientName: fields.RecipientName, Phone: fields.Phone, Line: fields.Line, Ward: fields.Ward,
+		Province: fields.Province, IsDefault: isDefault}
 }

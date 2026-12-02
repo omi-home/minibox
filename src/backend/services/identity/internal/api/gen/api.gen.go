@@ -22,10 +22,38 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// AddressDto defines model for AddressDto.
+type AddressDto struct {
+	Id            string `json:"id"`
+	IsDefault     bool   `json:"isDefault"`
+	Line          string `json:"line"`
+	Phone         string `json:"phone"`
+	Province      string `json:"province"`
+	RecipientName string `json:"recipientName"`
+	Ward          string `json:"ward"`
+}
+
+// AddressRequest Địa chỉ nhận hàng theo đơn vị hành chính hai cấp (tỉnh/thành, phường/xã); line là số nhà, đường.
+type AddressRequest struct {
+	IsDefault     bool   `json:"isDefault"`
+	Line          string `json:"line"`
+	Phone         string `json:"phone"`
+	Province      string `json:"province"`
+	RecipientName string `json:"recipientName"`
+	Ward          string `json:"ward"`
+}
+
 // AssignmentRequest defines model for AssignmentRequest.
 type AssignmentRequest struct {
 	Role  string `json:"role"`
 	Scope string `json:"scope"`
+}
+
+// ChangePasswordRequest defines model for ChangePasswordRequest.
+type ChangePasswordRequest struct {
+	CurrentPassword string `json:"currentPassword"`
+	NewPassword     string `json:"newPassword"`
+	RefreshToken    string `json:"refreshToken"`
 }
 
 // ForgotPasswordRequest defines model for ForgotPasswordRequest.
@@ -100,6 +128,22 @@ type Problem struct {
 	Status  int       `json:"status"`
 	Title   string    `json:"title"`
 	Type    string    `json:"type"`
+}
+
+// ProfileDto defines model for ProfileDto.
+type ProfileDto struct {
+	Email         *string `json:"email"`
+	EmailVerified bool    `json:"emailVerified"`
+	FullName      *string `json:"fullName"`
+	Kind          string  `json:"kind"`
+	Phone         *string `json:"phone"`
+	Username      *string `json:"username"`
+}
+
+// ProfileRequest defines model for ProfileRequest.
+type ProfileRequest struct {
+	FullName *string `json:"fullName"`
+	Phone    *string `json:"phone"`
 }
 
 // RefreshRequest defines model for RefreshRequest.
@@ -184,6 +228,9 @@ type ConfirmMfaEnrollmentJSONRequestBody = MfaConfirmRequest
 // VerifyMfaJSONRequestBody defines body for VerifyMfa for application/json ContentType.
 type VerifyMfaJSONRequestBody = MfaVerifyRequest
 
+// ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
+type ChangePasswordJSONRequestBody = ChangePasswordRequest
+
 // ForgotPasswordJSONRequestBody defines body for ForgotPassword for application/json ContentType.
 type ForgotPasswordJSONRequestBody = ForgotPasswordRequest
 
@@ -208,8 +255,17 @@ type VerifySocialLinkJSONRequestBody = SocialLinkVerifyRequest
 // SocialLoginJSONRequestBody defines body for SocialLogin for application/json ContentType.
 type SocialLoginJSONRequestBody = SocialLoginRequest
 
+// AddMyAddressJSONRequestBody defines body for AddMyAddress for application/json ContentType.
+type AddMyAddressJSONRequestBody = AddressRequest
+
+// UpdateMyAddressJSONRequestBody defines body for UpdateMyAddress for application/json ContentType.
+type UpdateMyAddressJSONRequestBody = AddressRequest
+
 // UpdateMyPreferencesJSONRequestBody defines body for UpdateMyPreferences for application/json ContentType.
 type UpdateMyPreferencesJSONRequestBody = PreferencesRequest
+
+// UpdateMyProfileJSONRequestBody defines body for UpdateMyProfile for application/json ContentType.
+type UpdateMyProfileJSONRequestBody = ProfileRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -249,6 +305,9 @@ type ServerInterface interface {
 	// VerifyMfa Yếu tố thứ hai hoặc xác thực lại; tài khoản lấy từ access token, phiên cũ (nếu gửi refresh token) bị thu hồi.
 	// (POST /auth/mfa/verify)
 	VerifyMfa(w http.ResponseWriter, r *http.Request)
+	// ChangePassword Đổi mật khẩu của người đang đăng nhập: cần mật khẩu hiện tại (sai nhiều lần bị khoá tạm), thu hồi mọi phiên khác, giữ phiên của refreshToken (phiên hiện tại do BFF giữ). Không dùng Idempotency-Key (lần sai phải được đếm).
+	// (POST /auth/password/change)
+	ChangePassword(w http.ResponseWriter, r *http.Request)
 	// ForgotPassword Gửi link đặt lại mật khẩu; 204 cả khi email không có tài khoản.
 	// (POST /auth/password/forgot)
 	ForgotPassword(w http.ResponseWriter, r *http.Request)
@@ -276,12 +335,30 @@ type ServerInterface interface {
 	// UnlinkSocialLogin Gỡ danh tính Google/Facebook (cần xác thực trong 5 phút, kèm mfa nếu đã bật; phải còn một cách đăng nhập).
 	// (DELETE /auth/social/{provider})
 	UnlinkSocialLogin(w http.ResponseWriter, r *http.Request, provider string)
+	// ListMyAddresses Sổ địa chỉ của người đang đăng nhập, mặc định đứng đầu rồi theo thứ tự thêm.
+	// (GET /me/addresses)
+	ListMyAddresses(w http.ResponseWriter, r *http.Request)
+	// AddMyAddress Thêm địa chỉ (tối đa 20; địa chỉ đầu tiên luôn là mặc định; isDefault = true bỏ mặc định cũ).
+	// (POST /me/addresses)
+	AddMyAddress(w http.ResponseWriter, r *http.Request)
+	// RemoveMyAddress Xoá địa chỉ của mình; địa chỉ không có hoặc của người khác trả 404.
+	// (DELETE /me/addresses/{addressId})
+	RemoveMyAddress(w http.ResponseWriter, r *http.Request, addressId openapi_types.UUID)
+	// UpdateMyAddress Sửa địa chỉ của mình; địa chỉ không có hoặc của người khác trả 404.
+	// (PUT /me/addresses/{addressId})
+	UpdateMyAddress(w http.ResponseWriter, r *http.Request, addressId openapi_types.UUID)
 	// GetMyPreferences Locale và múi giờ của người đang đăng nhập.
 	// (GET /me/preferences)
 	GetMyPreferences(w http.ResponseWriter, r *http.Request)
 	// UpdateMyPreferences Đổi locale và múi giờ của người đang đăng nhập.
 	// (PUT /me/preferences)
 	UpdateMyPreferences(w http.ResponseWriter, r *http.Request)
+	// GetMyProfile Hồ sơ của người đang đăng nhập (định danh chỉ đọc, họ tên, số điện thoại liên hệ).
+	// (GET /me/profile)
+	GetMyProfile(w http.ResponseWriter, r *http.Request)
+	// UpdateMyProfile Đổi họ tên và số điện thoại liên hệ (null = xoá); số điện thoại không dùng để đăng nhập.
+	// (PUT /me/profile)
+	UpdateMyProfile(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -503,6 +580,20 @@ func (siw *ServerInterfaceWrapper) VerifyMfa(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ChangePassword operation middleware
+func (siw *ServerInterfaceWrapper) ChangePassword(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangePassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ForgotPassword operation middleware
 func (siw *ServerInterfaceWrapper) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 
@@ -641,6 +732,86 @@ func (siw *ServerInterfaceWrapper) UnlinkSocialLogin(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListMyAddresses operation middleware
+func (siw *ServerInterfaceWrapper) ListMyAddresses(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyAddresses(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddMyAddress operation middleware
+func (siw *ServerInterfaceWrapper) AddMyAddress(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddMyAddress(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveMyAddress operation middleware
+func (siw *ServerInterfaceWrapper) RemoveMyAddress(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "addressId" -------------
+	var addressId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "addressId", r.PathValue("addressId"), &addressId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "addressId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveMyAddress(w, r, addressId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMyAddress operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMyAddress(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "addressId" -------------
+	var addressId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "addressId", r.PathValue("addressId"), &addressId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "addressId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMyAddress(w, r, addressId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMyPreferences operation middleware
 func (siw *ServerInterfaceWrapper) GetMyPreferences(w http.ResponseWriter, r *http.Request) {
 
@@ -660,6 +831,34 @@ func (siw *ServerInterfaceWrapper) UpdateMyPreferences(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateMyPreferences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMyProfile operation middleware
+func (siw *ServerInterfaceWrapper) GetMyProfile(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyProfile(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMyProfile operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMyProfile(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMyProfile(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -812,6 +1011,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/admin/accounts/{accountId}/assignments/{role}/{scope}", wrapper.RevokeAssignment)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/preferences", wrapper.GetMyPreferences)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/preferences", wrapper.UpdateMyPreferences)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/profile", wrapper.GetMyProfile)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/profile", wrapper.UpdateMyProfile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/addresses", wrapper.ListMyAddresses)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/addresses", wrapper.AddMyAddress)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/addresses/{addressId}", wrapper.RemoveMyAddress)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/addresses/{addressId}", wrapper.UpdateMyAddress)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/password/change", wrapper.ChangePassword)
 
 	return m
 }
@@ -1215,6 +1421,39 @@ func (response VerifyMfadefaultApplicationProblemPlusJSONResponse) VisitVerifyMf
 	return err
 }
 
+type ChangePasswordRequestObject struct {
+	Body *ChangePasswordJSONRequestBody
+}
+
+type ChangePasswordResponseObject interface {
+	VisitChangePasswordResponse(w http.ResponseWriter) error
+}
+
+type ChangePassword204Response struct {
+}
+
+func (response ChangePassword204Response) VisitChangePasswordResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ChangePassworddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ChangePassworddefaultApplicationProblemPlusJSONResponse) VisitChangePasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ForgotPasswordRequestObject struct {
 	Body *ForgotPasswordJSONRequestBody
 }
@@ -1530,6 +1769,150 @@ func (response UnlinkSocialLogindefaultApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type ListMyAddressesRequestObject struct {
+}
+
+type ListMyAddressesResponseObject interface {
+	VisitListMyAddressesResponse(w http.ResponseWriter) error
+}
+
+type ListMyAddresses200JSONResponse []AddressDto
+
+func (response ListMyAddresses200JSONResponse) VisitListMyAddressesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyAddressesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListMyAddressesdefaultApplicationProblemPlusJSONResponse) VisitListMyAddressesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddMyAddressRequestObject struct {
+	Body *AddMyAddressJSONRequestBody
+}
+
+type AddMyAddressResponseObject interface {
+	VisitAddMyAddressResponse(w http.ResponseWriter) error
+}
+
+type AddMyAddress201JSONResponse AddressDto
+
+func (response AddMyAddress201JSONResponse) VisitAddMyAddressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddMyAddressdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AddMyAddressdefaultApplicationProblemPlusJSONResponse) VisitAddMyAddressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMyAddressRequestObject struct {
+	AddressId openapi_types.UUID `json:"addressId"`
+}
+
+type RemoveMyAddressResponseObject interface {
+	VisitRemoveMyAddressResponse(w http.ResponseWriter) error
+}
+
+type RemoveMyAddress204Response struct {
+}
+
+func (response RemoveMyAddress204Response) VisitRemoveMyAddressResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveMyAddressdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RemoveMyAddressdefaultApplicationProblemPlusJSONResponse) VisitRemoveMyAddressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyAddressRequestObject struct {
+	AddressId openapi_types.UUID `json:"addressId"`
+	Body      *UpdateMyAddressJSONRequestBody
+}
+
+type UpdateMyAddressResponseObject interface {
+	VisitUpdateMyAddressResponse(w http.ResponseWriter) error
+}
+
+type UpdateMyAddress204Response struct {
+}
+
+func (response UpdateMyAddress204Response) VisitUpdateMyAddressResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UpdateMyAddressdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateMyAddressdefaultApplicationProblemPlusJSONResponse) VisitUpdateMyAddressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMyPreferencesRequestObject struct {
 }
 
@@ -1601,6 +1984,77 @@ func (response UpdateMyPreferencesdefaultApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
+type GetMyProfileRequestObject struct {
+}
+
+type GetMyProfileResponseObject interface {
+	VisitGetMyProfileResponse(w http.ResponseWriter) error
+}
+
+type GetMyProfile200JSONResponse ProfileDto
+
+func (response GetMyProfile200JSONResponse) VisitGetMyProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyProfiledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetMyProfiledefaultApplicationProblemPlusJSONResponse) VisitGetMyProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyProfileRequestObject struct {
+	Body *UpdateMyProfileJSONRequestBody
+}
+
+type UpdateMyProfileResponseObject interface {
+	VisitUpdateMyProfileResponse(w http.ResponseWriter) error
+}
+
+type UpdateMyProfile204Response struct {
+}
+
+func (response UpdateMyProfile204Response) VisitUpdateMyProfileResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UpdateMyProfiledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateMyProfiledefaultApplicationProblemPlusJSONResponse) VisitUpdateMyProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetJwks Khoá công khai ES256 đang công bố (trước, hiện tại, kế tiếp) để service khác kiểm chữ ký access token.
@@ -1639,6 +2093,9 @@ type StrictServerInterface interface {
 	// VerifyMfa Yếu tố thứ hai hoặc xác thực lại; tài khoản lấy từ access token, phiên cũ (nếu gửi refresh token) bị thu hồi.
 	// (POST /auth/mfa/verify)
 	VerifyMfa(ctx context.Context, request VerifyMfaRequestObject) (VerifyMfaResponseObject, error)
+	// ChangePassword Đổi mật khẩu của người đang đăng nhập: cần mật khẩu hiện tại (sai nhiều lần bị khoá tạm), thu hồi mọi phiên khác, giữ phiên của refreshToken (phiên hiện tại do BFF giữ). Không dùng Idempotency-Key (lần sai phải được đếm).
+	// (POST /auth/password/change)
+	ChangePassword(ctx context.Context, request ChangePasswordRequestObject) (ChangePasswordResponseObject, error)
 	// ForgotPassword Gửi link đặt lại mật khẩu; 204 cả khi email không có tài khoản.
 	// (POST /auth/password/forgot)
 	ForgotPassword(ctx context.Context, request ForgotPasswordRequestObject) (ForgotPasswordResponseObject, error)
@@ -1666,12 +2123,30 @@ type StrictServerInterface interface {
 	// UnlinkSocialLogin Gỡ danh tính Google/Facebook (cần xác thực trong 5 phút, kèm mfa nếu đã bật; phải còn một cách đăng nhập).
 	// (DELETE /auth/social/{provider})
 	UnlinkSocialLogin(ctx context.Context, request UnlinkSocialLoginRequestObject) (UnlinkSocialLoginResponseObject, error)
+	// ListMyAddresses Sổ địa chỉ của người đang đăng nhập, mặc định đứng đầu rồi theo thứ tự thêm.
+	// (GET /me/addresses)
+	ListMyAddresses(ctx context.Context, request ListMyAddressesRequestObject) (ListMyAddressesResponseObject, error)
+	// AddMyAddress Thêm địa chỉ (tối đa 20; địa chỉ đầu tiên luôn là mặc định; isDefault = true bỏ mặc định cũ).
+	// (POST /me/addresses)
+	AddMyAddress(ctx context.Context, request AddMyAddressRequestObject) (AddMyAddressResponseObject, error)
+	// RemoveMyAddress Xoá địa chỉ của mình; địa chỉ không có hoặc của người khác trả 404.
+	// (DELETE /me/addresses/{addressId})
+	RemoveMyAddress(ctx context.Context, request RemoveMyAddressRequestObject) (RemoveMyAddressResponseObject, error)
+	// UpdateMyAddress Sửa địa chỉ của mình; địa chỉ không có hoặc của người khác trả 404.
+	// (PUT /me/addresses/{addressId})
+	UpdateMyAddress(ctx context.Context, request UpdateMyAddressRequestObject) (UpdateMyAddressResponseObject, error)
 	// GetMyPreferences Locale và múi giờ của người đang đăng nhập.
 	// (GET /me/preferences)
 	GetMyPreferences(ctx context.Context, request GetMyPreferencesRequestObject) (GetMyPreferencesResponseObject, error)
 	// UpdateMyPreferences Đổi locale và múi giờ của người đang đăng nhập.
 	// (PUT /me/preferences)
 	UpdateMyPreferences(ctx context.Context, request UpdateMyPreferencesRequestObject) (UpdateMyPreferencesResponseObject, error)
+	// GetMyProfile Hồ sơ của người đang đăng nhập (định danh chỉ đọc, họ tên, số điện thoại liên hệ).
+	// (GET /me/profile)
+	GetMyProfile(ctx context.Context, request GetMyProfileRequestObject) (GetMyProfileResponseObject, error)
+	// UpdateMyProfile Đổi họ tên và số điện thoại liên hệ (null = xoá); số điện thoại không dùng để đăng nhập.
+	// (PUT /me/profile)
+	UpdateMyProfile(ctx context.Context, request UpdateMyProfileRequestObject) (UpdateMyProfileResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -2059,6 +2534,37 @@ func (sh *strictHandler) VerifyMfa(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ChangePassword operation middleware
+func (sh *strictHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
+	var request ChangePasswordRequestObject
+
+	var body ChangePasswordJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChangePassword(ctx, request.(ChangePasswordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangePassword")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangePasswordResponseObject); ok {
+		if err := validResponse.VisitChangePasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ForgotPassword operation middleware
 func (sh *strictHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 	var request ForgotPasswordRequestObject
@@ -2333,6 +2839,120 @@ func (sh *strictHandler) UnlinkSocialLogin(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// ListMyAddresses operation middleware
+func (sh *strictHandler) ListMyAddresses(w http.ResponseWriter, r *http.Request) {
+	var request ListMyAddressesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMyAddresses(ctx, request.(ListMyAddressesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyAddresses")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyAddressesResponseObject); ok {
+		if err := validResponse.VisitListMyAddressesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddMyAddress operation middleware
+func (sh *strictHandler) AddMyAddress(w http.ResponseWriter, r *http.Request) {
+	var request AddMyAddressRequestObject
+
+	var body AddMyAddressJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddMyAddress(ctx, request.(AddMyAddressRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddMyAddress")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddMyAddressResponseObject); ok {
+		if err := validResponse.VisitAddMyAddressResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveMyAddress operation middleware
+func (sh *strictHandler) RemoveMyAddress(w http.ResponseWriter, r *http.Request, addressId openapi_types.UUID) {
+	var request RemoveMyAddressRequestObject
+
+	request.AddressId = addressId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveMyAddress(ctx, request.(RemoveMyAddressRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveMyAddress")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveMyAddressResponseObject); ok {
+		if err := validResponse.VisitRemoveMyAddressResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateMyAddress operation middleware
+func (sh *strictHandler) UpdateMyAddress(w http.ResponseWriter, r *http.Request, addressId openapi_types.UUID) {
+	var request UpdateMyAddressRequestObject
+
+	request.AddressId = addressId
+
+	var body UpdateMyAddressJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateMyAddress(ctx, request.(UpdateMyAddressRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateMyAddress")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateMyAddressResponseObject); ok {
+		if err := validResponse.VisitUpdateMyAddressResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetMyPreferences operation middleware
 func (sh *strictHandler) GetMyPreferences(w http.ResponseWriter, r *http.Request) {
 	var request GetMyPreferencesRequestObject
@@ -2388,55 +3008,122 @@ func (sh *strictHandler) UpdateMyPreferences(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// GetMyProfile operation middleware
+func (sh *strictHandler) GetMyProfile(w http.ResponseWriter, r *http.Request) {
+	var request GetMyProfileRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMyProfile(ctx, request.(GetMyProfileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyProfile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyProfileResponseObject); ok {
+		if err := validResponse.VisitGetMyProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateMyProfile operation middleware
+func (sh *strictHandler) UpdateMyProfile(w http.ResponseWriter, r *http.Request) {
+	var request UpdateMyProfileRequestObject
+
+	var body UpdateMyProfileJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateMyProfile(ctx, request.(UpdateMyProfileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateMyProfile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateMyProfileResponseObject); ok {
+		if err := validResponse.VisitUpdateMyProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"PDDH/5e20EuXN0n5v/F5n8H24N8DAA==",
+	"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",
+	"479LXbSlxxu4/Ne45X9we/C/AQA=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
