@@ -1,4 +1,4 @@
--- Chuỗi khung shop (header: tìm kiếm, giao diện, ngôn ngữ, tiền tệ, menu tài khoản; điều hướng dưới, footer) và trang chủ khối hộp (#519); vi + en, đã xuất bản. Không ghi đè bản đã sửa
+-- Chuỗi khung shop (header: tìm kiếm, giao diện, ngôn ngữ, tiền tệ, menu tài khoản; điều hướng dưới, footer có thanh toán và vận chuyển) và trang chủ khối hộp (#519); vi + en, đã xuất bản. Không ghi đè bản đã sửa
 -- qua trang Bản dịch (kể cả home.title/home.tagline/home.languages có từ trước). Bản tiếng Việt khớp mặc định trong
 -- apps/shop/src/lib/store-copy.ts (store-copy.test.ts kiểm).
 INSERT INTO ui_message (id, namespace, key, locale_code, draft_text, published_text, published_at) VALUES
@@ -74,6 +74,14 @@ INSERT INTO ui_message (id, namespace, key, locale_code, draft_text, published_t
   (uuidv7(), 'shop', 'shell.currency.USD', 'en', 'US dollar', 'US dollar', now()),
   (uuidv7(), 'shop', 'shell.currency.EUR', 'vi', 'Euro', 'Euro', now()),
   (uuidv7(), 'shop', 'shell.currency.EUR', 'en', 'Euro', 'Euro', now()),
+  (uuidv7(), 'shop', 'shell.payment', 'vi', 'Thanh toán', 'Thanh toán', now()),
+  (uuidv7(), 'shop', 'shell.payment', 'en', 'Payment', 'Payment', now()),
+  (uuidv7(), 'shop', 'shell.payment.vietqr', 'vi', 'Chuyển khoản VietQR', 'Chuyển khoản VietQR', now()),
+  (uuidv7(), 'shop', 'shell.payment.vietqr', 'en', 'VietQR bank transfer', 'VietQR bank transfer', now()),
+  (uuidv7(), 'shop', 'shell.payment.cod', 'vi', 'Thanh toán khi nhận hàng (COD)', 'Thanh toán khi nhận hàng (COD)', now()),
+  (uuidv7(), 'shop', 'shell.payment.cod', 'en', 'Cash on delivery (COD)', 'Cash on delivery (COD)', now()),
+  (uuidv7(), 'shop', 'shell.shipping', 'vi', 'Vận chuyển', 'Vận chuyển', now()),
+  (uuidv7(), 'shop', 'shell.shipping', 'en', 'Shipping', 'Shipping', now()),
   (uuidv7(), 'shop', 'shell.footer.tagline', 'vi', 'Đồ in 3D trong những chiếc hộp nhỏ.', 'Đồ in 3D trong những chiếc hộp nhỏ.', now()),
   (uuidv7(), 'shop', 'shell.footer.tagline', 'en', '3D prints in little boxes.', '3D prints in little boxes.', now()),
   (uuidv7(), 'shop', 'shell.footer.links', 'vi', 'Liên kết cửa hàng', 'Liên kết cửa hàng', now()),

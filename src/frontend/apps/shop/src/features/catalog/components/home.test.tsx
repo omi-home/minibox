@@ -61,6 +61,8 @@ test("ac250_3 khung: header từ tablet 3 mục có Blog (logo thay Trang chủ,
   const footer = screen.getByRole("contentinfo");
   expect(within(footer).getByRole("link", { name: "Đồ chơi" })).toBeTruthy();
   expect(within(footer).getByRole("link", { name: "Điều khoản" }).getAttribute("href")).toBe("/en/dieu-khoan");
+  expect(within(footer).getByRole("heading", { name: "Thanh toán" }).nextElementSibling?.textContent).toBe("Chuyển khoản VietQRThanh toán khi nhận hàng (COD)");
+  expect(within(footer).getByRole("heading", { name: "Vận chuyển" }).nextElementSibling?.textContent).toBe("GHNGHTK");
   const languages = within(footer).getByRole("navigation", { name: "Languages" });
   expect(within(languages).getByRole("link", { name: "Tiếng Việt" }).getAttribute("href")).toBe("/");
   expect(within(languages).getByRole("link", { name: "English" }).getAttribute("aria-current")).toBe("page");
