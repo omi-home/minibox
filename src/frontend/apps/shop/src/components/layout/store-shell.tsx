@@ -16,20 +16,38 @@ export type StoreSection = "home" | "categories" | "collections" | "blog" | "acc
 /** Số danh mục/bộ sưu tập tối đa liệt kê ở footer. */
 const FOOTER_LINKS = 6;
 
+/** Một ô đối tác ở footer: `logo` là file trong `public/brand/partners/` (vắng thì hiện tên + icon), `label` là tên đầy đủ đọc được. */
+type Partner = { name: string; label: string; logo?: string; icon?: ReactNode };
+
+/**
+ * Phương thức thanh toán (BRD §8: chuyển khoản VietQR, COD); `label` là key chuỗi.
+ *
+ * @remarks ponytail: chưa có file logo chính thức của VietQR; gắn `logo` khi có file trong `public/brand/partners/`.
+ */
+const PAYMENTS: (Omit<Partner, "label"> & { label: StoreTextKey })[] = [
+  { name: "VietQR", label: "shell.payment.vietqr", icon: <QrCodeIcon /> },
+  { name: "COD", label: "shell.payment.cod", icon: <HandCoinsIcon /> },
+];
+
 /**
  * Hãng giao hàng Minibox dùng (BRD §9: Minibox chọn hãng theo khả dụng); tên thương hiệu không dịch.
  *
- * @remarks Thêm SPX khi tài khoản được cấp quyền (OPEN-05).
+ * @remarks Thêm SPX khi tài khoản được cấp quyền (OPEN-05). ponytail: chưa có file logo chính thức; gắn `logo` khi có.
  */
-const CARRIERS = ["GHN", "GHTK"];
+const CARRIERS: Partner[] = [
+  { name: "GHN", label: "Giao Hàng Nhanh", icon: <TruckIcon /> },
+  { name: "GHTK", label: "Giao Hàng Tiết Kiệm", icon: <TruckIcon /> },
+];
+
+const footerHeading = "font-display text-xs font-semibold tracking-wide text-foreground uppercase";
 
 const footerLink = "inline-flex min-h-11 items-center rounded-box text-foreground underline-offset-4 hover:underline sm:min-h-0 sm:py-1";
 
 /**
  * Khung trang cửa hàng cho khách: `ShopShell` của design system với chuỗi theo locale; header có tìm kiếm, giao diện, ngôn ngữ,
  * tiền tệ, giỏ, avatar tài khoản (xem {@link ShopFrame}); 4 mục điều hướng dưới trên mobile (header từ tablet bỏ Trang chủ vì logo đã dẫn về,
- * và Tài khoản vì đã có avatar); footer gồm danh mục, bộ sưu tập, thông tin, chuyển ngôn ngữ
- * và hàng phương thức thanh toán, hãng vận chuyển.
+ * và Tài khoản vì đã có avatar); footer một hàng cột (danh mục, bộ sưu tập, thông tin, ngôn ngữ,
+ * ô logo phương thức thanh toán và hãng vận chuyển).
  *
  * @param props - `locale` của trang; `current` là mục điều hướng đang mở; `children` là nội dung trang.
  * @returns Khung trang.
@@ -60,72 +78,71 @@ export const StoreShell = async ({ locale, current, children }: { locale: string
     { title: t("shell.info"), links: info.map((link) => ({ ...link, id: link.href })) },
   ].filter((column) => column.links.length > 0);
   const services = [
-    {
-      title: t("shell.payment"),
-      items: [
-        { label: t("shell.payment.vietqr"), icon: <QrCodeIcon /> },
-        { label: t("shell.payment.cod"), icon: <HandCoinsIcon /> },
-      ],
-    },
-    { title: t("shell.shipping"), items: CARRIERS.map((label) => ({ label, icon: <TruckIcon /> })) },
+    { title: t("shell.payment"), items: PAYMENTS.map((partner) => ({ ...partner, label: t(partner.label) })) },
+    { title: t("shell.shipping"), items: CARRIERS },
   ];
   const footer = (
-    <>
-      <div className="grid gap-8 sm:grid-cols-3 lg:grid-cols-5">
-        <div className="flex flex-col gap-3">
-          <Logo className="text-base" title="Minibox" />
-          <p className="max-w-xs">{t("shell.footer.tagline")}</p>
-        </div>
-        {columns.length > 0 && (
-          <nav aria-label={t("shell.footer.links")} className="contents">
-            {columns.map((column) => (
-              <div key={column.title} className="flex flex-col gap-2">
-                <h2 className="font-display text-sm font-semibold text-foreground">{column.title}</h2>
-                <ul className="flex flex-col">
-                  {column.links.slice(0, FOOTER_LINKS).map((link) => (
-                    <li key={link.id}>
-                      <Link href={link.href} className={footerLink}>
-                        {link.label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </nav>
-        )}
-        <nav aria-label={t("home.languages")} className="flex flex-col gap-2">
-          <h2 className="font-display text-sm font-semibold text-foreground">{t("home.languages")}</h2>
-          <ul className="flex flex-wrap gap-x-4 sm:flex-col">
-            {locales.map((l) => (
-              <li key={l.code}>
-                <Link href={localePath(l.code, "/")} hrefLang={l.code} lang={l.code} aria-current={l.code === locale ? "page" : undefined} className={footerLink}>
-                  {l.name}
-                </Link>
+    <div className="grid grid-cols-2 gap-x-6 gap-y-8 text-xs sm:grid-cols-4 lg:grid-cols-7">
+      <div className="col-span-2 flex flex-col gap-3 sm:col-span-4 lg:col-span-1">
+        <Logo className="text-sm" title="Minibox" />
+        <p className="max-w-xs leading-relaxed">{t("shell.footer.tagline")}</p>
+      </div>
+      {columns.length > 0 && (
+        <nav aria-label={t("shell.footer.links")} className="contents">
+          {columns.map((column) => (
+            <div key={column.title} className="flex min-w-0 flex-col gap-2">
+              <h2 className={footerHeading}>{column.title}</h2>
+              <ul className="flex flex-col">
+                {column.links.slice(0, FOOTER_LINKS).map((link) => (
+                  <li key={link.id}>
+                    <Link href={link.href} className={footerLink}>
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
+      )}
+      <nav aria-label={t("home.languages")} className="flex flex-col gap-2">
+        <h2 className={footerHeading}>{t("home.languages")}</h2>
+        <ul className="flex flex-col">
+          {locales.map((l) => (
+            <li key={l.code}>
+              <Link href={localePath(l.code, "/")} hrefLang={l.code} lang={l.code} aria-current={l.code === locale ? "page" : undefined} className={footerLink}>
+                {l.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      {services.map((service) => (
+        <div key={service.title} className="flex flex-col gap-2">
+          <h2 className={footerHeading}>{service.title}</h2>
+          <ul className="grid grid-cols-2 gap-1.5">
+            {service.items.map((item) => (
+              <li
+                key={item.name}
+                title={item.label}
+                className="chamfer-sm flex h-8 items-center justify-center gap-1 rounded-sm border border-border bg-brand-foreground px-1.5 font-semibold text-brand [&_svg]:size-3.5"
+              >
+                {item.logo ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- logo SVG nhỏ, không cần tối ưu ảnh.
+                  <img src={item.logo} alt={item.label} className="max-h-5 max-w-full object-contain" />
+                ) : (
+                  <>
+                    {item.icon && <span aria-hidden>{item.icon}</span>}
+                    <span aria-hidden>{item.name}</span>
+                    <span className="sr-only">{item.label}</span>
+                  </>
+                )}
               </li>
             ))}
           </ul>
-        </nav>
-      </div>
-      <div className="mt-8 flex flex-col gap-5 border-t border-border pt-6 sm:flex-row sm:gap-10">
-        {services.map((service) => (
-          <div key={service.title} className="flex flex-col gap-2">
-            <h2 className="font-display text-sm font-semibold text-foreground">{service.title}</h2>
-            <ul className="flex flex-wrap gap-2">
-              {service.items.map((item) => (
-                <li
-                  key={item.label}
-                  className="chamfer-sm flex h-8 items-center gap-1.5 rounded-sm border border-border bg-surface px-2.5 text-xs font-medium text-foreground [&_svg]:size-4 [&_svg]:text-muted"
-                >
-                  <span aria-hidden>{item.icon}</span>
-                  {item.label}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
-    </>
+        </div>
+      ))}
+    </div>
   );
   return (
     <ShopFrame
