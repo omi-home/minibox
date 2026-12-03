@@ -42,26 +42,43 @@
 }
 @layer components {
   /*
-   * Ưu đãi quay quanh box trên quỹ đạo elip: vòng (ul) ép dẹt rồi xoay; mỗi ô đặt ở góc --a, bán kính --r; lớp counter xoay ngược
-   * và giãn lại để chip luôn đứng thẳng, không méo. Nắp chưa mở: chip nằm ở tâm, thu nhỏ, ẩn; mở nắp thì bay ra quỹ đạo.
+   * Ưu đãi quay quanh box như vệ tinh quanh mặt trời (#663): quỹ đạo tròn bán kính --r có vòng nét đứt; vòng (ul) xoay tuyến tính
+   * nên tốc độ góc đều; mỗi ô đặt ở góc --a cách đều nhau; lớp counter xoay ngược để chip luôn đứng thẳng. Nắp chưa mở: chip nằm ở
+   * tâm, thu nhỏ, ẩn, vòng quỹ đạo ẩn; mở nắp thì vòng hiện và chip bay ra. Giảm chuyển động: quỹ đạo đứng yên (theme.css).
    */
-  .perk-orbit {
-    --r: 6.75rem;
-    animation: perk-orbit 36s linear infinite;
+  .perk-system {
+    --r: 6rem;
   }
   @media (width >= 64rem) {
-    .perk-orbit { --r: min(12rem, 14vw); }
+    .perk-system { --r: min(12.5rem, 15vw); }
+  }
+  .perk-ring {
+    width: calc(var(--r) * 2);
+    height: calc(var(--r) * 2);
+    translate: -50% -50%;
+    transition: opacity 900ms var(--ease-out-box), scale 1400ms var(--ease-out-box);
+  }
+  .perk-system[data-open="false"] .perk-ring {
+    opacity: 0;
+    scale: 0.2;
+  }
+  .perk-orbit {
+    animation: perk-orbit 40s linear infinite;
   }
   .perk-slot {
     transform: rotate(var(--a)) translateX(var(--r)) rotate(calc(var(--a) * -1));
     transition: transform 1400ms var(--ease-out-box), opacity 600ms var(--ease-out-box);
   }
-  .perk-orbit[data-open="false"] .perk-slot {
+  .perk-system[data-open="false"] .perk-slot {
     opacity: 0;
     transform: rotate(var(--a)) translateX(0) rotate(calc(var(--a) * -1)) scale(0.2);
   }
+  /* Xoay ngược quanh đúng điểm trên quỹ đạo (góc trên trái của ô), không quanh tâm chip: tâm chip mặc định lệch nửa cỡ chip nên
+     chip rộng hẹp khác nhau sẽ lắc vòng phụ, quay không đều. */
   .perk-counter {
-    animation: perk-counter 36s linear infinite;
+    transform-origin: 0 0;
+    transform: translate(-50%, -50%);
+    animation: perk-counter 40s linear infinite;
   }
   .print-sparkle {
     transform-box: fill-box;
@@ -69,12 +86,11 @@
     animation: sparkle 1.6s ease-in-out infinite;
   }
   @keyframes perk-orbit {
-    from { transform: scaleY(0.42) rotate(0deg); }
-    to { transform: scaleY(0.42) rotate(360deg); }
+    to { transform: rotate(360deg); }
   }
   @keyframes perk-counter {
-    from { transform: rotate(0deg) scaleY(2.381) translate(-50%, -50%); }
-    to { transform: rotate(-360deg) scaleY(2.381) translate(-50%, -50%); }
+    from { transform: rotate(0deg) translate(-50%, -50%); }
+    to { transform: rotate(-360deg) translate(-50%, -50%); }
   }
   @keyframes sparkle {
     0%, 100% { opacity: 0; transform: scale(0.3); }

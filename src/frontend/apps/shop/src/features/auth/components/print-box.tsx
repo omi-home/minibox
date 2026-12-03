@@ -3,10 +3,13 @@
 // bay ra quay quanh box, rồi tiêu đề, ô nhập, nút lần lượt bay từ miệng box vào thẻ form (useFlyOut). Đăng ký: mỗi bước điền mở
 // khoá một ưu đãi. Chỉ transform/opacity; giảm chuyển động thì hiện ngay trạng thái cuối, quỹ đạo đứng yên.
 import { CheckCircleIcon, CoinsIcon, CubeIcon, HeartIcon, LockSimpleIcon, PackageIcon } from "@phosphor-icons/react";
+import { cubeGeometry } from "@minibox/ui";
 import { createContext, type CSSProperties, type ReactNode, type RefObject, useCallback, useContext, useEffect, useId, useMemo, useState } from "react";
 import { type AuthTextKey, useAuthText } from "./auth-text";
 
 const LAYERS = 12;
+// Hình khối chung với logo và favicon ở @minibox/ui `cubeGeometry` (cạnh S = 10, góc 30°, nắp dày 1.1); ở đây chỉ tính phần in
+// dở theo độ cao `h` và nét viền.
 const K = Math.sqrt(3) / 2;
 const S = 10;
 const LID = 1.1;
@@ -109,7 +112,8 @@ const Box3D = ({ progress, open, className }: Pick<PrintState, "progress" | "ope
   const h = printed / LAYERS;
   const lines = Array.from({ length: printed }, (_, i) => (i + 1) / LAYERS).filter((v) => v < h);
   return (
-    <svg viewBox="-12 -21 24 34" className={className} aria-hidden strokeLinejoin="round" data-print-source>
+    // Khung cân quanh thân box (tâm y ≈ -0.5) để quỹ đạo ưu đãi, đặt giữa khung, quay đúng quanh box.
+    <svg viewBox="-12 -17.5 24 34" className={className} aria-hidden strokeLinejoin="round" data-print-source>
       <defs>
         <linearGradient id={`${id}l`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" style={{ stopColor: "var(--color-primary)" }} />
@@ -130,9 +134,9 @@ const Box3D = ({ progress, open, className }: Pick<PrintState, "progress" | "ope
       {/* lòng box: vách sau và đáy, lộ ra khi nắp mở */}
       {done && (
         <g>
-          <polygon points={rhombus(1)} fill="var(--shade)" fillOpacity={0.55} />
-          <polygon points={`${-K * S},${-S / 2} 0,${-S} 0,${-S + 4} ${-K * S},${-S / 2 + 4}`} fill="var(--color-primary)" fillOpacity={0.55} />
-          <polygon points={`0,${-S} ${K * S},${-S / 2} ${K * S},${-S / 2 + 4} 0,${-S + 4}`} fill="var(--shade)" fillOpacity={0.35} />
+          <polygon points={cubeGeometry.hollow} fill="var(--shade)" fillOpacity={0.55} />
+          <polygon points={cubeGeometry.wallLeft} fill="var(--color-primary)" fillOpacity={0.55} />
+          <polygon points={cubeGeometry.wallRight} fill="var(--shade)" fillOpacity={0.35} />
         </g>
       )}
 
@@ -188,10 +192,11 @@ const Box3D = ({ progress, open, className }: Pick<PrintState, "progress" | "ope
         </g>
       )}
 
-      {/* chữ M dập nổi trên mặt trái khi in xong */}
+      {/* chữ M dập nổi trên mặt phải khi in xong */}
       {done && (
         <polyline
-          points={[onLeft(0.26, 0.74), onLeft(0.26, 0.3), onLeft(0.5, 0.56), onLeft(0.74, 0.3), onLeft(0.74, 0.74)].join(" ")}
+          data-face="mark"
+          points={cubeGeometry.mark}
           fill="none"
           stroke="var(--color-primary-foreground)"
           strokeOpacity={0.85}
@@ -220,12 +225,12 @@ const Box3D = ({ progress, open, className }: Pick<PrintState, "progress" | "ope
       {/* nắp dày: mặt trên + hai mép, băng keo hổ phách; bật quanh cạnh sau */}
       {done && (
         <g className={open ? "print-lid print-lid-open" : "print-lid"}>
-          <polygon points={`${-K * S},${-S / 2 - LID} 0,${-LID} 0,0 ${-K * S},${-S / 2}`} fill="var(--color-primary)" />
-          <polygon points={`0,${-LID} ${K * S},${-S / 2 - LID} ${K * S},${-S / 2} 0,0`} fill="var(--color-primary)" />
-          <polygon points={`0,${-LID} ${K * S},${-S / 2 - LID} ${K * S},${-S / 2} 0,0`} fill="var(--shade)" fillOpacity={0.35} />
-          <polygon points={rhombus(1, LID)} fill="var(--color-primary)" />
-          <polygon points={rhombus(1, LID)} fill="var(--color-primary-foreground)" fillOpacity={0.12} />
-          <polyline points={`${(-K * S) / 2},${(-S * 3) / 4 - LID} ${(K * S) / 2},${-S / 4 - LID} ${(K * S) / 2},${-S / 4}`} fill="none" stroke="var(--color-highlight)" strokeWidth={1.3} />
+          <polygon points={cubeGeometry.lidLeft} fill="var(--color-primary)" />
+          <polygon points={cubeGeometry.lidRight} fill="var(--color-primary)" />
+          <polygon points={cubeGeometry.lidRight} fill="var(--shade)" fillOpacity={0.35} />
+          <polygon points={cubeGeometry.lidTop} fill="var(--color-primary)" />
+          <polygon points={cubeGeometry.lidTop} fill="var(--color-primary-foreground)" fillOpacity={0.12} />
+          <polyline points={cubeGeometry.tape} fill="none" stroke="var(--color-highlight)" strokeWidth={1.3} />
           <polyline points={`${-K * S},${-S / 2 - LID} 0,${-S - LID} ${K * S},${-S / 2 - LID}`} fill="none" stroke="var(--color-primary-foreground)" strokeOpacity={0.4} strokeWidth={0.15} />
         </g>
       )}
@@ -243,33 +248,39 @@ const PERKS: { icon: typeof CoinsIcon; key: AuthTextKey }[] = [
 /** Số ưu đãi tài khoản. */
 export const PERK_COUNT = PERKS.length;
 
-/** Ưu đãi bay quanh box trên quỹ đạo elip (dưới 1024px chỉ hiện icon); khoá thì mờ có ổ khoá, mở khoá thì bật sáng. */
+/**
+ * Ưu đãi quay quanh box như vệ tinh: quỹ đạo tròn nét đứt, tốc độ góc đều, cách đều nhau 360°/số ưu đãi (dưới 1024px chỉ hiện
+ * icon); khoá thì mờ có ổ khoá, mở khoá thì bật sáng.
+ */
 const Orbit = ({ unlocked, open }: { unlocked: number; open: boolean }) => {
   const t = useAuthText();
   return (
-    <ul aria-label={t("auth.perk.title")} data-open={open} className="perk-orbit pointer-events-none absolute inset-0">
-      {PERKS.map(({ icon: Icon, key }, i) => {
-        const on = i < unlocked;
-        return (
-          <li key={key} className="perk-slot absolute top-1/2 left-1/2" style={{ "--a": `${i * 90 + 20}deg`, transitionDelay: `${i * 180}ms` } as CSSProperties}>
-            <div className="perk-counter">
-              <div
-                key={String(on)}
-                style={{ animationDelay: `${i * 160}ms` }}
-                className={`perk-chip pointer-events-auto flex items-center gap-2 rounded-full border px-2 py-2 text-xs font-medium shadow-box-2 lg:max-w-48 lg:px-3 ${
-                  on ? "animate-pop border-primary/40 bg-surface text-foreground" : "border-dashed border-border-strong bg-surface-sunken/90 text-muted"
-                }`}
-              >
-                <Icon aria-hidden weight="duotone" className={`size-5 shrink-0 ${on ? "text-primary" : ""}`} />
-                <span className="sr-only lg:not-sr-only">{t(key)}</span>
-                {on ? <CheckCircleIcon aria-hidden weight="fill" className="hidden size-4 text-primary lg:block" /> : <LockSimpleIcon aria-hidden className="hidden size-4 lg:block" />}
-                <span className="sr-only">{on ? t("auth.perk.unlocked") : t("auth.perk.locked")}</span>
+    <div data-open={open} className="perk-system pointer-events-none absolute inset-0">
+      <div aria-hidden className="perk-ring absolute top-1/2 left-1/2 rounded-full border border-dashed border-primary/35" />
+      <ul aria-label={t("auth.perk.title")} className="perk-orbit absolute inset-0">
+        {PERKS.map(({ icon: Icon, key }, i) => {
+          const on = i < unlocked;
+          return (
+            <li key={key} className="perk-slot absolute top-1/2 left-1/2" style={{ "--a": `${(i * 360) / PERKS.length - 90}deg`, transitionDelay: `${i * 180}ms` } as CSSProperties}>
+              <div className="perk-counter">
+                <div
+                  key={String(on)}
+                  style={{ animationDelay: `${i * 160}ms` }}
+                  className={`perk-chip pointer-events-auto flex items-center gap-2 rounded-full border px-2 py-2 text-xs font-medium shadow-box-2 lg:max-w-48 lg:px-3 ${
+                    on ? "animate-pop border-primary/40 bg-surface text-foreground" : "border-dashed border-border-strong bg-surface-sunken/90 text-muted"
+                  }`}
+                >
+                  <Icon aria-hidden weight="duotone" className={`size-5 shrink-0 ${on ? "text-primary" : ""}`} />
+                  <span className="sr-only lg:not-sr-only">{t(key)}</span>
+                  {on ? <CheckCircleIcon aria-hidden weight="fill" className="hidden size-4 text-primary lg:block" /> : <LockSimpleIcon aria-hidden className="hidden size-4 lg:block" />}
+                  <span className="sr-only">{on ? t("auth.perk.unlocked") : t("auth.perk.locked")}</span>
+                </div>
               </div>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 };
 

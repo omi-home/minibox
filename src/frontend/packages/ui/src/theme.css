@@ -236,75 +236,40 @@
 
 @layer components {
   /*
-   * Logo: khối lập phương 3D cạnh 1.15em, chữ M trên bốn mặt bên, xoay từng nấc 90° rồi dừng đọc (như tay xoay hộp).
-   * Màu theo --cube-face (mặt) và --cube-ink (chữ); trên nền màu chính thì đảo hai biến này.
+   * Logo (#663): khối hộp isometric chữ M trên mặt phải, cùng hình hộp in ở màn đăng nhập shop (SVG trong brand.tsx). Mặt trái màu
+   * chính, mặt phải tối hơn, nắp sáng hơn dán băng keo hổ phách, vân lớp in ngang hai mặt bên. Khi tải, thân khối được in dựng từ
+   * dưới lên theo từng lớp (steps) rồi nắp đậy lại. Màu theo --cube-face (mặt) và --cube-ink (chữ, vân); trên nền màu chính thì đảo.
    */
   .logo-cube {
     --cube-face: var(--color-primary);
     --cube-ink: var(--color-primary-foreground);
-    --cube-layer: color-mix(in oklab, var(--cube-ink) 11%, transparent);
-    width: 1.15em;
-    height: 1.15em;
+    display: inline-block;
     flex-shrink: 0;
-    /* Khối xoay chìa ra ngoài hộp của nó: chừa lề để không đè chữ bên cạnh. */
-    margin-inline: 0.18em 0.22em;
-    perspective: 9em;
+    /* Chữ M trên mặt phải cao xấp xỉ chữ "inibox" bên cạnh (#663). */
+    height: 1.7em;
+    margin-inline: 0.02em 0;
   }
-  /* Xoay bắt đầu sau khi khối in xong. */
-  .logo-cube > span {
-    position: relative;
+  .logo-cube svg {
     display: block;
-    width: 100%;
+    width: auto;
     height: 100%;
-    transform-style: preserve-3d;
-    transform: rotateX(-16deg) rotateY(-28deg);
-    will-change: transform;
-    /* Mỗi nấc xoay tăng tốc rồi giảm tốc đều (ease-in-out) để chuyển động mềm, không giật. */
-    animation: logo-turn 10s cubic-bezier(0.65, 0, 0.35, 1) 1.9s infinite;
+    overflow: visible;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    /* Chỉ giữ clip khi đang in (backwards): in xong bỏ clip để hoa giấy bay ra ngoài khung khối. */
+    animation: logo-print 1.4s steps(12, end) backwards;
   }
-  /*
-   * Liên tưởng in 3D: mặt bên có vân lớp in ngang (FDM), mặt trên là lưới infill chéo. Khi tải, bốn mặt bên được "in" dựng từ
-   * dưới lên theo từng lớp (steps), rồi mặt trên đậy lại như lớp cuối cùng. Đổ sáng chuyển dần trên mỗi mặt, góc bo rất nhẹ và
-   * viền trong suốt (khử răng cưa cạnh khi xoay 3D) cho khối mượt.
-   */
-  .logo-cube i {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    border-radius: 0.06em;
-    background-color: var(--cube-face);
-    background-image:
-      linear-gradient(155deg, color-mix(in oklab, var(--color-white) 22%, transparent), transparent 55%, color-mix(in oklab, var(--color-black) 14%, transparent)),
-      repeating-linear-gradient(to bottom, transparent 0 0.045em, var(--cube-layer) 0.065em, transparent 0.085em);
-    color: var(--cube-ink);
-    box-shadow: inset 0 0 0 0.03em color-mix(in oklab, var(--cube-face) 70%, var(--color-white));
-    outline: 1px solid transparent;
-    backface-visibility: hidden;
-    font: normal 700 1em/1 var(--font-display);
-    animation: logo-print 1.4s steps(24, end) both;
-  }
-  .logo-cube i::before {
-    content: "M";
-    font-size: 0.82em;
-    letter-spacing: -0.04em;
-  }
-  .logo-cube [data-face="front"] { transform: translateZ(0.575em); }
-  .logo-cube [data-face="right"] { transform: rotateY(90deg) translateZ(0.575em); background-color: color-mix(in oklab, var(--cube-face) 80%, var(--color-black)); }
-  .logo-cube [data-face="back"] { transform: rotateY(180deg) translateZ(0.575em); }
-  .logo-cube [data-face="left"] { transform: rotateY(-90deg) translateZ(0.575em); background-color: color-mix(in oklab, var(--cube-face) 80%, var(--color-black)); }
-  .logo-cube [data-face="top"] {
-    transform: rotateX(90deg) translateZ(0.575em);
-    background-color: color-mix(in oklab, var(--cube-face) 55%, var(--color-white));
-    background-image:
-      repeating-linear-gradient(45deg, transparent 0 0.15em, var(--cube-layer) 0.17em, transparent 0.19em),
-      repeating-linear-gradient(-45deg, transparent 0 0.15em, var(--cube-layer) 0.17em, transparent 0.19em);
-    animation: logo-cap 0.35s ease-out 1.4s both;
-  }
-  .logo-cube [data-face="bottom"] { transform: rotateX(-90deg) translateZ(0.575em); animation: none; }
-  .logo-cube [data-face="top"]::before,
-  .logo-cube [data-face="bottom"]::before {
-    content: none;
+  .logo-cube [data-face="left"] { fill: var(--cube-face); }
+  .logo-cube [data-face="right"] { fill: color-mix(in oklab, var(--cube-face) 74%, var(--color-black)); }
+  .logo-cube [data-face="layers"] { fill: none; stroke: var(--cube-ink); stroke-opacity: 0.16; stroke-width: 0.35; }
+  .logo-cube [data-face="mark"] { fill: none; stroke: var(--cube-ink); stroke-width: 1.5; }
+  .logo-cube [data-face="lid-left"] { fill: color-mix(in oklab, var(--cube-face) 92%, var(--color-black)); }
+  .logo-cube [data-face="lid-right"] { fill: color-mix(in oklab, var(--cube-face) 66%, var(--color-black)); }
+  .logo-cube [data-face="lid-top"] { fill: color-mix(in oklab, var(--cube-face) 86%, var(--cube-ink)); }
+  .logo-cube [data-face="tape"] { fill: none; stroke: var(--color-highlight); stroke-width: 1.4; stroke-linecap: butt; }
+  .logo-cube [data-face^="lid"],
+  .logo-cube [data-face="tape"] {
+    animation: logo-cap 0.35s var(--ease-out-box) 1.4s both;
   }
   @keyframes logo-print {
     from { clip-path: inset(100% 0 0 0); }
@@ -313,17 +278,60 @@
   @keyframes logo-cap {
     from { opacity: 0; }
   }
-  @keyframes logo-turn {
-    0%, 15% { transform: rotateX(-16deg) rotateY(-28deg); }
-    25%, 40% { transform: rotateX(-16deg) rotateY(-118deg); }
-    50%, 65% { transform: rotateX(-16deg) rotateY(-208deg); }
-    75%, 90% { transform: rotateX(-16deg) rotateY(-298deg); }
-    100% { transform: rotateX(-16deg) rotateY(-388deg); }
+  /*
+   * Mở hộp tung hoa (lặp mỗi 6s sau khi in xong): nắp bật quanh cạnh sau như hộp in ở màn đăng nhập, 8 mảnh hoa giấy nằm sẵn trong
+   * miệng hộp bắn lên thành hình quạt rồi rơi mờ dần, nắp đậy lại. Giảm chuyển động: khối đứng yên đậy nắp, không có hoa.
+   */
+  .logo-cube [data-part="lid"] {
+    transform-box: fill-box;
+    transform-origin: 50% 0%;
+    animation: logo-lid 6s var(--ease-out-box) 2s infinite;
+  }
+  /* Lòng hộp chỉ hiện trong lúc nắp mở (cùng nhịp logo-lid); đậy nắp thì ẩn để viền miệng không lấn ra mặt bên. */
+  .logo-cube [data-part="inside"] {
+    opacity: 0;
+    animation: logo-inside 6s linear 2s infinite;
+  }
+  .logo-cube [data-face="hollow"] { fill: color-mix(in oklab, var(--cube-face) 28%, var(--color-black)); }
+  .logo-cube [data-face="wall-left"] { fill: color-mix(in oklab, var(--cube-face) 58%, var(--color-black)); }
+  .logo-cube [data-face="wall-right"] { fill: color-mix(in oklab, var(--cube-face) 44%, var(--color-black)); }
+  .logo-cube [data-face="rim"] { fill: none; stroke: color-mix(in oklab, var(--cube-face) 70%, var(--color-white)); stroke-width: 0.45; }
+  .logo-cube [data-part="confetti"] > * {
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: logo-confetti 6s cubic-bezier(0.2, 0.7, 0.4, 1) 2s infinite;
+  }
+  .logo-cube [data-part="confetti"] > :nth-child(3n + 1) { fill: var(--color-highlight); }
+  .logo-cube [data-part="confetti"] > :nth-child(3n + 2) { fill: var(--color-danger); }
+  .logo-cube [data-part="confetti"] > :nth-child(3n) { fill: var(--color-info); }
+  .logo-cube [data-part="confetti"] > :nth-child(1) { --x: -9px; --y: -5px; --r: -200deg; }
+  .logo-cube [data-part="confetti"] > :nth-child(2) { --x: -6.5px; --y: -9px; --r: 160deg; }
+  .logo-cube [data-part="confetti"] > :nth-child(3) { --x: -3.5px; --y: -11.5px; --r: -120deg; }
+  .logo-cube [data-part="confetti"] > :nth-child(4) { --x: -1px; --y: -13px; --r: 220deg; }
+  .logo-cube [data-part="confetti"] > :nth-child(5) { --x: 1.5px; --y: -12.5px; --r: -180deg; }
+  .logo-cube [data-part="confetti"] > :nth-child(6) { --x: 4px; --y: -11px; --r: 140deg; }
+  .logo-cube [data-part="confetti"] > :nth-child(7) { --x: 7px; --y: -8.5px; --r: -240deg; }
+  .logo-cube [data-part="confetti"] > :nth-child(8) { --x: 9.5px; --y: -4.5px; --r: 190deg; }
+  @keyframes logo-lid {
+    0%, 60%, 100% { transform: none; }
+    66%, 82% { transform: translate(-1.5px, -3.5px) rotate(-20deg); }
+    90% { transform: none; }
+  }
+  @keyframes logo-inside {
+    0%, 60%, 91%, 100% { opacity: 0; }
+    61%, 90% { opacity: 1; }
+  }
+  @keyframes logo-confetti {
+    0%, 64% { opacity: 0; transform: none; }
+    65% { opacity: 1; transform: none; }
+    78% { opacity: 1; transform: translate(var(--x), var(--y)) rotate(var(--r)); }
+    92%, 100% { opacity: 0; transform: translate(calc(var(--x) * 1.15), calc(var(--y) + 4px)) rotate(calc(var(--r) * 2)); }
   }
 
   /*
    * Chữ "inibox.vn" được in như vật in 3D: hiện dần từ dưới lên theo 8 lớp, đầu phun chạy qua lại mỗi lớp một lượt và nâng lên
-   * theo lớp đang in. Lặp theo chu kỳ --cycle (in trong 20% đầu, giữ chữ phần còn lại) như khối M xoay theo chu kỳ; đầu phun chỉ
+   * theo lớp đang in. Lặp theo chu kỳ --cycle (in trong 20% đầu, giữ chữ phần còn lại); đầu phun chỉ
    * hiện lúc đang in. Giảm chuyển động: chữ hiện ngay, không có đầu phun.
    */
   .logo-word {
@@ -383,7 +391,7 @@
     .logo-nozzle { display: none; }
   }
 
-  /* Hộp bay vào giỏ (flyToCart trong brand.tsx): khối chữ M xoay nhanh trong lúc bay, không chạy hiệu ứng in. */
+  /* Hộp bay vào giỏ (flyToCart trong brand.tsx): khối chữ M lộn một vòng trong lúc bay, không chạy hiệu ứng in. */
   .cart-fly {
     position: fixed;
     z-index: var(--z-index-toast);
@@ -396,15 +404,16 @@
     display: block;
     margin: 0;
   }
-  .cart-fly .logo-cube i {
+  .cart-fly .logo-cube [data-face],
+  .cart-fly .logo-cube [data-part] {
     animation: none;
   }
-  .cart-fly .logo-cube > span {
+  .cart-fly .logo-cube svg {
     animation: cart-spin 0.8s linear;
   }
   @keyframes cart-spin {
-    from { transform: rotateX(-16deg) rotateY(-28deg); }
-    to { transform: rotateX(-30deg) rotateY(-388deg); }
+    from { transform: rotate(-14deg); }
+    to { transform: rotate(346deg); }
   }
 
   /* Cảnh nền (scene.tsx): chuyển động nhẹ, tắt theo prefers-reduced-motion ở trên. */

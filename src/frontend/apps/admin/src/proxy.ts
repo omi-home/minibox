@@ -86,5 +86,5 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-/** Bỏ qua file tĩnh của Next. */
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };
+/** Bỏ qua file tĩnh của Next và favicon (`app/icon.svg`), để khách chưa đăng nhập vẫn tải được. */
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg).*)"] };
