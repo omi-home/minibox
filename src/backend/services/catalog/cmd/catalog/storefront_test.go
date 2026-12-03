@@ -673,6 +673,19 @@ func TestCuaHangVaTimKiem(t *testing.T) {
 		scan("/variants/prices", "/variants/prices?ids="+strings.Join(variants, "&ids="), http.StatusOK)
 		scan("/slug-redirects/{kind}/{slug}", "/slug-redirects/category/leak-gone", http.StatusNotFound)
 		scan("/slug-redirects/{kind}/{slug}", "/slug-redirects/collection/leak-col", http.StatusNotFound)
+		for _, kind := range []string{"product", "category", "collection", "tag"} {
+			scan("/slugs/{kind}", "/slugs/"+kind, http.StatusOK)
+		}
+		if status, _ := client.send(http.MethodGet, "/slugs/brand", anonymous, nil); status != http.StatusBadRequest {
+			t.Fatalf("loại slug lạ: %d", status)
+		}
+		var productSlugs []struct{ ID, Locale, Slug string }
+		client.get("/slugs/product", anonymous, &productSlugs)
+		if !slices.ContainsFunc(productSlugs, func(slug struct{ ID, Locale, Slug string }) bool {
+			return slug.ID == shown.id && slug.Locale == "en" && slug.Slug == shown.slug+"-en"
+		}) {
+			t.Fatalf("sitemap thiếu bản en của sản phẩm published: %+v", productSlugs)
+		}
 
 		// Mọi route công khai trong hợp đồng phải được quét: thêm route mới mà quên quét thì test fail.
 		spec, err := os.ReadFile(filepath.Join(repositoryRoot(), "contracts", "openapi", "catalog.yaml"))

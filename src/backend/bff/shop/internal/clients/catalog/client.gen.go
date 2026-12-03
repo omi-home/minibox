@@ -76,22 +76,46 @@ func (e SearchCatalogFacetsParamsSort) Valid() bool {
 
 // Defines values for ResolveSlugRedirectParamsKind.
 const (
-	Category   ResolveSlugRedirectParamsKind = "category"
-	Collection ResolveSlugRedirectParamsKind = "collection"
-	Product    ResolveSlugRedirectParamsKind = "product"
-	Tag        ResolveSlugRedirectParamsKind = "tag"
+	ResolveSlugRedirectParamsKindCategory   ResolveSlugRedirectParamsKind = "category"
+	ResolveSlugRedirectParamsKindCollection ResolveSlugRedirectParamsKind = "collection"
+	ResolveSlugRedirectParamsKindProduct    ResolveSlugRedirectParamsKind = "product"
+	ResolveSlugRedirectParamsKindTag        ResolveSlugRedirectParamsKind = "tag"
 )
 
 // Valid indicates whether the value is a known member of the ResolveSlugRedirectParamsKind enum.
 func (e ResolveSlugRedirectParamsKind) Valid() bool {
 	switch e {
-	case Category:
+	case ResolveSlugRedirectParamsKindCategory:
 		return true
-	case Collection:
+	case ResolveSlugRedirectParamsKindCollection:
 		return true
-	case Product:
+	case ResolveSlugRedirectParamsKindProduct:
 		return true
-	case Tag:
+	case ResolveSlugRedirectParamsKindTag:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListPublicSlugsParamsKind.
+const (
+	ListPublicSlugsParamsKindCategory   ListPublicSlugsParamsKind = "category"
+	ListPublicSlugsParamsKindCollection ListPublicSlugsParamsKind = "collection"
+	ListPublicSlugsParamsKindProduct    ListPublicSlugsParamsKind = "product"
+	ListPublicSlugsParamsKindTag        ListPublicSlugsParamsKind = "tag"
+)
+
+// Valid indicates whether the value is a known member of the ListPublicSlugsParamsKind enum.
+func (e ListPublicSlugsParamsKind) Valid() bool {
+	switch e {
+	case ListPublicSlugsParamsKindCategory:
+		return true
+	case ListPublicSlugsParamsKindCollection:
+		return true
+	case ListPublicSlugsParamsKindProduct:
+		return true
+	case ListPublicSlugsParamsKindTag:
 		return true
 	default:
 		return false
@@ -244,6 +268,13 @@ type PublicProductView struct {
 
 	// Variants Biến thể đang hoạt động.
 	Variants []PublicVariantView `json:"variants"`
+}
+
+// PublicSlug defines model for PublicSlug.
+type PublicSlug struct {
+	Id     openapi_types.UUID `json:"id"`
+	Locale string             `json:"locale"`
+	Slug   string             `json:"slug"`
 }
 
 // PublicSpecView defines model for PublicSpecView.
@@ -465,6 +496,9 @@ type ResolveSlugRedirectParams struct {
 // ResolveSlugRedirectParamsKind defines parameters for ResolveSlugRedirect.
 type ResolveSlugRedirectParamsKind string
 
+// ListPublicSlugsParamsKind defines parameters for ListPublicSlugs.
+type ListPublicSlugsParamsKind string
+
 // GetVariantSupplyParams defines parameters for GetVariantSupply.
 type GetVariantSupplyParams struct {
 	// Quantity Số lượng; vắng = 1.
@@ -580,6 +614,11 @@ type ClientInterface interface {
 	// Corresponds with GET /slug-redirects/{kind}/{slug} (the `ResolveSlugRedirect` operationId).
 	ResolveSlugRedirect(ctx context.Context, kind ResolveSlugRedirectParamsKind, slug Slug, params *ResolveSlugRedirectParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListPublicSlugs Slug hiện hành ở mọi locale có bản dịch của mọi đối tượng công khai cùng loại (sản phẩm published, danh mục/taxon chưa xóa), cho sitemap và hreflang của shop.
+	//
+	// Corresponds with GET /slugs/{kind} (the `ListPublicSlugs` operationId).
+	ListPublicSlugs(ctx context.Context, kind ListPublicSlugsParamsKind, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetVariantSupply Tách số lượng lấy từ tồn/in theo đơn/không đáp ứng và nhãn theo phương thức cung cấp (công khai; biến thể đang bán của sản phẩm published).
 	//
 	// Corresponds with GET /variants/{variantId}/supply (the `GetVariantSupply` operationId).
@@ -681,6 +720,21 @@ func (c *Client) SearchCatalogFacets(ctx context.Context, params *SearchCatalogF
 // Corresponds with GET /slug-redirects/{kind}/{slug} (the `ResolveSlugRedirect` operationId).
 func (c *Client) ResolveSlugRedirect(ctx context.Context, kind ResolveSlugRedirectParamsKind, slug Slug, params *ResolveSlugRedirectParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewResolveSlugRedirectRequest(c.Server, kind, slug, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListPublicSlugs Slug hiện hành ở mọi locale có bản dịch của mọi đối tượng công khai cùng loại (sản phẩm published, danh mục/taxon chưa xóa), cho sitemap và hreflang của shop.
+//
+// Corresponds with GET /slugs/{kind} (the `ListPublicSlugs` operationId).
+func (c *Client) ListPublicSlugs(ctx context.Context, kind ListPublicSlugsParamsKind, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPublicSlugsRequest(c.Server, kind)
 	if err != nil {
 		return nil, err
 	}
@@ -1400,6 +1454,40 @@ func NewResolveSlugRedirectRequest(server string, kind ResolveSlugRedirectParams
 	return req, nil
 }
 
+// NewListPublicSlugsRequest constructs an http.Request for the ListPublicSlugs method
+func NewListPublicSlugsRequest(server string, kind ListPublicSlugsParamsKind) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "kind", kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/slugs/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetVariantSupplyRequest constructs an http.Request for the GetVariantSupply method
 func NewGetVariantSupplyRequest(server string, variantId VariantId, params *GetVariantSupplyParams) (*http.Request, error) {
 	var err error
@@ -1553,6 +1641,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /slug-redirects/{kind}/{slug} (the `ResolveSlugRedirect` operationId).
 	ResolveSlugRedirectWithResponse(ctx context.Context, kind ResolveSlugRedirectParamsKind, slug Slug, params *ResolveSlugRedirectParams, reqEditors ...RequestEditorFn) (*ResolveSlugRedirectResponse, error)
+
+	// ListPublicSlugsWithResponse Slug hiện hành ở mọi locale có bản dịch của mọi đối tượng công khai cùng loại (sản phẩm published, danh mục/taxon chưa xóa), cho sitemap và hreflang của shop.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /slugs/{kind} (the `ListPublicSlugs` operationId).
+	ListPublicSlugsWithResponse(ctx context.Context, kind ListPublicSlugsParamsKind, reqEditors ...RequestEditorFn) (*ListPublicSlugsResponse, error)
 
 	// GetVariantSupplyWithResponse Tách số lượng lấy từ tồn/in theo đơn/không đáp ứng và nhãn theo phương thức cung cấp (công khai; biến thể đang bán của sản phẩm published).
 	//
@@ -1898,6 +1993,54 @@ func (r ResolveSlugRedirectResponse) ContentType() string {
 	return ""
 }
 
+type ListPublicSlugsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]PublicSlug
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListPublicSlugsResponse) GetJSON200() *[]PublicSlug {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ListPublicSlugsResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListPublicSlugsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListPublicSlugsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListPublicSlugsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListPublicSlugsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetVariantSupplyResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -2035,6 +2178,19 @@ func (c *ClientWithResponses) ResolveSlugRedirectWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseResolveSlugRedirectResponse(rsp)
+}
+
+// ListPublicSlugsWithResponse Slug hiện hành ở mọi locale có bản dịch của mọi đối tượng công khai cùng loại (sản phẩm published, danh mục/taxon chưa xóa), cho sitemap và hreflang của shop.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /slugs/{kind} (the `ListPublicSlugs` operationId).
+func (c *ClientWithResponses) ListPublicSlugsWithResponse(ctx context.Context, kind ListPublicSlugsParamsKind, reqEditors ...RequestEditorFn) (*ListPublicSlugsResponse, error) {
+	rsp, err := c.ListPublicSlugs(ctx, kind, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListPublicSlugsResponse(rsp)
 }
 
 // GetVariantSupplyWithResponse Tách số lượng lấy từ tồn/in theo đơn/không đáp ứng và nhãn theo phương thức cung cấp (công khai; biến thể đang bán của sản phẩm published).
@@ -2264,6 +2420,39 @@ func ParseResolveSlugRedirectResponse(rsp *http.Response) (*ResolveSlugRedirectR
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest LocaleSlug
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListPublicSlugsResponse parses an HTTP response from a ListPublicSlugsWithResponse call
+func ParseListPublicSlugsResponse(rsp *http.Response) (*ListPublicSlugsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListPublicSlugsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []PublicSlug
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

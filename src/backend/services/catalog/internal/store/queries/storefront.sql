@@ -111,3 +111,19 @@ INSERT INTO locale_replica (code, name, enabled, sort_order, fallback_code, upda
 VALUES (@code, @name, @enabled, @sort_order, sqlc.narg('fallback_code'), now())
 ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, enabled = EXCLUDED.enabled, sort_order = EXCLUDED.sort_order,
   fallback_code = EXCLUDED.fallback_code, updated_at = EXCLUDED.updated_at;
+
+-- name: ListPublicSlugs :many
+-- Slug hiện hành ở mọi locale có bản dịch của đối tượng công khai loại @kind (sitemap, hreflang): sản phẩm published, danh mục và
+-- taxon (collection/tag) chưa xóa. ponytail: trả hết một lần; chia trang khi số URL tiến gần giới hạn 50.000 của một sitemap.
+SELECT t.product_id AS id, t.locale, t.slug
+FROM product_translation t JOIN product p ON p.id = t.product_id
+WHERE @kind::text = 'product' AND p.status = 'published'
+UNION ALL
+SELECT t.category_id, t.locale, t.slug
+FROM category_translation t JOIN category c ON c.id = t.category_id
+WHERE @kind::text = 'category' AND c.archived_at IS NULL
+UNION ALL
+SELECT t.taxon_id, t.locale, t.slug
+FROM taxon_translation t JOIN taxon x ON x.id = t.taxon_id
+WHERE x.kind = @kind::text AND x.archived_at IS NULL
+ORDER BY 1, 2;

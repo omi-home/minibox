@@ -159,6 +159,23 @@ func (server *Server) GetPublicProductSafety(ctx context.Context, request gen.Ge
 	return response, nil
 }
 
+// ListPublicSlugs cài GET /slugs/{kind}.
+func (server *Server) ListPublicSlugs(ctx context.Context, request gen.ListPublicSlugsRequestObject) (gen.ListPublicSlugsResponseObject, error) {
+	slugs, err := server.handlers.StorefrontQueries.PublicSlugs(ctx, string(request.Kind))
+	if err != nil {
+		return nil, err
+	}
+	response := make(gen.ListPublicSlugs200JSONResponse, 0, len(slugs))
+	for _, slug := range slugs {
+		id, err := parseID(slug.ID)
+		if err != nil {
+			return nil, err
+		}
+		response = append(response, gen.PublicSlug{Id: id, Locale: slug.Locale, Slug: slug.Slug})
+	}
+	return response, nil
+}
+
 // ResolveSlugRedirect cài GET /slug-redirects/{kind}/{slug}.
 func (server *Server) ResolveSlugRedirect(ctx context.Context, request gen.ResolveSlugRedirectRequestObject) (gen.ResolveSlugRedirectResponseObject, error) {
 	current, err := server.handlers.StorefrontQueries.ResolveSlugRedirect(ctx, string(request.Kind), request.Slug, localeOrDefault(request.Params.Locale))

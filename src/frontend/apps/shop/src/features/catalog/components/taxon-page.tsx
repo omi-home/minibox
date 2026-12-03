@@ -7,9 +7,10 @@ import { StoreBreadcrumb } from "@/components/layout/store-breadcrumb";
 import { StoreShell } from "@/components/layout/store-shell";
 import { currentStorefront, searchProducts, slugRedirect } from "@/lib/bff";
 import { getTranslator } from "@/lib/i18n";
-import { localePath, pageMetadata, sectionPath, siteUrl } from "@/lib/seo";
+import { breadcrumbJsonLd, jsonLd, localePath, pageMetadata, sectionPath, siteUrl } from "@/lib/seo";
 import { STORE_TEXT, type StoreTextKey } from "@/lib/store-copy";
 import { findTaxon, type TaxonKind, type TaxonScope } from "../services/taxon";
+import { catalogPaths } from "../services/seo";
 import { ProductBrowser } from "./product-browser";
 
 /** Đường dẫn của một trang danh mục/bộ sưu tập: locale, tiền tố mục theo locale (`route.*`) và slug. */
@@ -39,23 +40,31 @@ const resolve = cache(async (locale: string, section: string, slug: string) => {
 });
 
 /**
- * Metadata của trang danh mục/bộ sưu tập: tiêu đề và mô tả theo bản dịch, canonical tự trỏ; trang đang hiện bản dịch fallback thì
- * `noindex`.
+ * Metadata của trang danh mục/bộ sưu tập: tiêu đề và mô tả theo bản dịch, canonical tự trỏ, hreflang tới mọi bản dịch đã xuất
+ * bản; trang đang hiện bản dịch fallback thì `noindex`.
  *
  * @param route - {@link TaxonRoute}.
  * @returns Metadata.
- * @remarks hreflang tới bản ở locale khác, JSON-LD BreadcrumbList và sitemap thuộc #522.
  */
 export const taxonMetadata = async ({ locale, section, slug }: TaxonRoute): Promise<Metadata> => {
-  const { found } = await resolve(locale, section, slug);
+  const { kind, found } = await resolve(locale, section, slug);
   if (!found) return {};
-  const path = `/${encodeURIComponent(section)}/${encodeURIComponent(slug)}`;
-  const published = found.taxon.locale === locale;
   return {
     title: found.taxon.name,
     description: found.taxon.description ?? undefined,
-    ...pageMetadata({ site: siteUrl(), locale, paths: published ? { [locale]: path } : {}, path }),
+    ...pageMetadata({ site: siteUrl(), locale, ...(await taxonPaths(locale, section, slug, kind, found.taxon)) }),
   };
+};
+
+/**
+ * Đường dẫn theo locale của taxon cho hreflang: các bản đã xuất bản (từ danh sách slug công khai), luôn gồm bản đang hiện nếu nó
+ * là bản dịch của locale này; `path` là đường dẫn của trang hiện tại.
+ */
+const taxonPaths = async (locale: string, section: string, slug: string, kind: TaxonKind, taxon: { id: string; locale: string }) => {
+  const path = `/${encodeURIComponent(section)}/${encodeURIComponent(slug)}`;
+  const published = (await catalogPaths(kind)).get(taxon.id) ?? {};
+  const paths = taxon.locale === locale ? { ...published, [locale]: path } : Object.fromEntries(Object.entries(published).filter(([code]) => code !== locale));
+  return { paths, path };
 };
 
 /** Key chuỗi client của {@link ProductBrowser}. */
@@ -117,6 +126,7 @@ export const TaxonPage = async ({ locale, section, slug }: TaxonRoute) => {
     children: (
       <div className="mx-auto flex max-w-page flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
         <StoreBreadcrumb items={breadcrumb} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbJsonLd(siteUrl(), breadcrumb, siteUrl() + sectionPath(locale, section, slug))) }} />
         <header className="flex flex-col gap-2">
           <h1 className="font-display text-2xl font-semibold text-balance sm:text-3xl">{taxon.name}</h1>
           {taxon.description && <p className="max-w-prose text-muted">{taxon.description}</p>}
