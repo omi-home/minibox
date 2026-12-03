@@ -35,7 +35,7 @@ type Loaded = { key: string; attempt: number; results: SearchResults | null; fai
 
 /**
  * Danh sách sản phẩm của trang danh mục/bộ sưu tập kèm sắp xếp và bộ lọc (cách nhận hàng, khoảng giá, danh mục trong bộ sưu tập):
- * cột lọc bên trái từ laptop, sheet "Lọc và sắp xếp" dưới laptop (BRD §5.2). HTML dựng tĩnh với kết quả không lọc; bộ lọc nằm ở
+ * cột lọc (kèm sắp xếp) bên trái từ laptop, sheet "Lọc và sắp xếp" dưới laptop, ô sắp xếp cạnh nút mở sheet từ tablet (BRD §5.2). HTML dựng tĩnh với kết quả không lọc; bộ lọc nằm ở
  * query URL (chia sẻ được), đổi bộ lọc thì gọi bff-shop `GET /api/search` từ trình duyệt và cập nhật lưới tại chỗ.
  *
  * @param props - {@link ProductBrowserProps}.
@@ -161,17 +161,20 @@ export const ProductBrowser = ({ locale, scope, initial, categories, productSect
   return (
     <div className="grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-8">
       <aside aria-label={t("catalog.filters")} className="hidden lg:block">
-        <div className="sticky top-20 flex flex-col gap-6">{panel}</div>
+        <div className="sticky top-20 flex flex-col gap-6">
+          {sort}
+          {panel}
+        </div>
       </aside>
       <div className="flex min-w-0 flex-col gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-3">
           <p role="status" className="text-sm text-muted">
             {status === "loading" ? t("catalog.loading") : results ? count : ""}
           </p>
-          <div className="flex items-end gap-2">
+          <div className="flex items-end gap-2 lg:hidden">
             <Sheet>
               <SheetTrigger asChild>
-                <Button variant="secondary" className="lg:hidden">
+                <Button variant="secondary">
                   <FunnelSimpleIcon aria-hidden />
                   {t("catalog.filters.open")}
                   {active > 0 && (

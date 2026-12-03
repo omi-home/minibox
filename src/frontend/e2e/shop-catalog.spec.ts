@@ -54,7 +54,7 @@ test("ac250_1 bộ sưu tập; bộ lọc ghi vào URL, lưới đổi theo, m�
   await filters.getByRole("checkbox", { name: "Có sẵn để giao" }).click();
   await expect(page).toHaveURL(`${SHOP}/danh-muc/do-choi-khop-noi?inStock=true`);
   await expect(productNames(page)).toHaveText(["Khủng long T-Rex"]);
-  await page.getByLabel("Sắp xếp").last().selectOption("price_desc");
+  await filters.getByLabel("Sắp xếp").selectOption("price_desc");
   await expect(page).toHaveURL(`${SHOP}/danh-muc/do-choi-khop-noi?sort=price_desc&inStock=true`);
   await page.reload();
   await expect(productNames(page)).toHaveText(["Khủng long T-Rex"]);
