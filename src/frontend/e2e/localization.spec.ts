@@ -80,11 +80,16 @@ test("thêm locale thứ ba (ja, dự phòng en) qua admin: shop /ja và admin d
   await expect(page.getByText(/Đã xuất bản 1 chuỗi 日本語/).first()).toBeVisible();
 
   // 3. Shop có /ja: key đã dịch hiện ja; home.languages chỉ có ở en → en; home.tagline chỉ có ở vi → vi.
-  await page.goto(`${APPS.shop}/`);
-  await expect(page.getByRole("navigation", { name: "Ngôn ngữ" }).getByRole("link")).toHaveText(["Tiếng Việt", "English", "日本語"]);
-  await page.getByRole("link", { name: "日本語" }).click();
-  await expect(page).toHaveURL(`${APPS.shop}/ja`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Minibox へようこそ");
+  // Dữ liệu công khai giữ cache (e2e 1 giây, trả bản cũ một lần rồi làm mới): tải lại tới khi có bản mới.
+  await expect(async () => {
+    await page.goto(`${APPS.shop}/`);
+    await expect(page.getByRole("navigation", { name: "Ngôn ngữ" }).getByRole("link")).toHaveText(["Tiếng Việt", "English", "日本語"], { timeout: 1000 });
+  }).toPass();
+  await expect(page.getByRole("link", { name: "日本語" })).toHaveAttribute("href", "/ja");
+  await expect(async () => {
+    await page.goto(`${APPS.shop}/ja`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Minibox へようこそ", { timeout: 1000 });
+  }).toPass();
   await expect(page.getByRole("navigation", { name: "Languages" })).toBeVisible();
   await expect(page.getByText("Đồ in 3D theo yêu cầu")).toBeVisible();
 

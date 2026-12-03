@@ -38,8 +38,11 @@ export async function bff(): Promise<BffShopClient> {
   return createBffShopClient(bffUrl(), { headers: forwarded, fetch: (request) => fetch(request, { cache: "no-store" }) });
 }
 
-/** Số giây dữ liệu công khai của bff-shop (chuỗi giao diện, danh mục, sản phẩm) được giữ trong cache trang ISR. */
-export const PUBLIC_REVALIDATE_SECONDS = 60;
+/**
+ * Số giây dữ liệu công khai của bff-shop (chuỗi giao diện, danh mục, sản phẩm) được giữ trong cache trang ISR: 60, hoặc
+ * `SHOP_REVALIDATE_SECONDS` (e2e đặt 1 để thấy sớm locale/chuỗi vừa xuất bản qua admin).
+ */
+export const PUBLIC_REVALIDATE_SECONDS = Number(process.env.SHOP_REVALIDATE_SECONDS) || 60;
 
 /**
  * Client bff-shop cho dữ liệu công khai (giống nhau với mọi khách): không chuyển tiếp cookie/header của request nên trang dùng nó
