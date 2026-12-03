@@ -2330,6 +2330,26 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PublicOptionValueView"
+    PublicSpecView:
+      type: object
+      required: [code, label, dataType, unit, values]
+      properties:
+        code:
+          type: string
+        label:
+          description: Nhãn theo chuỗi fallback; thiếu hết thì là mã.
+          type: string
+        dataType:
+          description: text, number, boolean, select, multi_select (shop dịch boolean "true"/"false").
+          type: string
+        unit:
+          description: Đơn vị (chỉ number); null = không có.
+          type: [string, "null"]
+        values:
+          description: Giá trị hiển thị; select/multi_select đã đổi mã sang nhãn theo chuỗi fallback.
+          type: array
+          items:
+            type: string
     PublicOptionValueView:
       type: object
       required: [code, label]
@@ -2383,7 +2403,7 @@ components:
           type: string
     PublicProductView:
       type: object
-      required: [id, locale, name, description, slug, seoTitle, seoDescription, categoryId, taxonIds, attributes, options, variants, media, alternates]
+      required: [id, locale, name, description, slug, seoTitle, seoDescription, categoryId, taxonIds, attributes, options, specs, variants, media, alternates]
       properties:
         id:
           type: string
@@ -2415,6 +2435,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ProductAttributeDto"
+        specs:
+          description: Thông số (thuộc tính mô tả có giá trị, không gồm thuộc tính tạo biến thể) theo thứ tự của nhóm, nhãn theo chuỗi fallback.
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicSpecView"
         options:
           description: Thuộc tính tạo biến thể của nhóm theo thứ tự, nhãn theo chuỗi fallback của locale (cho bộ chọn biến thể).
           type: array

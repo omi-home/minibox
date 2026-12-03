@@ -433,7 +433,7 @@ func TestCuaHangVaTimKiem(t *testing.T) {
 		var vi map[string]json.RawMessage
 		client.get("/products/pub-4", anonymous, &vi)
 		if keys := sortedKeys(vi); !slices.Equal(keys, []string{"alternates", "attributes", "categoryId", "description", "id", "locale", "media", "name",
-			"options", "seoDescription", "seoTitle", "slug", "taxonIds", "variants"}) {
+			"options", "seoDescription", "seoTitle", "slug", "specs", "taxonIds", "variants"}) {
 			t.Fatalf("trường: %v", keys)
 		}
 		var view struct {
@@ -477,7 +477,7 @@ func TestCuaHangVaTimKiem(t *testing.T) {
 		}
 	})
 
-	t.Run("ac250_2 chi tiết công khai: thuộc tính tạo biến thể kèm nhãn theo locale có fallback; biến thể có cờ hasFile", func(t *testing.T) {
+	t.Run("ac250_2 chi tiết công khai: thuộc tính tạo biến thể và thông số kèm nhãn theo locale có fallback; biến thể có cờ hasFile", func(t *testing.T) {
 		client := newClient(t)
 		product := client.variantProduct("pub-opt")
 		client.mustAddVariant(product, "OPT-USB", "usb", nil)
@@ -490,6 +490,11 @@ func TestCuaHangVaTimKiem(t *testing.T) {
 				Code, Label string
 				Values      []struct{ Code, Label string }
 			}
+			Specs []struct {
+				Code, Label, DataType string
+				Unit                  *string
+				Values                []string
+			}
 			Variants []struct {
 				Sku     string
 				HasFile bool
@@ -498,6 +503,23 @@ func TestCuaHangVaTimKiem(t *testing.T) {
 		client.get("/products/pub-opt-en?locale=en", anonymous, &view)
 		if fmt.Sprint(view.Options) != "[{power-source Nguồn điện [{usb USB} {battery Battery}]}]" {
 			t.Fatalf("thuộc tính tạo biến thể: %+v", view.Options)
+		}
+		if len(view.Specs) != 1 || view.Specs[0].Code != "wattage" || view.Specs[0].Label != "Công suất" || view.Specs[0].DataType != "number" ||
+			view.Specs[0].Unit == nil || *view.Specs[0].Unit != "W" || fmt.Sprint(view.Specs[0].Values) != "[5]" {
+			t.Fatalf("thông số (thuộc tính mô tả, không gồm thuộc tính tạo biến thể): %+v", view.Specs)
+		}
+		var plain struct {
+			Specs []struct {
+				Code   string
+				Values []string
+			}
+		}
+		plainProduct := client.newProduct("pub-spec", "")
+		client.ready(plainProduct, "SPEC-1")
+		client.publish(plainProduct)
+		client.get("/products/pub-spec-en?locale=en", anonymous, &plain)
+		if fmt.Sprint(plain.Specs) != "[{power-source [USB]} {wattage [5.5]}]" {
+			t.Fatalf("thông số select hiện nhãn giá trị theo locale có fallback: %+v", plain.Specs)
 		}
 		files := map[string]bool{}
 		for _, variant := range view.Variants {

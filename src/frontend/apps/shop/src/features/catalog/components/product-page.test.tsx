@@ -54,6 +54,11 @@ beforeEach(() => {
     categoryId: "lamps",
     taxonIds: [],
     options: [{ code: "power", label: "Nguồn điện", values: [{ code: "usb", label: "USB" }, { code: "battery", label: "Pin" }, { code: "solar", label: "Mặt trời" }] }],
+    specs: [
+      { label: "Chất liệu", dataType: "multi_select", unit: null, values: ["Gốm", "Gỗ sồi"] },
+      { label: "Công suất", dataType: "number", unit: "W", values: ["5.5"] },
+      { label: "Chống nước", dataType: "boolean", unit: null, values: ["false"] },
+    ],
     variants: [variant("usb", "usb", 150000, ["in_stock"], true), variant("battery", "battery", 180000, ["made_to_order"]), variant("solar", "solar", 99000, ["out_of_stock"])],
     images: [
       { variantId: null, alt: "Đèn trên bàn", width: 960, height: 1200, renditions: rendition("/media/a.webp") },
@@ -78,7 +83,7 @@ afterEach(() => {
   state.redirects = {};
 });
 
-test("ac250_2 trang sản phẩm: đường dẫn danh mục, giá VND, nhãn có sẵn/có file, cảnh báo an toàn, ảnh, mô tả hiện dạng text", async () => {
+test("ac250_2 trang sản phẩm: đường dẫn danh mục, giá VND, nhãn có sẵn/có file, cảnh báo an toàn, ảnh, mô tả hiện dạng text, thông số", async () => {
   render(await ProductPage({ locale: "vi", section: "san-pham", slug: "den-ngu" }));
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Đèn ngủ gốm");
   expect(within(screen.getByRole("navigation", { name: "Đường dẫn" })).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(
@@ -95,6 +100,9 @@ test("ac250_2 trang sản phẩm: đường dẫn danh mục, giá VND, nhãn c�
   expect(screen.getByRole("img", { name: "Đèn trên bàn" }).getAttribute("src")).toBe("/media/a.webp");
   expect(screen.queryByRole("img", { name: "Bản pin" })).toBeNull(); // ảnh của biến thể khác
   expect(screen.getByText("<b>Ấm</b> áp")).toBeTruthy();
+  const specs = screen.getByRole("region", { name: "Thông số" });
+  const rows = within(specs).getAllByRole("term").map((term) => `${term.textContent}: ${term.nextElementSibling?.textContent}`);
+  expect(rows).toEqual(["Mã: USB", "Chất liệu: Gốm, Gỗ sồi", "Công suất: 5,5 W", "Chống nước: Không"]);
 });
 
 test("ac250_2 chọn biến thể: hết hàng không chọn được; đổi biến thể đổi giá, nhãn, ảnh; mobile mở sheet chọn biến thể từ nút mua", async () => {

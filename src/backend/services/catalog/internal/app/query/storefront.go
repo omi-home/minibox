@@ -121,6 +121,16 @@ type PublicOptionValue struct {
 	Label string
 }
 
+// PublicSpec là một thông số trên trang shop: thuộc tính mô tả có giá trị, nhãn theo chuỗi fallback (thiếu hết thì là mã); Values
+// của select/multi_select là nhãn của giá trị; Unit rỗng = không có.
+type PublicSpec struct {
+	Code     string
+	Label    string
+	DataType string
+	Unit     string
+	Values   []string
+}
+
 // PublicOption là thuộc tính tạo biến thể của nhóm (theo thứ tự nhóm), nhãn theo chuỗi fallback (thiếu hết thì là mã).
 type PublicOption struct {
 	Code   string
@@ -144,6 +154,7 @@ type PublicProduct struct {
 	TaxonIDs   []string
 	Attributes []domain.AttributeValueInput
 	Options    []PublicOption
+	Specs      []PublicSpec
 	Variants   []PublicVariant
 	Media      []PublicMedia
 	Alternates []LocaleSlug
@@ -262,7 +273,7 @@ func (handler *Storefront) Product(ctx context.Context, slug, locale string) (Pu
 		return PublicProduct{}, err
 	}
 	product := PublicProduct{ID: detail.ID, Text: best, CategoryID: detail.CategoryID, TaxonIDs: detail.TaxonIDs, Attributes: detail.Attributes,
-		Options: []PublicOption{}, Variants: []PublicVariant{}, Media: []PublicMedia{}, Alternates: []LocaleSlug{}}
+		Options: []PublicOption{}, Specs: []PublicSpec{}, Variants: []PublicVariant{}, Media: []PublicMedia{}, Alternates: []LocaleSlug{}}
 	label := func(labels []domain.Label, code string) string {
 		best, ok := pickOne(labels, func(label domain.Label) string { return label.Locale }, chain)
 		if !ok {
@@ -276,6 +287,9 @@ func (handler *Storefront) Product(ctx context.Context, slug, locale string) (Pu
 		}
 		for _, attribute := range productType.Attributes {
 			if !attribute.Variant {
+				if spec, ok := publicSpec(attribute, detail.Attributes, label); ok {
+					product.Specs = append(product.Specs, spec)
+				}
 				continue
 			}
 			option := PublicOption{Code: attribute.Code, Label: label(attribute.Labels, attribute.Code), Values: []PublicOptionValue{}}
@@ -298,6 +312,24 @@ func (handler *Storefront) Product(ctx context.Context, slug, locale string) (Pu
 		product.Alternates = append(product.Alternates, LocaleSlug{Locale: text.Locale, Slug: text.Slug})
 	}
 	return product, nil
+}
+
+// publicSpec dựng thông số từ thuộc tính mô tả và giá trị của sản phẩm; ok = false nếu sản phẩm không có giá trị.
+func publicSpec(attribute domain.Attribute, values []domain.AttributeValueInput, label func([]domain.Label, string) string) (PublicSpec, bool) {
+	index := slices.IndexFunc(values, func(value domain.AttributeValueInput) bool { return value.Code == attribute.Code })
+	if index < 0 || len(values[index].Values) == 0 {
+		return PublicSpec{}, false
+	}
+	spec := PublicSpec{Code: attribute.Code, Label: label(attribute.Labels, attribute.Code), DataType: attribute.DataType, Unit: attribute.Unit,
+		Values: make([]string, 0, len(values[index].Values))}
+	for _, code := range values[index].Values {
+		display := code
+		if allowed := slices.IndexFunc(attribute.Values, func(value domain.AttributeValue) bool { return value.Code == code }); allowed >= 0 {
+			display = label(attribute.Values[allowed].Labels, code)
+		}
+		spec.Values = append(spec.Values, display)
+	}
+	return spec, true
 }
 
 // Safety trả cảnh báo của nhóm, thông tin sử dụng và tuyên bố an toàn của sản phẩm published theo chuỗi fallback của locale.

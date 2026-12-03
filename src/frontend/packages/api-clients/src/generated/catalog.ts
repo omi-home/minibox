@@ -1433,6 +1433,17 @@ export interface components {
             /** @description Giá trị cho phép theo thứ tự. */
             values: components["schemas"]["PublicOptionValueView"][];
         };
+        PublicSpecView: {
+            code: string;
+            /** @description Nhãn theo chuỗi fallback; thiếu hết thì là mã. */
+            label: string;
+            /** @description text, number, boolean, select, multi_select (shop dịch boolean "true"/"false"). */
+            dataType: string;
+            /** @description Đơn vị (chỉ number); null = không có. */
+            unit: string | null;
+            /** @description Giá trị hiển thị; select/multi_select đã đổi mã sang nhãn theo chuỗi fallback. */
+            values: string[];
+        };
         PublicOptionValueView: {
             code: string;
             /** @description Nhãn theo chuỗi fallback; thiếu hết thì là mã. */
@@ -1482,6 +1493,8 @@ export interface components {
             categoryId: string;
             taxonIds: string[];
             attributes: components["schemas"]["ProductAttributeDto"][];
+            /** @description Thông số (thuộc tính mô tả có giá trị, không gồm thuộc tính tạo biến thể) theo thứ tự của nhóm, nhãn theo chuỗi fallback. */
+            specs: components["schemas"]["PublicSpecView"][];
             /** @description Thuộc tính tạo biến thể của nhóm theo thứ tự, nhãn theo chuỗi fallback của locale (cho bộ chọn biến thể). */
             options: components["schemas"]["PublicOptionView"][];
             /** @description Biến thể đang hoạt động. */

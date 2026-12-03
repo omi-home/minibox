@@ -12,7 +12,7 @@ const sizes = [
   { width: 1920, height: 1080 },
 ];
 
-test("ac250_2 trang sản phẩm: giá, nhãn có sẵn/có file, cảnh báo an toàn; biến thể chưa có giá không chọn được; đổi biến thể đổi giá và nhãn", async ({ page }) => {
+test("ac250_2 trang sản phẩm: giá, nhãn có sẵn/có file, thông số, cảnh báo an toàn; biến thể chưa có giá không chọn được; đổi biến thể đổi giá và nhãn", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(PRODUCT);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Đèn ngủ gốm");
@@ -23,6 +23,10 @@ test("ac250_2 trang sản phẩm: giá, nhãn có sẵn/có file, cảnh báo an
   const safety = page.getByRole("alert").filter({ hasText: "Lưu ý an toàn" });
   await expect(safety).toContainText("Không để trẻ dưới 3 tuổi chơi một mình.");
   await expect(safety).toContainText("Men gốm không chì");
+  const specs = page.getByRole("region", { name: "Thông số" });
+  await expect(specs).toContainText("LAMP-USB");
+  await expect(specs).toContainText("Gốm");
+  await expect(specs).toContainText("18 cm");
   await expect(page.getByRole("navigation", { name: "Đường dẫn" }).getByRole("link", { name: "Trang trí bàn làm việc" })).toHaveAttribute("href", "/danh-muc/trang-tri-ban");
 
   const picker = page.getByRole("radiogroup", { name: "Nguồn điện" });

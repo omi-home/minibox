@@ -96,6 +96,7 @@ http
       body = {
         id: id(11), locale: "vi", name: names.vi.rex, description: null, slug: "khung-long-t-rex", seoTitle: null, seoDescription: null,
         categoryId: dino, taxonIds: [winter], attributes: [],
+        specs: [{ code: "jointed", label: "Khớp cử động", dataType: "boolean", unit: null, values: ["true"] }],
         options: [
           { code: "size", label: "Cỡ", values: ["S", "M", "L"].map((code) => ({ code, label: code })) },
           { code: "color", label: "Màu", values: [["green", "Xanh lá"], ["purple", "Tím"], ["yellow", "Vàng"]].map(([code, label]) => ({ code, label })) },
@@ -111,6 +112,10 @@ http
       body = {
         id: id(13), locale: own, name: names[own].lamp, description: words.description, slug: own === "en" ? "ceramic-night-lamp" : "den-ngu-gom",
         seoTitle: null, seoDescription: null, categoryId: decor, taxonIds: [winter], attributes: [],
+        specs: [
+          { code: "material", label: own === "en" ? "Material" : "Chất liệu", dataType: "select", unit: null, values: [own === "en" ? "Ceramic" : "Gốm"] },
+          { code: "height", label: own === "en" ? "Height" : "Chiều cao", dataType: "number", unit: "cm", values: ["18"] },
+        ],
         options: [{ code: "power-source", label: words.power, values: ["usb", "battery", "solar"].map((code) => ({ code, label: words[code] })) }],
         variants: lampVariants.map(({ label, ...variant }) => variant),
         media: [],

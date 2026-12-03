@@ -420,6 +420,8 @@ export interface components {
             taxonIds: string[];
             /** @description Thuộc tính tạo biến thể theo thứ tự, nhãn theo locale. */
             options: components["schemas"]["ProductOption"][];
+            /** @description Thông số (thuộc tính mô tả có giá trị) theo thứ tự của nhóm, nhãn theo locale. */
+            specs: components["schemas"]["ProductSpec"][];
             /** @description Biến thể đang bán. */
             variants: components["schemas"]["ProductVariant"][];
             /** @description Ảnh công khai đã xử lý xong theo thứ tự bộ ảnh. */
@@ -432,6 +434,14 @@ export interface components {
             code: string;
             label: string;
             values: components["schemas"]["ProductOptionValue"][];
+        };
+        ProductSpec: {
+            label: string;
+            /** @description text, number, boolean ("true"/"false", shop dịch), select, multi_select (giá trị đã là nhãn). */
+            dataType: string;
+            /** @description Đơn vị (chỉ number); null = không có. */
+            unit: string | null;
+            values: string[];
         };
         ProductOptionValue: {
             code: string;

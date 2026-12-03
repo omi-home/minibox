@@ -25,7 +25,7 @@ const LABEL_TONES: Record<string, Tone> = { in_stock: "success", made_to_order: 
 /**
  * Phần tương tác của trang sản phẩm: ảnh (theo biến thể đang chọn), tên, nhãn cung cấp, giá VND kèm quy đổi ước tính theo tiền
  * tệ khách chọn, bộ chọn biến thể (từ tablet hiện tại chỗ; mobile mở sheet), nút mua (mobile nằm ở thanh dính đáy, trên điều
- * hướng dưới), cảnh báo an toàn và mô tả. Biến thể không mua được (chưa có giá, hết hàng, tổ hợp không có) không chọn được.
+ * hướng dưới), thông số, cảnh báo an toàn và mô tả. Biến thể không mua được (chưa có giá, hết hàng, tổ hợp không có) không chọn được.
  *
  * @param props - {@link ProductViewProps}.
  * @returns Nội dung trang sản phẩm.
@@ -74,7 +74,7 @@ export const ProductView = ({ locale, page, text }: ProductViewProps) => {
         <Button className="hidden sm:inline-flex sm:self-start" disabled={!anyPurchasable} onClick={buy}>
           {buyLabel}
         </Button>
-        {variant && <SpecLabel className="self-start" items={[{ label: t("product.sku"), value: variant.sku }]} />}
+        <Specs locale={locale} page={page} variant={variant} t={t} />
         {hasSafety && (
           <Alert tone="warning" title={t("product.safety")}>
             <div className="flex flex-col gap-2">
@@ -154,6 +154,32 @@ const Gallery = ({ page, variantId, t }: { page: ProductPage; variantId: string 
           ))}
         </ul>
       )}
+    </section>
+  );
+};
+
+/**
+ * Tem thông số: mã SKU của biến thể đang chọn rồi các thuộc tính mô tả (chất liệu, công suất…) theo thứ tự của nhóm; số định dạng
+ * theo locale kèm đơn vị, có/không dịch theo locale, nhiều giá trị nối bằng dấu phẩy.
+ */
+const Specs = ({ locale, page, variant, t }: { locale: string; page: ProductPage; variant: ProductPage["variants"][number] | undefined; t: Translate }) => {
+  const number = new Intl.NumberFormat(locale.startsWith("vi") ? "vi-VN" : locale);
+  const display = (spec: ProductPage["specs"][number]) =>
+    spec.values
+      .map((value) => {
+        if (spec.dataType === "boolean") return value === "true" ? t("product.spec.yes") : t("product.spec.no");
+        if (spec.dataType === "number" && value !== "" && Number.isFinite(Number(value))) return [number.format(Number(value)), spec.unit].filter(Boolean).join(" ");
+        return value;
+      })
+      .join(", ");
+  const items = [...(variant ? [{ label: t("product.sku"), value: variant.sku }] : []), ...page.specs.map((spec) => ({ label: spec.label, value: display(spec) }))];
+  if (items.length === 0) return null;
+  return (
+    <section aria-labelledby="product-specs" className="flex flex-col gap-2">
+      <h2 id="product-specs" className="font-display text-lg font-semibold">
+        {t("product.specs")}
+      </h2>
+      <SpecLabel className="self-start" items={items} />
     </section>
   );
 };

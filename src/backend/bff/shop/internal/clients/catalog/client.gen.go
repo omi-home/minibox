@@ -236,11 +236,31 @@ type PublicProductView struct {
 	SeoTitle       *string            `json:"seoTitle"`
 
 	// Slug Slug theo locale; khác slug trong URL thì shop chuyển về slug này.
-	Slug     string               `json:"slug"`
+	Slug string `json:"slug"`
+
+	// Specs Thông số (thuộc tính mô tả có giá trị, không gồm thuộc tính tạo biến thể) theo thứ tự của nhóm, nhãn theo chuỗi fallback.
+	Specs    []PublicSpecView     `json:"specs"`
 	TaxonIds []openapi_types.UUID `json:"taxonIds"`
 
 	// Variants Biến thể đang hoạt động.
 	Variants []PublicVariantView `json:"variants"`
+}
+
+// PublicSpecView defines model for PublicSpecView.
+type PublicSpecView struct {
+	Code string `json:"code"`
+
+	// DataType text, number, boolean, select, multi_select (shop dịch boolean "true"/"false").
+	DataType string `json:"dataType"`
+
+	// Label Nhãn theo chuỗi fallback; thiếu hết thì là mã.
+	Label string `json:"label"`
+
+	// Unit Đơn vị (chỉ number); null = không có.
+	Unit *string `json:"unit"`
+
+	// Values Giá trị hiển thị; select/multi_select đã đổi mã sang nhãn theo chuỗi fallback.
+	Values []string `json:"values"`
 }
 
 // PublicVariantView defines model for PublicVariantView.

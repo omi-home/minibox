@@ -25,6 +25,7 @@ const page: ProductPage = {
     { code: "color", label: "Màu", values: [{ code: "red", label: "Đỏ" }, { code: "blue", label: "Xanh" }] },
     { code: "size", label: "Cỡ", values: [{ code: "s", label: "Nhỏ" }, { code: "l", label: "Lớn" }] },
   ],
+  specs: [],
   variants: [redSmall, redLarge, blueSmall],
   images: [
     { variantId: null, alt: "chung", width: 10, height: 10, renditions: [] },

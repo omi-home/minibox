@@ -580,7 +580,7 @@ components:
           format: int32
     ProductPage:
       type: object
-      required: [id, locale, name, description, slug, categoryId, taxonIds, options, variants, images, safety, alternates]
+      required: [id, locale, name, description, slug, categoryId, taxonIds, options, specs, variants, images, safety, alternates]
       properties:
         id:
           type: string
@@ -606,6 +606,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ProductOption"
+        specs:
+          description: Thông số (thuộc tính mô tả có giá trị) theo thứ tự của nhóm, nhãn theo locale.
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductSpec"
         variants:
           description: Biến thể đang bán.
           type: array
@@ -635,6 +640,22 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ProductOptionValue"
+    ProductSpec:
+      type: object
+      required: [label, dataType, unit, values]
+      properties:
+        label:
+          type: string
+        dataType:
+          description: text, number, boolean ("true"/"false", shop dịch), select, multi_select (giá trị đã là nhãn).
+          type: string
+        unit:
+          description: Đơn vị (chỉ number); null = không có.
+          type: [string, "null"]
+        values:
+          type: array
+          items:
+            type: string
     ProductOptionValue:
       type: object
       required: [code, label]

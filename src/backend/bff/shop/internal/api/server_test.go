@@ -718,6 +718,7 @@ func Test_ac250_2_trang_san_pham_gom_chi_tiet_bien_the_nhan_cung_cap_anh_va_canh
 		writeJSON(w, 200, map[string]any{"id": product, "locale": r.URL.Query().Get("locale"), "name": "Night lamp", "description": "<b>Ấm</b>",
 			"slug": "night-lamp", "seoTitle": nil, "seoDescription": nil, "categoryId": "019a0000-0000-7000-8000-000000000001", "taxonIds": []any{},
 			"attributes": []any{}, "alternates": []map[string]any{{"locale": "vi", "slug": "den-ngu"}},
+			"specs":   []map[string]any{{"code": "wattage", "label": "Wattage", "dataType": "number", "unit": "W", "values": []string{"5.5"}}},
 			"options": []map[string]any{{"code": "power-source", "label": "Power", "values": []map[string]any{{"code": "usb", "label": "USB"}, {"code": "battery", "label": "Battery"}}}},
 			"variants": []map[string]any{
 				{"id": usb, "sku": "L-USB", "options": []map[string]any{{"code": "power-source", "value": "usb"}}, "price": 150000, "hasFile": true},
@@ -756,6 +757,9 @@ func Test_ac250_2_trang_san_pham_gom_chi_tiet_bien_the_nhan_cung_cap_anh_va_canh
 	if string(variants) != `[{"hasFile":true,"id":"`+usb+`","labels":["in_stock"],"options":{"power-source":"usb"},"price":150000,"sku":"L-USB"},`+
 		`{"hasFile":false,"id":"`+battery+`","labels":["made_to_order"],"options":{"power-source":"battery"},"price":null,"sku":"L-BAT"}]` {
 		t.Fatalf("biến thể %s", variants)
+	}
+	if specs, _ := json.Marshal(page["specs"]); string(specs) != `[{"dataType":"number","label":"Wattage","unit":"W","values":["5.5"]}]` {
+		t.Fatalf("thông số %s", specs)
 	}
 	safety, _ := json.Marshal(page["safety"])
 	options, _ := json.Marshal(page["options"])

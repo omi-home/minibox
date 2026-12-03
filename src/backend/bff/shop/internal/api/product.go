@@ -12,7 +12,7 @@ import (
 )
 
 // GetProductPage cài GET /api/products/{slug}: chi tiết sản phẩm published của catalog theo locale của trang (như /api/ui), cảnh
-// báo an toàn, nhãn cung cấp với số lượng 1 của từng biến thể và ảnh công khai đã xử lý xong của content (giữ thứ tự bộ ảnh, bỏ
+// báo an toàn, thông số, nhãn cung cấp với số lượng 1 của từng biến thể và ảnh công khai đã xử lý xong của content (giữ thứ tự bộ ảnh, bỏ
 // ảnh chưa ready). Catalog 404 → 404; catalog/content lỗi → ErrServiceUnavailable.
 // ponytail: gọi supply từng biến thể tuần tự (vài biến thể/sản phẩm); gọi song song hoặc thêm route supply theo lô nếu đo thấy trễ.
 func (server *Server) GetProductPage(ctx context.Context, request gen.GetProductPageRequestObject) (gen.GetProductPageResponseObject, error) {
@@ -33,7 +33,7 @@ func (server *Server) GetProductPage(ctx context.Context, request gen.GetProduct
 		return nil, catalogError(safety.StatusCode(), safety.ApplicationproblemJSONDefault)
 	}
 	page := gen.ProductPage{Id: product.Id.String(), Locale: product.Locale, Name: product.Name, Description: product.Description, Slug: product.Slug,
-		CategoryId: product.CategoryId.String(), TaxonIds: []string{}, Options: []gen.ProductOption{}, Variants: []gen.ProductVariant{},
+		CategoryId: product.CategoryId.String(), TaxonIds: []string{}, Options: []gen.ProductOption{}, Specs: []gen.ProductSpec{}, Variants: []gen.ProductVariant{},
 		Images: []gen.ProductImage{}, Alternates: []gen.LocaleSlug{},
 		Safety: gen.ProductSafety{Warning: safety.JSON200.Warning, Usage: safety.JSON200.Usage, Claims: []gen.SafetyClaim{}}}
 	for _, taxonID := range product.TaxonIds {
@@ -41,6 +41,9 @@ func (server *Server) GetProductPage(ctx context.Context, request gen.GetProduct
 	}
 	for _, claim := range safety.JSON200.Claims {
 		page.Safety.Claims = append(page.Safety.Claims, gen.SafetyClaim{Kind: claim.Kind, Statement: claim.Statement})
+	}
+	for _, spec := range product.Specs {
+		page.Specs = append(page.Specs, gen.ProductSpec{Label: spec.Label, DataType: spec.DataType, Unit: spec.Unit, Values: spec.Values})
 	}
 	for _, option := range product.Options {
 		values := make([]gen.ProductOptionValue, 0, len(option.Values))

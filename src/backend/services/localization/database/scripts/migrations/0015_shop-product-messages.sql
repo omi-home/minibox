@@ -1,4 +1,4 @@
--- Chuỗi trang sản phẩm (#521): chọn biến thể (sheet trên mobile), giá và quy đổi ước tính, nhãn cung cấp, cảnh báo an toàn, ảnh,
+-- Chuỗi trang sản phẩm (#521): chọn biến thể (sheet trên mobile), giá và quy đổi ước tính, nhãn cung cấp, thông số, cảnh báo an toàn, ảnh,
 -- trạng thái lỗi; vi + en, đã xuất bản. Không ghi đè bản đã sửa qua trang Bản dịch. Bản tiếng Việt khớp mặc định trong
 -- apps/shop/src/lib/store-copy.ts (store-copy.test.ts kiểm).
 INSERT INTO ui_message (id, namespace, key, locale_code, draft_text, published_text, published_at) VALUES
@@ -40,6 +40,12 @@ INSERT INTO ui_message (id, namespace, key, locale_code, draft_text, published_t
   (uuidv7(), 'shop', 'product.images', 'en', 'Product images', 'Product images', now()),
   (uuidv7(), 'shop', 'product.image.show', 'vi', 'Xem ảnh {index}', 'Xem ảnh {index}', now()),
   (uuidv7(), 'shop', 'product.image.show', 'en', 'Show image {index}', 'Show image {index}', now()),
+  (uuidv7(), 'shop', 'product.specs', 'vi', 'Thông số', 'Thông số', now()),
+  (uuidv7(), 'shop', 'product.specs', 'en', 'Specifications', 'Specifications', now()),
+  (uuidv7(), 'shop', 'product.spec.yes', 'vi', 'Có', 'Có', now()),
+  (uuidv7(), 'shop', 'product.spec.yes', 'en', 'Yes', 'Yes', now()),
+  (uuidv7(), 'shop', 'product.spec.no', 'vi', 'Không', 'Không', now()),
+  (uuidv7(), 'shop', 'product.spec.no', 'en', 'No', 'No', now()),
   (uuidv7(), 'shop', 'product.sku', 'vi', 'Mã', 'Mã', now()),
   (uuidv7(), 'shop', 'product.sku', 'en', 'SKU', 'SKU', now()),
   (uuidv7(), 'shop', 'product.error.title', 'vi', 'Chưa tải được sản phẩm', 'Chưa tải được sản phẩm', now()),

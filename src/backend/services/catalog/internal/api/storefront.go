@@ -94,8 +94,12 @@ func (server *Server) GetPublicProduct(ctx context.Context, request gen.GetPubli
 	}
 	response := gen.GetPublicProduct200JSONResponse{Id: id, Locale: product.Text.Locale, Name: product.Text.Name, Description: optional(product.Text.Description),
 		Slug: product.Text.Slug, SeoTitle: optional(product.Text.SeoTitle), SeoDescription: optional(product.Text.SeoDescription), CategoryId: categoryID,
-		TaxonIds: []uuid.UUID{}, Attributes: []gen.ProductAttributeDto{}, Options: []gen.PublicOptionView{}, Variants: []gen.PublicVariantView{},
+		TaxonIds: []uuid.UUID{}, Attributes: []gen.ProductAttributeDto{}, Options: []gen.PublicOptionView{}, Specs: []gen.PublicSpecView{}, Variants: []gen.PublicVariantView{},
 		Media: []gen.PublicMediaView{}, Alternates: []gen.LocaleSlug{}}
+	for _, spec := range product.Specs {
+		response.Specs = append(response.Specs, gen.PublicSpecView{Code: spec.Code, Label: spec.Label, DataType: spec.DataType, Unit: optional(spec.Unit),
+			Values: spec.Values})
+	}
 	for _, option := range product.Options {
 		values := make([]gen.PublicOptionValueView, 0, len(option.Values))
 		for _, value := range option.Values {
