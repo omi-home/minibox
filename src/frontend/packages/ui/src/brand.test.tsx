@@ -14,7 +14,15 @@ test("ac231_2 logo rút gọn chỉ còn khối M khi withWordmark=false", () =>
   const { container } = render(<Logo withWordmark={false} title="Về trang chủ Minibox" />);
   expect(screen.getByRole("img", { name: "Về trang chủ Minibox" })).toBeTruthy();
   expect(screen.queryByText("inibox")).toBeNull();
-  expect(container.querySelectorAll(".logo-cube [data-face]")).toHaveLength(6);
+  expect(container.querySelector('.logo-cube [data-face="mark"]')).toBeTruthy();
+});
+
+test("ac663 logo dùng khối hộp isometric của trang đăng nhập: chữ M nằm trên mặt phải", () => {
+  const { container } = render(<Logo withWordmark={false} />);
+  const faces = [...container.querySelectorAll(".logo-cube svg [data-face]")].map((face) => face.getAttribute("data-face"));
+  expect(faces).toEqual(expect.arrayContaining(["left", "right", "lid-top", "mark"]));
+  const xs = container.querySelector('[data-face="mark"]')!.getAttribute("points")!.split(" ").map((point) => Number(point.split(",")[0]));
+  expect(Math.min(...xs)).toBeGreaterThan(0);
 });
 
 test("ac231_2 flyToCart thả hộp chữ M bay vào giỏ rồi dọn đi; không có giỏ thì bỏ qua", async () => {
@@ -30,7 +38,7 @@ test("ac231_2 flyToCart thả hộp chữ M bay vào giỏ rồi dọn đi; khô
   const animate = vi.fn(() => ({ finished: new Promise<void>((r) => (land = r)) }));
   Element.prototype.animate = animate as unknown as Element["animate"];
   const flight = flyToCart(button);
-  expect(document.querySelectorAll(".cart-fly .logo-cube [data-face]")).toHaveLength(6);
+  expect(document.querySelector('.cart-fly .logo-cube [data-face="mark"]')).toBeTruthy();
   land();
   await flight;
   expect(document.querySelector(".cart-fly")).toBeNull();

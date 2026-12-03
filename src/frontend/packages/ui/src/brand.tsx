@@ -1,5 +1,5 @@
 /*
- * Nhận diện Minibox (spec #448 §5): logo là khối lập phương chữ M tự xoay; biểu tượng tải là khối isometric 30° vẽ bằng currentColor
+ * Nhận diện Minibox (spec #448 §5, #663): logo là khối hộp isometric chữ M (cùng hình hộp in ở màn đăng nhập); biểu tượng tải là khối isometric 30° vẽ bằng currentColor
  * (ba mặt độ đậm khác nhau) nên theo màu chữ của nơi đặt (nút, trang).
  */
 import { type ComponentProps } from "react";
@@ -12,8 +12,27 @@ const faces = {
   right: "28,11 16,18 16,30 28,23",
 };
 
-/** Sáu mặt của khối chữ M (theme.css `.logo-cube [data-face]`). */
-const cubeFaces = ["front", "right", "back", "left", "top", "bottom"];
+/**
+ * Khối hộp chữ M của logo, cùng hình với hộp in ở màn đăng nhập shop (print-box.tsx, cạnh 10, góc 30°): hai mặt bên có vân lớp in,
+ * nắp dày dán băng keo hổ phách, chữ M trên mặt phải. Màu đặt ở theme.css `.logo-cube [data-face]`. Một nguồn cho cả {@link Logo}
+ * (JSX) và {@link flyToCart} (chuỗi SVG).
+ */
+const cubeShapes: [tag: "polygon" | "polyline" | "path", face: string, geometry: { points?: string; d?: string }][] = [
+  ["polygon", "left", { points: "-8.66,-5 0,0 0,10 -8.66,5" }],
+  ["polygon", "right", { points: "0,0 8.66,-5 8.66,5 0,10" }],
+  ["path", "layers", { d: "M-8.66 -2L0 3L8.66 -2M-8.66 0.5L0 5.5L8.66 0.5M-8.66 3L0 8L8.66 3" }],
+  ["polyline", "mark", { points: "2.25,6.1 2.25,1.7 4.33,3.1 6.41,-0.7 6.41,3.7" }],
+  ["polygon", "lid-left", { points: "-8.66,-6.1 0,-1.1 0,0 -8.66,-5" }],
+  ["polygon", "lid-right", { points: "0,-1.1 8.66,-6.1 8.66,-5 0,0" }],
+  ["polygon", "lid-top", { points: "0,-11.1 8.66,-6.1 0,-1.1 -8.66,-6.1" }],
+  ["polyline", "tape", { points: "-4.33,-8.6 4.33,-3.6 4.33,-2.5" }],
+];
+const cubeViewBox = "-9.2 -11.6 18.4 22.2";
+
+/** Khối hộp chữ M dạng chuỗi SVG cho phần tử dựng ngoài React ({@link flyToCart}). */
+const cubeMarkup = `<svg viewBox="${cubeViewBox}">${cubeShapes
+  .map(([tag, face, geometry]) => `<${tag} data-face="${face}" ${Object.entries(geometry).map(([name, value]) => `${name}="${value}"`).join(" ")}/>`)
+  .join("")}</svg>`;
 
 /** Thuộc tính của {@link Logo}. */
 export type LogoProps = {
@@ -28,9 +47,8 @@ export type LogoProps = {
 };
 
 /**
- * Logo Minibox: khối lập phương 3D có chữ M trên bốn mặt bên, vân lớp in và mặt trên lưới infill như vật vừa in 3D xong.
- * Khi tải, khối được in dựng từ dưới lên theo từng lớp, rồi tự xoay từng nấc 90° như tay xoay hộp (theme.css `.logo-cube`).
- * Bản đầy đủ nối chữ "inibox.vn" ngay sau khối để đọc thành "Minibox.vn". Đứng yên ở mặt trước khi người dùng bật giảm chuyển động.
+ * Logo Minibox: khối hộp isometric chữ M trên mặt phải, vân lớp in, nắp dán băng keo, cùng hình hộp in ở màn đăng nhập shop.
+ * Khi tải, khối được in dựng từ dưới lên theo từng lớp rồi đậy nắp (theme.css `.logo-cube`). Bản đầy đủ nối chữ "inibox.vn" ngay sau khối để đọc thành "Minibox.vn". Hiện ngay, không in, khi người dùng bật giảm chuyển động.
  *
  * @param props - {@link LogoProps}.
  * @returns Khung logo có vai trò ảnh và tên đọc; khối và chữ bên trong ẩn với trình đọc màn hình.
@@ -48,11 +66,11 @@ export const Logo = ({ withWordmark = true, title = "Minibox", className, tone =
       )}
     >
       <span aria-hidden className="logo-cube">
-        <span>
-          {cubeFaces.map((f) => (
-            <i key={f} data-face={f} />
+        <svg viewBox={cubeViewBox}>
+          {cubeShapes.map(([Tag, face, geometry]) => (
+            <Tag key={face} data-face={face} {...geometry} />
           ))}
-        </span>
+        </svg>
       </span>
       {withWordmark && (
         <span aria-hidden className="logo-word font-display text-[1.125em] font-bold leading-none tracking-tight">
@@ -97,7 +115,7 @@ export const flyToCart = async (source: Element) => {
   outer.className = "cart-fly";
   outer.setAttribute("aria-hidden", "true");
   Object.assign(outer.style, { left: `${x0}px`, top: `${y0}px`, fontSize: `${size / 1.15}px` });
-  outer.innerHTML = `<span><span class="logo-cube"><span>${cubeFaces.map((f) => `<i data-face="${f}"></i>`).join("")}</span></span></span>`;
+  outer.innerHTML = `<span><span class="logo-cube">${cubeMarkup}</span></span>`;
   document.body.append(outer);
 
   const duration = 800;

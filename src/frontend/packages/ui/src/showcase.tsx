@@ -251,7 +251,7 @@ export const DesignShowcase = () => {
             <p className="max-w-prose text-lg text-muted">Một bộ token và component cho cửa hàng và trang quản trị. Bộ nhận diện Rừng sâu, đổi sáng/tối ở thanh trên cùng.</p>
           </header>
 
-          <Section id="nhan-dien" title="Nhận diện" desc="Khối lập phương chữ M tự xoay như tay xoay hộp; bản đầy đủ nối thành Minibox.vn. Vân lớp in và mặt trên lưới infill gợi vật vừa in 3D xong. Nền là rừng thông buổi sáng (sáng) và dưới trăng (tối).">
+          <Section id="nhan-dien" title="Nhận diện" desc="Khối hộp chữ M như hộp in ở màn đăng nhập; bản đầy đủ nối thành Minibox.vn. Vân lớp in và mặt trên lưới infill gợi vật vừa in 3D xong. Nền là rừng thông buổi sáng (sáng) và dưới trăng (tối).">
             <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
               <Box className="flex min-h-56 flex-col justify-between gap-8 bg-surface-raised p-6">
                 <div key={replay}>
