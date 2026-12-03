@@ -3,8 +3,8 @@ import { translator } from "@minibox/api-clients";
 import { AccountMenu, type BottomNavItem, HeaderSearch, RegionMenu, ShopShell, type ThemeMode, ThemeToggle, themeOptions } from "@minibox/ui";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { type ReactNode, useState } from "react";
-import { applyTheme, CURRENCIES, CURRENCY_COOKIE, FLAGS, LOCALE_COOKIE, remember } from "@/lib/preferences";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { applyTheme, CURRENCIES, CURRENCY_COOKIE, currencyOf, FLAGS, LOCALE_COOKIE, remember, THEME_COOKIE, themeOf } from "@/lib/preferences";
 import { localePath } from "@/lib/seo";
 import type { StoreTextKey } from "@/lib/store-copy";
 
@@ -14,14 +14,8 @@ export type ShopFrameProps = {
   locale: string;
   /** Các locale đang bật. */
   locales: { code: string; name: string }[];
-  /** Giao diện đọc từ cookie. */
-  theme: ThemeMode;
-  /** Tiền tệ hiển thị đọc từ cookie. */
-  currency: string;
-  /** Khách đã đăng nhập đủ. */
-  signedIn: boolean;
-  /** Mục điều hướng dưới (mobile). */
-  nav: BottomNavItem[];
+  /** Mục điều hướng dưới (mobile); `signedInHref` là đích thay `href` khi khách đã đăng nhập. */
+  nav: (BottomNavItem & { signedInHref?: string })[];
   /** Mục điều hướng trên header (từ tablet). */
   headerNav: BottomNavItem[];
   /** Chuỗi đã dịch của khung theo key `shell.*`/`home.*` (mẫu `{x}` thay ở client). */
@@ -32,20 +26,41 @@ export type ShopFrameProps = {
   children: ReactNode;
 };
 
+/** Cookie chỉ đổi qua chính khung này (ghi kèm setState) nên không cần lắng nghe. */
+const subscribeNothing = () => () => {};
+
+/** Giá trị cookie `name` ở trình duyệt. */
+const cookieValue = (name: string) => document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`))?.[1];
+
 /**
  * Cầu client cho `ShopShell`: gắn `next/link`, ô tìm, nút giao diện, menu ngôn ngữ và tiền tệ (từ laptop) và menu tài khoản dạng
  * avatar (mọi cỡ; dưới laptop đây là chỗ đổi giao diện, ngôn ngữ, tiền tệ). Đổi ngôn ngữ chuyển sang cùng trang dưới tiền tố
- * `/<locale>` (một URL một ngôn ngữ, spec §6.6); giao diện và tiền tệ ghi cookie.
+ * `/<locale>` (một URL một ngôn ngữ, spec §6.6); giao diện và tiền tệ ghi cookie. HTML giống nhau với mọi khách (ISR): sau khi
+ * hydrate mới đọc cookie giao diện, tiền tệ và hỏi `/api/session` để đổi menu tài khoản.
  *
  * @param props - {@link ShopFrameProps}.
  * @returns Khung trang shop.
  * @remarks ponytail: ô tìm gửi tới `/tim-kiem?q=` chưa có trang kết quả; tiền tệ mới chỉ ghi cookie (chưa có giá quy đổi).
  */
-export const ShopFrame = ({ locale, locales, theme: initialTheme, currency: initialCurrency, signedIn, nav, headerNav, text, footer, children }: ShopFrameProps) => {
+export const ShopFrame = ({ locale, locales, nav, headerNav, text, footer, children }: ShopFrameProps) => {
   const router = useRouter();
   const pathname = usePathname();
-  const [theme, setTheme] = useState(initialTheme);
-  const [currency, setCurrency] = useState(initialCurrency);
+  // HTML dựng chung cho mọi khách (server: theo hệ thống, VND); trình duyệt đọc cookie khi hydrate, lựa chọn mới ghi đè.
+  const savedTheme = useSyncExternalStore(subscribeNothing, () => themeOf(cookieValue(THEME_COOKIE)), () => "system" as ThemeMode);
+  const savedCurrency = useSyncExternalStore(subscribeNothing, () => currencyOf(cookieValue(CURRENCY_COOKIE)), () => "VND");
+  const [chosenTheme, setTheme] = useState<ThemeMode>();
+  const [chosenCurrency, setCurrency] = useState<string>();
+  const theme = chosenTheme ?? savedTheme;
+  const currency = chosenCurrency ?? savedCurrency;
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/session", { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((session: { status?: string } | null) => setSignedIn(session?.status === "signed_in"))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
   const t: (key: StoreTextKey, values?: Record<string, string | number>) => string = translator(text);
   const path = (href: string) => localePath(locale, href);
   const bare = locale === "vi" ? pathname : pathname.slice(locale.length + 1) || "/";
@@ -77,7 +92,7 @@ export const ShopFrame = ({ locale, locales, theme: initialTheme, currency: init
   };
   return (
     <ShopShell
-      nav={nav}
+      nav={nav.map(({ signedInHref, ...item }) => ({ ...item, href: signedIn && signedInHref ? signedInHref : item.href }))}
       headerNav={headerNav}
       link={Link}
       homeHref={path("/")}

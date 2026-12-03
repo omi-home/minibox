@@ -768,7 +768,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Tìm biến thể đang bán theo SKU chính xác → tên chứa cụm tìm (bỏ dấu) → gợi ý gần đúng (pg_trgm); lọc và sắp xếp (công khai). Cần q hoặc categoryId. */
+        /** Tìm biến thể đang bán theo SKU chính xác → tên chứa cụm tìm (bỏ dấu) → gợi ý gần đúng (pg_trgm); lọc và sắp xếp (công khai). Cần q, categoryId hoặc taxonId. */
         get: operations["searchCatalog"];
         put?: never;
         post?: never;
@@ -1493,6 +1493,8 @@ export interface components {
             sku: string;
             /** @description Tên theo locale tìm. */
             name: string;
+            /** @description Slug hiện hành của sản phẩm theo locale tìm (link trang sản phẩm). */
+            slug: string;
             /** @description sku (SKU khớp chính xác), text (tên chứa cụm tìm hoặc duyệt danh mục), suggestion (gần đúng). */
             match: string;
             /**
@@ -2909,7 +2911,10 @@ export interface operations {
                 locale?: components["parameters"]["Locale"];
                 /** @description Số kết quả tối đa; vắng = 20. */
                 limit?: number;
+                /** @description Danh mục, gồm cả sản phẩm của danh mục con chưa xóa (trang danh mục). */
                 categoryId?: string;
+                /** @description Bộ sưu tập hoặc thẻ chứa sản phẩm (trang bộ sưu tập). */
+                taxonId?: string;
                 minPrice?: number;
                 maxPrice?: number;
                 /** @description Thuộc tính lọc, đi cùng attributeValue. */
@@ -2951,7 +2956,10 @@ export interface operations {
                 locale?: components["parameters"]["Locale"];
                 /** @description Số kết quả tối đa; vắng = 20. */
                 limit?: number;
+                /** @description Danh mục, gồm cả sản phẩm của danh mục con chưa xóa (trang danh mục). */
                 categoryId?: string;
+                /** @description Bộ sưu tập hoặc thẻ chứa sản phẩm (trang bộ sưu tập). */
+                taxonId?: string;
                 minPrice?: number;
                 maxPrice?: number;
                 /** @description Thuộc tính lọc, đi cùng attributeValue. */

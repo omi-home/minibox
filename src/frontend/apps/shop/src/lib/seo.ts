@@ -13,6 +13,18 @@ export function localePath(locale: string, path: string): string {
   return path === "/" ? `/${locale}` : `/${locale}${path}`;
 }
 
+/**
+ * Đường dẫn trang con của một mục (danh mục, bộ sưu tập, sản phẩm): `/<tiền tố của mục theo locale>/<slug>` dưới tiền tố locale.
+ *
+ * @param locale - Mã locale của trang.
+ * @param section - Tiền tố của mục theo locale (chuỗi `route.*` của localization, vd. `danh-muc`, `categories`).
+ * @param slug - Slug đã dịch (encode thành một đoạn đường dẫn).
+ * @returns Đường dẫn tuyệt đối trong site.
+ */
+export function sectionPath(locale: string, section: string, slug: string): string {
+  return localePath(locale, `/${encodeURIComponent(section)}/${encodeURIComponent(slug)}`);
+}
+
 /** Đường dẫn của một trang theo từng locale đã xuất bản bản dịch, ví dụ `{ vi: "/san-pham/coc", en: "/products/mug" }`. */
 export type LocalizedPaths = Record<string, string>;
 

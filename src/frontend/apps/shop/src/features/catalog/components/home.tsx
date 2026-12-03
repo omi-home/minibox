@@ -12,7 +12,7 @@ import type { ReactNode } from "react";
 import { StoreShell } from "@/components/layout/store-shell";
 import { currentStorefront, type Storefront } from "@/lib/bff";
 import { getTranslator, locales as enabledLocales } from "@/lib/i18n";
-import { localePath, pageMetadata, siteUrl } from "@/lib/seo";
+import { localePath, pageMetadata, sectionPath, siteUrl } from "@/lib/seo";
 
 /**
  * Đường dẫn trang chủ theo mọi locale đang bật (chuỗi giao diện luôn có, thiếu key rơi về fallback).
@@ -35,18 +35,20 @@ export const homeMetadata = async (locale: string): Promise<Metadata> =>
 const grid =
   "grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 2xl:grid-cols-6";
 
-/** Một hộp danh mục/bộ sưu tập: khối isometric + tên + mô tả ngắn. */
+/** Một hộp danh mục/bộ sưu tập dẫn tới trang của nó: khối isometric + tên + mô tả ngắn. */
 const TaxonBox = ({
+  href,
   name,
   description,
   note,
 }: {
+  href: string;
   name: string;
   description?: string | null;
   note?: string;
 }) => (
-  <Box asChild className="flex h-full flex-col gap-3">
-    <article>
+  <Box asChild interactive className="flex h-full flex-col gap-3">
+    <Link href={href}>
       <ProductMedia alt="" className="-mx-1 -mt-1" />
       <div className="flex flex-col gap-1">
         <h3 className="font-display text-base font-semibold text-balance">
@@ -57,7 +59,7 @@ const TaxonBox = ({
         )}
         {note && <p className="font-mono text-xs text-muted">{note}</p>}
       </div>
-    </article>
+    </Link>
   </Box>
 );
 
@@ -97,7 +99,6 @@ const Section = ({
  *
  * @param props - `locale` của trang (`vi` ở `/`, locale khác ở `/<locale>`).
  * @returns Trang chủ.
- * @remarks ponytail: hộp chưa là link vì chưa có trang danh mục/bộ sưu tập; gắn link khi có route của chúng.
  */
 export const Home = async ({ locale }: { locale: string }) => {
   const [t, storefront] = await Promise.all([
@@ -150,6 +151,7 @@ export const Home = async ({ locale }: { locale: string }) => {
               {data.categories.map((category) => (
                 <li key={category.id}>
                   <TaxonBox
+                    href={sectionPath(locale, t("route.category"), category.slug)}
                     name={category.name}
                     description={category.description}
                     note={
@@ -175,6 +177,7 @@ export const Home = async ({ locale }: { locale: string }) => {
               {data.collections.map((collection) => (
                 <li key={collection.id}>
                   <TaxonBox
+                    href={sectionPath(locale, t("route.collection"), collection.slug)}
                     name={collection.name}
                     description={collection.description}
                   />

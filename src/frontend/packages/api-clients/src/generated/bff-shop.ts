@@ -51,6 +51,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sản phẩm đang bán (published) theo bộ lọc của trang danh mục/bộ sưu tập, gom theo sản phẩm, kèm facet của catalog (công khai). Cần q, categoryId hoặc taxonId. */
+        get: operations["searchProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/slug-redirects/{kind}/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Slug hiện hành của sản phẩm/danh mục/bộ sưu tập công khai từng dùng slug cũ, để shop chuyển hướng vĩnh viễn (công khai); 404 nếu không có. */
+        get: operations["resolveSlugRedirect"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/register": {
         parameters: {
             query?: never;
@@ -303,6 +337,46 @@ export interface components {
         StorefrontCategory: components["schemas"]["StorefrontTaxon"] & {
             children: components["schemas"]["StorefrontCategory"][];
         };
+        SearchResults: {
+            /** @description Theo thứ tự của catalog (sản phẩm đứng ở vị trí biến thể đầu tiên của nó), tối đa 50 biến thể. */
+            products: components["schemas"]["ProductCard"][];
+            facets: components["schemas"]["SearchFacets"];
+        };
+        ProductCard: {
+            id: string;
+            /** @description Slug hiện hành theo locale của trang. */
+            slug: string;
+            name: string;
+            /**
+             * Format: int64
+             * @description Giá thấp nhất (VND) trong các biến thể khớp; null khi chưa có giá.
+             */
+            price: number | null;
+            /**
+             * Format: int32
+             * @description Số biến thể khớp bộ lọc.
+             */
+            variantCount: number;
+        };
+        /** @description Số biến thể (không phải sản phẩm) trên đúng tập đã lọc. */
+        SearchFacets: {
+            categories: components["schemas"]["CategoryFacet"][];
+            /** Format: int32 */
+            inStock: number;
+            /** Format: int32 */
+            needsPrint: number;
+            /** Format: int32 */
+            hasFile: number;
+        };
+        CategoryFacet: {
+            categoryId: string;
+            /** Format: int32 */
+            count: number;
+        };
+        LocaleSlug: {
+            locale: string;
+            slug: string;
+        };
         LocaleOption: {
             code: string;
             name: string;
@@ -368,6 +442,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description Tiền tố `/<locale>/` trên URL của trang như `/api/ui`; bỏ trống là trang `vi` ở gốc. */
+        PageLocale: string;
         Provider: string;
     };
     requestBodies: never;
@@ -440,6 +516,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Storefront"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    searchProducts: {
+        parameters: {
+            query?: {
+                /** @description Tiền tố `/<locale>/` trên URL của trang như `/api/ui`; bỏ trống là trang `vi` ở gốc. */
+                locale?: components["parameters"]["PageLocale"];
+                q?: string;
+                /** @description Danh mục, gồm cả danh mục con. */
+                categoryId?: string;
+                /** @description Bộ sưu tập chứa sản phẩm. */
+                taxonId?: string;
+                minPrice?: number;
+                maxPrice?: number;
+                inStock?: boolean;
+                needsPrint?: boolean;
+                hasFile?: boolean;
+                sort?: "relevance" | "price_asc" | "price_desc" | "newest" | "bestseller" | "rating";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResults"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    resolveSlugRedirect: {
+        parameters: {
+            query?: {
+                /** @description Tiền tố `/<locale>/` trên URL của trang như `/api/ui`; bỏ trống là trang `vi` ở gốc. */
+                locale?: components["parameters"]["PageLocale"];
+            };
+            header?: never;
+            path: {
+                kind: "product" | "category" | "collection";
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocaleSlug"];
                 };
             };
             default: components["responses"]["Problem"];
