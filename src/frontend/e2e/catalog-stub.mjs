@@ -1,13 +1,50 @@
-// Stub route công khai của service catalog cho e2e (contracts/openapi/catalog.yaml: GET /categories, GET /collections) mà bff-shop
-// gọi để dựng điều hướng và trang chủ shop. Dữ liệu cố định, tên theo locale yêu cầu (thiếu bản dịch thì trả bản vi như catalog).
+// Stub route công khai của service catalog cho e2e (contracts/openapi/catalog.yaml: GET /categories, /collections, /search,
+// /search/facets, /slug-redirects/{kind}/{slug}) mà bff-shop gọi để dựng điều hướng, trang chủ và trang danh mục/bộ sưu tập. Dữ liệu
+// cố định, tên theo locale yêu cầu (thiếu bản dịch thì trả bản vi như catalog). Tìm kiếm lọc như catalog: danh mục gồm danh mục con,
+// bộ sưu tập theo taxonId, giá, cờ cung cấp, sắp xếp theo giá.
 import http from "node:http";
 
 const port = Number(process.argv[2] ?? 3106);
 const names = {
-  vi: { toys: "Đồ chơi khớp nối", dino: "Khủng long", decor: "Trang trí bàn làm việc", winter: "Quà mùa đông" },
-  en: { toys: "Articulated toys", dino: "Dinosaurs", decor: "Desk decor", winter: "Winter gifts" },
+  vi: { toys: "Đồ chơi khớp nối", dino: "Khủng long", decor: "Trang trí bàn làm việc", winter: "Quà mùa đông", rex: "Khủng long T-Rex", dragon: "Rồng khớp nối", lamp: "Đèn ngủ gốm" },
+  en: { toys: "Articulated toys", dino: "Dinosaurs", decor: "Desk decor", winter: "Winter gifts", rex: "T-Rex dinosaur", dragon: "Articulated dragon", lamp: "Ceramic night lamp" },
 };
 const id = (n) => `019a0000-0000-7000-8000-${String(n).padStart(12, "0")}`;
+const toys = id(1);
+const dino = id(2);
+const decor = id(3);
+const winter = id(4);
+// Biến thể đang bán: sản phẩm, danh mục, bộ sưu tập, giá, cờ cung cấp.
+const variants = [
+  { variant: id(21), product: id(11), key: "rex", slug: "khung-long-t-rex", category: dino, taxa: [winter], price: 120000, inStock: true, needsPrint: false, hasFile: true },
+  { variant: id(22), product: id(11), key: "rex", slug: "khung-long-t-rex", category: dino, taxa: [winter], price: 180000, inStock: false, needsPrint: true, hasFile: true },
+  { variant: id(23), product: id(12), key: "dragon", slug: "rong-khop-noi", category: toys, taxa: [], price: 250000, inStock: false, needsPrint: true, hasFile: false },
+  { variant: id(24), product: id(13), key: "lamp", slug: "den-ngu-gom", category: decor, taxa: [winter], price: 90000, inStock: true, needsPrint: false, hasFile: false },
+];
+const subtree = { [toys]: [toys, dino], [dino]: [dino], [decor]: [decor] };
+
+const search = (params) => {
+  const flag = (name) => params.get(name) === "true";
+  const number = (name) => (params.has(name) ? Number(params.get(name)) : undefined);
+  const categoryId = params.get("categoryId");
+  const taxonId = params.get("taxonId");
+  const minPrice = number("minPrice");
+  const maxPrice = number("maxPrice");
+  const matched = variants.filter(
+    (v) =>
+      (!categoryId || (subtree[categoryId] ?? []).includes(v.category)) &&
+      (!taxonId || v.taxa.includes(taxonId)) &&
+      (minPrice === undefined || v.price >= minPrice) &&
+      (maxPrice === undefined || v.price <= maxPrice) &&
+      (!flag("inStock") || v.inStock) &&
+      (!flag("needsPrint") || v.needsPrint) &&
+      (!flag("hasFile") || v.hasFile),
+  );
+  const sort = params.get("sort");
+  if (sort === "price_asc") matched.sort((a, b) => a.price - b.price);
+  if (sort === "price_desc") matched.sort((a, b) => b.price - a.price);
+  return matched;
+};
 
 http
   .createServer((req, res) => {
@@ -15,12 +52,22 @@ http
     const locale = url.searchParams.get("locale") in names ? url.searchParams.get("locale") : "vi";
     const text = names[locale];
     const node = (n, key, slug, children = []) => ({ id: id(n), locale, name: text[key], description: null, slug, children });
-    const body =
-      url.pathname === "/categories"
-        ? [node(1, "toys", "do-choi-khop-noi", [node(2, "dino", "khung-long")]), node(3, "decor", "trang-tri-ban")]
-        : url.pathname === "/collections"
-          ? [{ id: id(4), locale, name: text.winter, description: null, slug: "qua-mua-dong" }]
-          : undefined;
+    const redirect = url.pathname.match(/^\/slug-redirects\/(\w+)\/(.+)$/);
+    let body;
+    if (url.pathname === "/categories") body = [node(1, "toys", "do-choi-khop-noi", [node(2, "dino", "khung-long")]), node(3, "decor", "trang-tri-ban")];
+    else if (url.pathname === "/collections") body = [{ id: winter, locale, name: text.winter, description: "Đồ in tặng dịp cuối năm.", slug: "qua-mua-dong" }];
+    else if ((url.pathname === "/search" || url.pathname === "/search/facets") && !url.searchParams.get("categoryId") && !url.searchParams.get("taxonId") && !url.searchParams.get("q")) {
+      res.writeHead(400, { "content-type": "application/problem+json" });
+      res.end(JSON.stringify({ status: 400, title: "validation_failed", type: "about:blank", code: "validation_failed" }));
+      return;
+    } else if (url.pathname === "/search")
+      body = search(url.searchParams).map((v) => ({ variantId: v.variant, productId: v.product, sku: v.variant.slice(-4), name: text[v.key], slug: v.slug, match: "text", score: 0, price: v.price }));
+    else if (url.pathname === "/search/facets") {
+      const matched = search(url.searchParams);
+      const categories = [...new Set(matched.map((v) => v.category))].map((categoryId) => ({ categoryId, count: matched.filter((v) => v.category === categoryId).length }));
+      const count = (name) => matched.filter((v) => v[name]).length;
+      body = { categories, attributes: [], flags: { inStock: count("inStock"), needsPrint: count("needsPrint"), hasFile: count("hasFile") } };
+    } else if (redirect && redirect[1] === "category" && redirect[2] === "do-choi") body = { locale, slug: "do-choi-khop-noi" };
     res.writeHead(body ? 200 : 404, { "content-type": "application/json" });
     res.end(JSON.stringify(body ?? { status: 404, title: "not_found", type: "about:blank" }));
   })

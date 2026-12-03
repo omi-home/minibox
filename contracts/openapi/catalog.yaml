@@ -966,7 +966,7 @@ paths:
     get:
       operationId: searchCatalog
       tags: [Search]
-      summary: Tìm biến thể đang bán theo SKU chính xác → tên chứa cụm tìm (bỏ dấu) → gợi ý gần đúng (pg_trgm); lọc và sắp xếp (công khai). Cần q hoặc categoryId.
+      summary: Tìm biến thể đang bán theo SKU chính xác → tên chứa cụm tìm (bỏ dấu) → gợi ý gần đúng (pg_trgm); lọc và sắp xếp (công khai). Cần q, categoryId hoặc taxonId.
       parameters: &searchParameters
         - name: q
           in: query
@@ -985,6 +985,13 @@ paths:
             maximum: 50
         - name: categoryId
           in: query
+          description: Danh mục, gồm cả sản phẩm của danh mục con chưa xóa (trang danh mục).
+          schema:
+            type: string
+            format: uuid
+        - name: taxonId
+          in: query
+          description: Bộ sưu tập hoặc thẻ chứa sản phẩm (trang bộ sưu tập).
           schema:
             type: string
             format: uuid
@@ -2420,7 +2427,7 @@ components:
             $ref: "#/components/schemas/SafetyClaimView"
     SearchHit:
       type: object
-      required: [variantId, productId, sku, name, match, score, price]
+      required: [variantId, productId, sku, name, slug, match, score, price]
       properties:
         variantId:
           type: string
@@ -2432,6 +2439,9 @@ components:
           type: string
         name:
           description: Tên theo locale tìm.
+          type: string
+        slug:
+          description: Slug hiện hành của sản phẩm theo locale tìm (link trang sản phẩm).
           type: string
         match:
           description: sku (SKU khớp chính xác), text (tên chứa cụm tìm hoặc duyệt danh mục), suggestion (gần đúng).

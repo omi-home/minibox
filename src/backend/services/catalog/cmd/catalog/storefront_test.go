@@ -34,6 +34,7 @@ type searchHit struct {
 	ProductID string  `json:"productId"`
 	SKU       string  `json:"sku"`
 	Name      string  `json:"name"`
+	Slug      string  `json:"slug"`
 	Match     string  `json:"match"`
 	Score     float32 `json:"score"`
 	Price     *int64  `json:"price"`
@@ -295,6 +296,49 @@ func TestCuaHangVaTimKiem(t *testing.T) {
 			if status := client.status(http.MethodGet, path, anonymous, nil); status != http.StatusBadRequest {
 				t.Fatalf("%s: %d", path, status)
 			}
+		}
+	})
+
+	t.Run("trang danh mục gồm sản phẩm của danh mục con; trang bộ sưu tập lọc theo taxonId; hit có slug sản phẩm theo locale", func(t *testing.T) {
+		client := newClient(t)
+		parent := client.createCategory("tree-parent", "")
+		child := client.createCategory("tree-child", parent)
+		inParent := client.publishedProduct("tree-a", "TREE-A")
+		inChild := client.publishedProduct("tree-b", "TREE-B")
+		elsewhere := client.publishedProduct("tree-c", "TREE-C")
+		collection := client.create("/admin/collections", curator, map[string]any{"sortOrder": 0, "translations": texts("tree-col")})
+		client.exec(fmt.Sprintf(`UPDATE product SET category_id = '%[1]s' WHERE id = '%[3]s';
+			UPDATE product SET category_id = '%[2]s' WHERE id = '%[4]s';
+			INSERT INTO product_taxon (product_id, taxon_id) VALUES ('%[4]s', '%[5]s'), ('%[6]s', '%[5]s')`,
+			parent, child, inParent, inChild, collection, elsewhere))
+		sorted := func(ids []string) []string { slices.Sort(ids); return ids }
+		byParent, parentFacets := client.search("categoryId=" + parent)
+		if got, want := sorted(productIDs(byParent)), sorted([]string{inParent, inChild}); !slices.Equal(got, want) {
+			t.Fatalf("danh mục cha: %v, muốn %v", got, want)
+		}
+		if facets := parentFacets.Categories; len(facets) != 2 || !slices.Contains(facets, categoryFacet{child, 1}) || !slices.Contains(facets, categoryFacet{parent, 1}) {
+			t.Fatalf("facet danh mục cha: %+v", facets)
+		}
+		if byChild, _ := client.search("categoryId=" + child); !slices.Equal(productIDs(byChild), []string{inChild}) {
+			t.Fatalf("danh mục con: %v", productIDs(byChild))
+		}
+		byCollection, _ := client.search("taxonId=" + collection)
+		if got, want := sorted(productIDs(byCollection)), sorted([]string{inChild, elsewhere}); !slices.Equal(got, want) {
+			t.Fatalf("bộ sưu tập: %v, muốn %v", got, want)
+		}
+		if both, _ := client.search("taxonId=" + collection + "&categoryId=" + parent); !slices.Equal(productIDs(both), []string{inChild}) {
+			t.Fatalf("bộ sưu tập + danh mục: %v", productIDs(both))
+		}
+		var english []searchHit
+		client.get("/search?locale=en&taxonId="+collection+"&q="+url.QueryEscape("night lamp"), anonymous, &english)
+		if index := slices.IndexFunc(english, func(hit searchHit) bool { return hit.ProductID == inChild }); index < 0 || english[index].Slug != "tree-b-en" {
+			t.Fatalf("slug en: %+v", english)
+		}
+		if index := slices.IndexFunc(byParent, func(hit searchHit) bool { return hit.ProductID == inParent }); byParent[index].Slug != "tree-a" {
+			t.Fatalf("slug vi: %+v", byParent)
+		}
+		if status := client.status(http.MethodGet, "/search?taxonId=khong-phai-uuid", anonymous, nil); status != http.StatusBadRequest {
+			t.Fatalf("taxonId sai: %d", status)
 		}
 	})
 

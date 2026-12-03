@@ -1,4 +1,4 @@
-import { type BffShopClient, type BffShopComponents, createBffShopClient } from "@minibox/api-clients";
+import { type BffShopClient, type BffShopComponents, type BffShopPaths, createBffShopClient } from "@minibox/api-clients";
 import { headers } from "next/headers";
 import { cache } from "react";
 
@@ -38,6 +38,22 @@ export async function bff(): Promise<BffShopClient> {
   return createBffShopClient(bffUrl(), { headers: forwarded, fetch: (request) => fetch(request, { cache: "no-store" }) });
 }
 
+/**
+ * Số giây dữ liệu công khai của bff-shop (chuỗi giao diện, danh mục, sản phẩm) được giữ trong cache trang ISR: 60, hoặc
+ * `SHOP_REVALIDATE_SECONDS` (e2e đặt 1 để thấy sớm locale/chuỗi vừa xuất bản qua admin).
+ */
+export const PUBLIC_REVALIDATE_SECONDS = Number(process.env.SHOP_REVALIDATE_SECONDS) || 60;
+
+/**
+ * Client bff-shop cho dữ liệu công khai (giống nhau với mọi khách): không chuyển tiếp cookie/header của request nên trang dùng nó
+ * dựng tĩnh được (ISR); kết quả fetch giữ {@link PUBLIC_REVALIDATE_SECONDS} giây.
+ *
+ * @returns Client có kiểu sinh từ `contracts/openapi/bff-shop.yaml`.
+ */
+export function publicBff(): BffShopClient {
+  return createBffShopClient(bffUrl(), { fetch: (request) => fetch(request, { next: { revalidate: PUBLIC_REVALIDATE_SECONDS } }) });
+}
+
 /** Phiên khi BFF lỗi: coi như khách chưa đăng nhập. */
 const ANONYMOUS: Session = { status: "anonymous", linkProvider: null };
 
@@ -52,26 +68,59 @@ export const currentSession = cache(async (): Promise<Session> => (await (await 
 const FALLBACK_UI: Ui = { locale: "vi", locales: [{ code: "vi", name: "Tiếng Việt" }], messages: {}, socialProviders: [] };
 
 /**
- * Locale, các locale đang bật, chuỗi namespace `shop` và provider đăng nhập của trang (một lần gọi BFF mỗi locale mỗi lần render).
+ * Locale, các locale đang bật, chuỗi namespace `shop` và provider đăng nhập của trang (một lần gọi BFF mỗi locale mỗi lần render;
+ * dữ liệu công khai, xem {@link publicBff}).
  *
  * @param urlLocale - Tiền tố `/<locale>/` của đường dẫn; bỏ trống là trang `vi` ở gốc.
  * @returns Dữ liệu giao diện; BFF lỗi thì {@link FALLBACK_UI}.
  */
 export const currentUi = cache(
   async (urlLocale?: string): Promise<Ui> =>
-    (await (await bff()).GET("/api/ui", { params: { query: urlLocale ? { locale: urlLocale } : {} } }).catch(() => undefined))?.data ?? FALLBACK_UI,
+    (await publicBff().GET("/api/ui", { params: { query: urlLocale ? { locale: urlLocale } : {} } }).catch(() => undefined))?.data ?? FALLBACK_UI,
 );
 
 /** Danh mục và bộ sưu tập công khai theo locale (`GET /api/storefront`). */
 export type Storefront = BffShopComponents["schemas"]["Storefront"];
 
 /**
- * Danh mục và bộ sưu tập công khai của trang (một lần gọi BFF mỗi locale mỗi lần render; khung và trang chủ dùng chung).
+ * Danh mục và bộ sưu tập công khai của trang (một lần gọi BFF mỗi locale mỗi lần render; khung, trang chủ và trang danh mục dùng
+ * chung; dữ liệu công khai, xem {@link publicBff}).
  *
  * @param locale - Locale của trang (`vi` ở gốc).
  * @returns Dữ liệu cửa hàng; BFF/catalog lỗi thì `null` để trang hiện trạng thái lỗi.
  */
 export const currentStorefront = cache(
   async (locale: string): Promise<Storefront | null> =>
-    (await (await bff()).GET("/api/storefront", { params: { query: locale === "vi" ? {} : { locale } } }).catch(() => undefined))?.data ?? null,
+    (await publicBff().GET("/api/storefront", { params: { query: locale === "vi" ? {} : { locale } } }).catch(() => undefined))?.data ?? null,
 );
+
+/** Kết quả tìm của trang danh sách: sản phẩm (gom theo sản phẩm) và facet (`GET /api/search`). */
+export type SearchResults = BffShopComponents["schemas"]["SearchResults"];
+
+/** Tham số tìm của bff-shop `GET /api/search` (locale theo tiền tố URL, bỏ trống là `vi`). */
+export type SearchQuery = NonNullable<BffShopPaths["/api/search"]["get"]["parameters"]["query"]>;
+
+/**
+ * Sản phẩm của trang danh mục/bộ sưu tập lúc dựng trang (dữ liệu công khai, xem {@link publicBff}).
+ *
+ * @param query - Bộ lọc gửi bff-shop, có `categoryId` hoặc `taxonId`.
+ * @returns Kết quả; BFF/catalog lỗi thì `null` để trang hiện trạng thái lỗi.
+ */
+export async function searchProducts(query: SearchQuery): Promise<SearchResults | null> {
+  return (await publicBff().GET("/api/search", { params: { query } }).catch(() => undefined))?.data ?? null;
+}
+
+/**
+ * Slug hiện hành của đối tượng công khai từng dùng slug cũ, để trang chuyển hướng vĩnh viễn.
+ *
+ * @param kind - Loại đối tượng.
+ * @param slug - Slug trên URL.
+ * @param locale - Locale của trang.
+ * @returns Slug hiện hành; không có (hoặc BFF lỗi) thì `null`.
+ */
+export async function slugRedirect(kind: "product" | "category" | "collection", slug: string, locale: string): Promise<string | null> {
+  const response = await publicBff()
+    .GET("/api/slug-redirects/{kind}/{slug}", { params: { path: { kind, slug }, query: locale === "vi" ? {} : { locale } } })
+    .catch(() => undefined);
+  return response?.data?.slug ?? null;
+}

@@ -105,7 +105,7 @@ export default defineConfig({
       url: `${url}/design`,
       timeout: 300_000,
       reuseExistingServer: !process.env.CI,
-      env: app === "admin" ? { BFF_ADMIN_URL: BFF_ADMIN } : { BFF_SHOP_URL: BFF_SHOP },
+      env: app === "admin" ? { BFF_ADMIN_URL: BFF_ADMIN } : { BFF_SHOP_URL: BFF_SHOP, SHOP_REVALIDATE_SECONDS: "1" },
     })),
     ];
     return DESIGN_ONLY ? servers.filter((server) => server.command.includes("next ")) : servers;

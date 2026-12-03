@@ -5,7 +5,7 @@ export const generateMetadata = () => authMetadata("login/link", "vi");
 
 /**
  * Trang liên kết Google/Facebook `/login/link` bản tiếng Việt ở gốc (khi email của provider đã có tài khoản); bản ngôn ngữ
- * khác ở `/<locale>/login/link` (app/[locale]/[...slug]).
+ * khác ở `/<locale>/login/link` (app/[locale]/(auth)).
  *
  * @returns Trang liên kết.
  */

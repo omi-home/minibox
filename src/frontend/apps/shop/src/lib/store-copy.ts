@@ -1,6 +1,7 @@
 /**
- * Chuỗi khung shop và trang chủ (namespace `shop`, key `shell.*`, `home.*`): bản tiếng Việt làm mặc định khi localization chưa có
- * key hoặc tạm lỗi. Bản xuất bản (vi, en) seed ở src/backend/services/localization/database/scripts/migrations/0013_shop-store-messages.sql,
+ * Chuỗi khung shop, trang chủ và trang danh mục (namespace `shop`, key `shell.*`, `home.*`, `route.*`, `catalog.*`): bản tiếng Việt
+ * làm mặc định khi localization chưa có key hoặc tạm lỗi. Bản xuất bản (vi, en) seed ở các migration
+ * src/backend/services/localization/database/scripts/migrations/0013_shop-store-messages.sql và 0014_shop-catalog-messages.sql,
  * sửa được ở trang Bản dịch của admin; `store-copy.test.ts` giữ bản vi của seed khớp bảng này.
  */
 export const STORE_TEXT = {
@@ -64,6 +65,42 @@ export const STORE_TEXT = {
   "home.error.title": "Chưa tải được danh mục",
   "home.error.description": "Hệ thống đang bận. Tải lại trang sau ít phút.",
   "home.error.retry": "Tải lại trang",
+  "route.category": "danh-muc",
+  "route.collection": "bo-suu-tap",
+  "route.product": "san-pham",
+  "catalog.subcategories": "Nhóm nhỏ trong hộp này",
+  "catalog.filters": "Bộ lọc",
+  "catalog.filters.open": "Lọc và sắp xếp",
+  "catalog.filters.active": "{count} bộ lọc đang bật",
+  "catalog.filters.apply": "Xem {count} sản phẩm",
+  "catalog.filters.clear": "Xoá bộ lọc",
+  "catalog.sort": "Sắp xếp",
+  "catalog.sort.relevance": "Phù hợp nhất",
+  "catalog.sort.newest": "Mới nhất",
+  "catalog.sort.bestseller": "Bán chạy",
+  "catalog.sort.rating": "Đánh giá cao",
+  "catalog.sort.price_asc": "Giá thấp đến cao",
+  "catalog.sort.price_desc": "Giá cao đến thấp",
+  "catalog.filter.supply": "Cách nhận hàng",
+  "catalog.filter.inStock": "Có sẵn để giao",
+  "catalog.filter.needsPrint": "In theo đơn",
+  "catalog.filter.hasFile": "Kèm file in 3D",
+  "catalog.filter.price": "Khoảng giá (₫)",
+  "catalog.filter.minPrice": "Từ",
+  "catalog.filter.maxPrice": "Đến",
+  "catalog.filter.priceInvalid": "Giá “từ” phải nhỏ hơn giá “đến”.",
+  "catalog.filter.category": "Danh mục",
+  "catalog.filter.allCategories": "Tất cả danh mục",
+  "catalog.results": "{count} sản phẩm",
+  "catalog.price.from": "Từ",
+  "catalog.price.none": "Chưa có giá",
+  "catalog.loading": "Đang tải sản phẩm",
+  "catalog.empty.title": "Chưa có sản phẩm phù hợp",
+  "catalog.empty.filtered": "Thử bỏ bớt bộ lọc để xem thêm đồ in.",
+  "catalog.empty.description": "Hộp này đang được xếp hàng. Quay lại sau ít hôm nhé.",
+  "catalog.error.title": "Chưa tải được sản phẩm",
+  "catalog.error.description": "Hệ thống đang bận. Thử lại sau ít phút.",
+  "catalog.error.retry": "Thử lại",
 } as const;
 
 /** Key chuỗi khung shop và trang chủ. */

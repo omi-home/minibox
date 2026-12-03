@@ -4,7 +4,7 @@ import { AuthPage, type AuthSearchParams, authMetadata, tokenOf } from "@/featur
 export const generateMetadata = () => authMetadata("login/mfa", "vi");
 
 /**
- * Trang xác thực `/login/mfa` bản tiếng Việt ở gốc; bản ngôn ngữ khác ở `/<locale>/login/mfa` (app/[locale]/[...slug]).
+ * Trang xác thực `/login/mfa` bản tiếng Việt ở gốc; bản ngôn ngữ khác ở `/<locale>/login/mfa` (app/[locale]/(auth)).
  *
  * @param props - `searchParams.token` là token của link trong email (nếu có).
  * @returns Trang xác thực.

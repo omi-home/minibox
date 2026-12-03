@@ -106,10 +106,14 @@ func (q *Queries) ListRedirectSlugs(ctx context.Context, arg ListRedirectSlugsPa
 }
 
 const searchCatalog = `-- name: SearchCatalog :one
-WITH q AS (
+WITH RECURSIVE q AS (
   SELECT lower(unaccent($2::text)) AS normalized, upper(btrim($2::text)) AS sku
+), subtree AS (
+  SELECT c.id FROM category c WHERE c.id = $3::uuid
+  UNION ALL
+  SELECT c.id FROM category c JOIN subtree ON c.parent_id = subtree.id WHERE c.archived_at IS NULL
 ), m AS MATERIALIZED (
-  SELECT d.variant_id, d.product_id, d.sku, t.name, p.category_id, v.price,
+  SELECT d.variant_id, d.product_id, d.sku, t.name, t.slug, p.category_id, v.price,
          COALESCE(a.available, 0) > 0 AS in_stock,
          v.supply_method <> 'stock_only' AS needs_print,
          EXISTS (SELECT 1 FROM digital_file f WHERE f.product_id = d.product_id AND (f.variant_id IS NULL OR f.variant_id = d.variant_id)) AS has_file,
@@ -124,31 +128,33 @@ WITH q AS (
   JOIN product_variant v ON v.id = d.variant_id
   LEFT JOIN available_stock a ON a.variant_id = d.variant_id
   LEFT JOIN product_stats s ON s.product_id = d.product_id
-  WHERE d.locale = $3::text
+  WHERE d.locale = $4::text
     AND (q.normalized = '' OR d.sku = q.sku
          OR d.name_norm LIKE '%' || replace(replace(replace(q.normalized, '\', '\\'), '%', '\%'), '_', '\_') || '%'
          OR d.name_norm % q.normalized)
-    AND ($4::uuid IS NULL OR p.category_id = $4::uuid)
-    AND ($5::bigint IS NULL OR v.price >= $5::bigint)
-    AND ($6::bigint IS NULL OR v.price <= $6::bigint)
-    AND ($7::uuid IS NULL OR EXISTS (SELECT 1 FROM product_attribute_value x
-           WHERE x.product_id = d.product_id AND x.attribute_id = $7::uuid AND x.value = $8::text))
-    AND ($9::boolean IS NOT TRUE OR COALESCE(a.available, 0) > 0)
-    AND ($10::boolean IS NOT TRUE OR v.supply_method <> 'stock_only')
-    AND ($11::boolean IS NOT TRUE OR EXISTS (SELECT 1 FROM digital_file f
+    AND ($3::uuid IS NULL OR p.category_id IN (SELECT id FROM subtree))
+    AND ($5::uuid IS NULL OR EXISTS (SELECT 1 FROM product_taxon x
+           WHERE x.product_id = d.product_id AND x.taxon_id = $5::uuid))
+    AND ($6::bigint IS NULL OR v.price >= $6::bigint)
+    AND ($7::bigint IS NULL OR v.price <= $7::bigint)
+    AND ($8::uuid IS NULL OR EXISTS (SELECT 1 FROM product_attribute_value x
+           WHERE x.product_id = d.product_id AND x.attribute_id = $8::uuid AND x.value = $9::text))
+    AND ($10::boolean IS NOT TRUE OR COALESCE(a.available, 0) > 0)
+    AND ($11::boolean IS NOT TRUE OR v.supply_method <> 'stock_only')
+    AND ($12::boolean IS NOT TRUE OR EXISTS (SELECT 1 FROM digital_file f
            WHERE f.product_id = d.product_id AND (f.variant_id IS NULL OR f.variant_id = d.variant_id)))
 ), hits AS (
-  SELECT m.variant_id, m.product_id, m.sku, m.name, m.category_id, m.price, m.in_stock, m.needs_print, m.has_file, m.sold, m.rating, m.is_sku, m.is_text, m.score, row_number() OVER (ORDER BY is_sku DESC,
-           CASE WHEN $12::text = 'price_asc' THEN price END ASC,
-           CASE WHEN $12::text = 'price_desc' THEN price END DESC,
-           CASE WHEN $12::text = 'newest' THEN product_id END DESC,
-           CASE WHEN $12::text = 'bestseller' THEN sold END DESC,
-           CASE WHEN $12::text = 'rating' THEN rating END DESC,
+  SELECT m.variant_id, m.product_id, m.sku, m.name, m.slug, m.category_id, m.price, m.in_stock, m.needs_print, m.has_file, m.sold, m.rating, m.is_sku, m.is_text, m.score, row_number() OVER (ORDER BY is_sku DESC,
+           CASE WHEN $13::text = 'price_asc' THEN price END ASC,
+           CASE WHEN $13::text = 'price_desc' THEN price END DESC,
+           CASE WHEN $13::text = 'newest' THEN product_id END DESC,
+           CASE WHEN $13::text = 'bestseller' THEN sold END DESC,
+           CASE WHEN $13::text = 'rating' THEN rating END DESC,
            is_text DESC, score DESC, sku) AS rank
   FROM m
 )
 SELECT
-  COALESCE((SELECT jsonb_agg(jsonb_build_object('variantId', h.variant_id, 'productId', h.product_id, 'sku', h.sku, 'name', h.name,
+  COALESCE((SELECT jsonb_agg(jsonb_build_object('variantId', h.variant_id, 'productId', h.product_id, 'sku', h.sku, 'name', h.name, 'slug', h.slug,
               'match', CASE WHEN h.is_sku THEN 'sku' WHEN h.is_text THEN 'text' ELSE 'suggestion' END, 'score', h.score, 'price', h.price)
               ORDER BY h.rank)
             FROM hits h WHERE h.rank <= $1::integer), '[]')::jsonb AS hits,
@@ -165,8 +171,9 @@ SELECT
 type SearchCatalogParams struct {
 	RowLimit       int32
 	Text           string
-	Locale         string
 	CategoryID     *string
+	Locale         string
+	TaxonID        *string
 	MinPrice       *int64
 	MaxPrice       *int64
 	AttributeID    *string
@@ -187,14 +194,15 @@ type SearchCatalogRow struct {
 }
 
 // Tìm trên search_document (spec §7.2): SKU chính xác → tên chứa cụm tìm (bỏ dấu, lower) → gợi ý theo toán tử % (GIN trigram);
-// @text rỗng = chỉ lọc. Mọi bộ lọc nullable kết hợp AND. Hits đã sắp xếp và cắt @row_limit; facet đếm trên đúng tập đã lọc
+// @text rỗng = chỉ lọc. Mọi bộ lọc nullable kết hợp AND; category_id gồm cả danh mục con chưa xóa (đệ quy). Hits đã sắp xếp và cắt @row_limit; facet đếm trên đúng tập đã lọc
 // (trước khi cắt). ponytail: facet đếm theo biến thể trên tập đã lọc (không phải facet rời từng chiều); tách chiều khi UI cần.
 func (q *Queries) SearchCatalog(ctx context.Context, arg SearchCatalogParams) (SearchCatalogRow, error) {
 	row := q.db.QueryRow(ctx, searchCatalog,
 		arg.RowLimit,
 		arg.Text,
-		arg.Locale,
 		arg.CategoryID,
+		arg.Locale,
+		arg.TaxonID,
 		arg.MinPrice,
 		arg.MaxPrice,
 		arg.AttributeID,

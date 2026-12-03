@@ -43,3 +43,97 @@ func storefrontCategories(nodes []catalog.CategoryTreeNode) []gen.StorefrontCate
 	}
 	return categories
 }
+
+// searchLimit là số biến thể tối đa lấy từ catalog cho một trang danh sách (giới hạn của catalog).
+// ponytail: chưa phân trang (catalog chưa có offset); thêm offset/cursor khi danh mục vượt 50 biến thể.
+const searchLimit int32 = 50
+
+// SearchProducts cài GET /api/search: gọi catalog /search và /search/facets cùng tham số (locale theo trang như /api/ui), gom
+// biến thể theo sản phẩm giữ thứ tự của catalog, giá là giá thấp nhất của các biến thể khớp. Catalog từ chối tham số → 400 giữ mã
+// của catalog; catalog lỗi → ErrServiceUnavailable.
+func (server *Server) SearchProducts(ctx context.Context, request gen.SearchProductsRequestObject) (gen.SearchProductsResponseObject, error) {
+	params := request.Params
+	locale := pageLocale(params.Locale, server.messages.Locales(ctx))
+	limit := searchLimit
+	var sort *catalog.SearchCatalogParamsSort
+	if params.Sort != nil {
+		value := catalog.SearchCatalogParamsSort(*params.Sort)
+		sort = &value
+	}
+	hits, err := server.catalog.SearchCatalogWithResponse(ctx, &catalog.SearchCatalogParams{Q: params.Q, Locale: &locale, Limit: &limit,
+		CategoryId: params.CategoryId, TaxonId: params.TaxonId, MinPrice: params.MinPrice, MaxPrice: params.MaxPrice, InStock: params.InStock,
+		NeedsPrint: params.NeedsPrint, HasFile: params.HasFile, Sort: sort})
+	if err != nil {
+		return nil, fmt.Errorf("%w: gọi catalog: %w", ErrServiceUnavailable, err)
+	}
+	if hits.JSON200 == nil {
+		return nil, catalogError(hits.StatusCode(), hits.ApplicationproblemJSONDefault)
+	}
+	facets, err := server.catalog.SearchCatalogFacetsWithResponse(ctx, &catalog.SearchCatalogFacetsParams{Q: params.Q, Locale: &locale, Limit: &limit,
+		CategoryId: params.CategoryId, TaxonId: params.TaxonId, MinPrice: params.MinPrice, MaxPrice: params.MaxPrice, InStock: params.InStock,
+		NeedsPrint: params.NeedsPrint, HasFile: params.HasFile, Sort: (*catalog.SearchCatalogFacetsParamsSort)(sort)})
+	if err != nil {
+		return nil, fmt.Errorf("%w: gọi catalog: %w", ErrServiceUnavailable, err)
+	}
+	if facets.JSON200 == nil {
+		return nil, catalogError(facets.StatusCode(), facets.ApplicationproblemJSONDefault)
+	}
+	response := gen.SearchProducts200JSONResponse{Products: productCards(*hits.JSON200), Facets: gen.SearchFacets{InStock: facets.JSON200.Flags.InStock,
+		NeedsPrint: facets.JSON200.Flags.NeedsPrint, HasFile: facets.JSON200.Flags.HasFile}}
+	response.Facets.Categories = make([]gen.CategoryFacet, 0, len(facets.JSON200.Categories))
+	for _, facet := range facets.JSON200.Categories {
+		response.Facets.Categories = append(response.Facets.Categories, gen.CategoryFacet{CategoryId: facet.CategoryId.String(), Count: facet.Count})
+	}
+	return response, nil
+}
+
+// productCards gom biến thể theo sản phẩm: vị trí của sản phẩm là vị trí biến thể đầu tiên, giá là giá thấp nhất có giá.
+func productCards(hits []catalog.SearchHit) []gen.ProductCard {
+	cards := []gen.ProductCard{}
+	positions := map[string]int{}
+	for _, hit := range hits {
+		id := hit.ProductId.String()
+		position, seen := positions[id]
+		if !seen {
+			positions[id] = len(cards)
+			cards = append(cards, gen.ProductCard{Id: id, Slug: hit.Slug, Name: hit.Name, Price: hit.Price, VariantCount: 1})
+			continue
+		}
+		card := &cards[position]
+		card.VariantCount++
+		if hit.Price != nil && (card.Price == nil || *hit.Price < *card.Price) {
+			card.Price = hit.Price
+		}
+	}
+	return cards
+}
+
+// ResolveSlugRedirect cài GET /api/slug-redirects/{kind}/{slug}: slug hiện hành của đối tượng công khai từng dùng slug cũ, theo
+// locale của trang; catalog 404 → 404.
+func (server *Server) ResolveSlugRedirect(ctx context.Context, request gen.ResolveSlugRedirectRequestObject) (gen.ResolveSlugRedirectResponseObject, error) {
+	locale := pageLocale(request.Params.Locale, server.messages.Locales(ctx))
+	current, err := server.catalog.ResolveSlugRedirectWithResponse(ctx, catalog.ResolveSlugRedirectParamsKind(request.Kind), request.Slug,
+		&catalog.ResolveSlugRedirectParams{Locale: &locale})
+	if err != nil {
+		return nil, fmt.Errorf("%w: gọi catalog: %w", ErrServiceUnavailable, err)
+	}
+	if current.JSON200 == nil {
+		return nil, catalogError(current.StatusCode(), current.ApplicationproblemJSONDefault)
+	}
+	return gen.ResolveSlugRedirect200JSONResponse{Locale: current.JSON200.Locale, Slug: current.JSON200.Slug}, nil
+}
+
+// catalogError đổi lỗi catalog (mã + ProblemDetails, có thể nil) thành lỗi của BFF cùng mã (xem upstreamError).
+func catalogError(status int, problem *catalog.Problem) error {
+	if problem == nil {
+		return upstreamError(status, "", "")
+	}
+	code, detail := "", ""
+	if problem.Code != nil {
+		code = *problem.Code
+	}
+	if problem.Detail != nil {
+		detail = *problem.Detail
+	}
+	return upstreamError(status, code, detail)
+}

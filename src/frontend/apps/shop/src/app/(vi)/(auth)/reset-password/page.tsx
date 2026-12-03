@@ -4,7 +4,7 @@ import { AuthPage, type AuthSearchParams, authMetadata, tokenOf } from "@/featur
 export const generateMetadata = () => authMetadata("reset-password", "vi");
 
 /**
- * Trang xác thực `/reset-password` bản tiếng Việt ở gốc; bản ngôn ngữ khác ở `/<locale>/reset-password` (app/[locale]/[...slug]).
+ * Trang xác thực `/reset-password` bản tiếng Việt ở gốc; bản ngôn ngữ khác ở `/<locale>/reset-password` (app/[locale]/(auth)).
  *
  * @param props - `searchParams.token` là token của link trong email (nếu có).
  * @returns Trang xác thực.
