@@ -1,6 +1,7 @@
-import { CubeIcon, HandCoinsIcon, HouseIcon, NewspaperIcon, QrCodeIcon, SquaresFourIcon, TruckIcon, UserIcon } from "@phosphor-icons/react/ssr";
+import { CubeIcon, HandCoinsIcon, HouseIcon, NewspaperIcon, SquaresFourIcon, UserIcon } from "@phosphor-icons/react/ssr";
 import { Logo } from "@minibox/ui";
 import { cookies } from "next/headers";
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { currentSession, currentStorefront } from "@/lib/bff";
@@ -16,27 +17,27 @@ export type StoreSection = "home" | "categories" | "collections" | "blog" | "acc
 /** Số danh mục/bộ sưu tập tối đa liệt kê ở footer. */
 const FOOTER_LINKS = 6;
 
-/** Một ô đối tác ở footer: `logo` là file trong `public/brand/partners/` (vắng thì hiện tên + icon), `label` là tên đầy đủ đọc được. */
-type Partner = { name: string; label: string; logo?: string; icon?: ReactNode };
-
 /**
- * Phương thức thanh toán (BRD §8: chuyển khoản VietQR, COD); `label` là key chuỗi.
- *
- * @remarks ponytail: chưa có file logo chính thức của VietQR; gắn `logo` khi có file trong `public/brand/partners/`.
+ * Một ô đối tác ở footer: `logo` là logo chữ đầy đủ (thay tên), `mark` là biểu tượng nhỏ đặt trước tên; file nằm trong
+ * `public/brand/partners/`, tải từ trang chính thức của hãng. `label` là tên đầy đủ đọc được (alt, title).
  */
+type Partner = { name: string; label: string; logo?: { src: string; width: number; height: number }; mark?: ReactNode };
+
+/** Phương thức thanh toán (BRD §8: chuyển khoản VietQR, COD); `label` là key chuỗi. */
 const PAYMENTS: (Omit<Partner, "label"> & { label: StoreTextKey })[] = [
-  { name: "VietQR", label: "shell.payment.vietqr", icon: <QrCodeIcon /> },
-  { name: "COD", label: "shell.payment.cod", icon: <HandCoinsIcon /> },
+  // Biểu tượng VietQR từ vietqr.net (cổng VietQR của NAPAS); NAPAS không công bố logo chữ riêng.
+  { name: "VietQR", label: "shell.payment.vietqr", mark: <Image src="/brand/partners/vietqr.png" alt="" width={86} height={81} sizes="16px" className="h-4 w-auto" /> },
+  { name: "COD", label: "shell.payment.cod", mark: <HandCoinsIcon /> },
 ];
 
 /**
- * Hãng giao hàng Minibox dùng (BRD §9: Minibox chọn hãng theo khả dụng); tên thương hiệu không dịch.
+ * Hãng giao hàng Minibox dùng (BRD §9: Minibox chọn hãng theo khả dụng); logo từ ghn.vn, ghtk.vn.
  *
- * @remarks Thêm SPX khi tài khoản được cấp quyền (OPEN-05). ponytail: chưa có file logo chính thức; gắn `logo` khi có.
+ * @remarks Thêm SPX khi tài khoản được cấp quyền (OPEN-05).
  */
 const CARRIERS: Partner[] = [
-  { name: "GHN", label: "Giao Hàng Nhanh", icon: <TruckIcon /> },
-  { name: "GHTK", label: "Giao Hàng Tiết Kiệm", icon: <TruckIcon /> },
+  { name: "GHN", label: "Giao Hàng Nhanh", logo: { src: "/brand/partners/ghn.png", width: 1120, height: 320 } },
+  { name: "GHTK", label: "Giao Hàng Tiết Kiệm", logo: { src: "/brand/partners/ghtk.svg", width: 190, height: 49 } },
 ];
 
 const footerHeading = "font-display text-xs font-semibold tracking-wide text-foreground uppercase";
@@ -120,19 +121,18 @@ export const StoreShell = async ({ locale, current, children }: { locale: string
       {services.map((service) => (
         <div key={service.title} className="flex flex-col gap-2">
           <h2 className={footerHeading}>{service.title}</h2>
-          <ul className="grid grid-cols-2 gap-1.5">
+          <ul className="flex flex-col gap-1.5">
             {service.items.map((item) => (
               <li
                 key={item.name}
                 title={item.label}
-                className="chamfer-sm flex h-8 items-center justify-center gap-1 rounded-sm border border-border bg-brand-foreground px-1.5 font-semibold text-brand [&_svg]:size-3.5"
+                className="chamfer-sm flex h-9 max-w-36 items-center justify-center gap-1.5 rounded-sm border border-border bg-brand-foreground px-2.5 font-semibold text-brand [&_svg]:size-4"
               >
                 {item.logo ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- logo SVG nhỏ, không cần tối ưu ảnh.
-                  <img src={item.logo} alt={item.label} className="max-h-5 max-w-full object-contain" />
+                  <Image src={item.logo.src} alt={item.label} width={item.logo.width} height={item.logo.height} sizes="128px" className="h-7 w-auto max-w-full object-contain" />
                 ) : (
                   <>
-                    {item.icon && <span aria-hidden>{item.icon}</span>}
+                    {item.mark && <span aria-hidden className="flex">{item.mark}</span>}
                     <span aria-hidden>{item.name}</span>
                     <span className="sr-only">{item.label}</span>
                   </>
