@@ -469,7 +469,7 @@ minibox/                             # root sạch: không package.json, không 
 
 ### 9.2 Quy ước nghiệm thu omi
 
-AC thứ i của issue #p ↔ test có tên chứa chuỗi chữ thường `ac<p>_<i>`: Go: `func Test_ac42_1_<mo_ta>(t *testing.T)` hoặc subtest `t.Run("ac42_1 …")` (`accept` lọc bằng `go test -run 'ac42_'`); script Node `test("ac42_1 …")` (`node:test`); Playwright `test('ac42_1 …')`. Một test có thể phủ nhiều AC. AC không tự động hóa được ghi `[manual]`.
+AC thứ i của issue #p ↔ test có tên chứa chuỗi chữ thường `ac<p>_<i>`: Go: `func Test_ac42_1_<mo_ta>(t *testing.T)` hoặc subtest `t.Run("ac42_1 …")` (`accept` chạy `go test -run 'ac42_'` cho test cấp cao và `-run '/ac42_'` cho subtest); script Node `test("ac42_1 …")` (`node:test`); Playwright `test('ac42_1 …')`. Một test có thể phủ nhiều AC. AC không tự động hóa được ghi `[manual]`.
 
 ### 9.3 Lệnh chuẩn (`scripts/*.mjs` ở root, Node thuần không dependency; chạy trên Windows và Linux; cần Docker)
 
@@ -477,7 +477,7 @@ AC thứ i của issue #p ↔ test có tên chứa chuỗi chữ thường `ac<p
 |---|---|
 | `node scripts/test.mjs [nhóm...]` | Build + toàn bộ test: unit, architecture, integration, database, contract, frontend. Exit ≠ 0 khi lỗi. Không tham số = nhóm `scripts` + `contracts` + `go` + `frontend`; có tham số chỉ chạy nhóm đó (`scripts`, `contracts` = phá vỡ hợp đồng + client TS, `go` = `go vet ./...` + `go test ./...`, `frontend`, `e2e`) — mỗi job CI chạy một nhóm; job `go` chạy ma trận ubuntu/windows |
 | `node scripts/check.mjs [base]` | Check nhanh cho vòng sửa (omi `check`): lint + typecheck + test của phần đổi so với `origin/develop` (mọi file `src/backend/**` → nhóm `go` cả module, migration `src/backend/services/*/database/**` thêm `database/tests`; frontend → lint/typecheck/test; script/database/deploy/workflow → `node --test` tương ứng; hợp đồng → test hợp đồng + `go`). Chỉ docs/`*.md` → không chạy gì; file không phân loại được → chạy toàn bộ. `--ci` in output cho job `changes` |
-| `node scripts/accept.mjs <n>` | `go test -run 'ac<n>_' -v ./...` (in tên test) + `node --test` lọc `ac<n>_` (gồm `database/tests`) + `playwright test -g "ac<n>_" --reporter=list` trong `src/frontend`, in tên test. Không có test khớp không tính là lỗi (omi phán quyết) |
+| `node scripts/accept.mjs <n>` | `go test -run 'ac<n>_' -v ./...` + `go test -run '/ac<n>_' -v ./...` (subtest; in tên test) + `node --test` lọc `ac<n>_` (gồm `database/tests`) + `playwright test -g "ac<n>_" --reporter=list` trong `src/frontend`, in tên test. Không có test khớp không tính là lỗi (omi phán quyết) |
 | `node scripts/e2e.mjs` | Toàn bộ Playwright (`src/frontend/e2e`) |
 | `node scripts/dev.mjs` | Compose môi trường dev |
 

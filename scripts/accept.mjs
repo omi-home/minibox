@@ -9,8 +9,10 @@ export function acceptSteps(n) {
   const pat = `ac${n}_`;
   const steps = [
     { cmd: "node", args: ["--test", "--test-name-pattern", pat, "scripts/*.test.mjs", "database/tests/*.test.mjs"], cwd: root },
-    // go test in tên test với -v; không test nào khớp vẫn exit 0.
+    // go test in tên test với -v; không test nào khớp vẫn exit 0. -run khớp tên cấp cao nhất trước nên cần hai bước:
+    // Test_ac<n>_… (chạy đủ subtest của nó) và subtest t.Run("ac<n>_…") (thân test cha vẫn chạy, subtest khác bị bỏ).
     { cmd: "go", args: ["test", "-run", pat, "-v", "./..."], cwd: backend },
+    { cmd: "go", args: ["test", "-run", `/${pat}`, "-v", "./..."], cwd: backend },
     // Client TS cần openapi-typescript trong node_modules.
     { cmd: "pnpm", args: ["install", "--frozen-lockfile"], cwd: frontend },
     { cmd: "node", args: ["--test", "--test-name-pattern", pat, "contracts/tests/*.test.mjs"], cwd: root },
