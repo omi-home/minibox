@@ -131,7 +131,7 @@ test("ac250_1 hreflang hai chiều theo bản dịch đã xuất bản + x-defau
   const vi = await taxonMetadata({ locale: "vi", section: "danh-muc", slug: "do-choi" });
   expect(vi.alternates?.languages).toEqual(languages);
   expect(vi.openGraph).toMatchObject({ locale: "vi", alternateLocale: ["en"] });
-  state.storefront!.categories[0] = { ...state.storefront!.categories[0], locale: "en", name: "Toys", slug: "toys" };
+  state.storefront!.categories[0] = node("toys", "Toys", "toys", [node("dino", "Khủng long", "khung-long")], "en");
   const en = await taxonMetadata({ locale: "en", section: "categories", slug: "toys" });
   expect(en.alternates).toEqual({ canonical: "http://localhost:3000/en/categories/toys", languages });
   expect(en.robots).toBeUndefined();
@@ -143,7 +143,7 @@ test("ac250_1 hreflang hai chiều theo bản dịch đã xuất bản + x-defau
 
   // Bản en chưa có: trang /en hiện bản vi (fallback) → noindex, hreflang chỉ trỏ bản vi.
   state.slugs.category = [{ id: "toys", locale: "vi", slug: "do-choi" }];
-  state.storefront!.categories[0] = { ...state.storefront!.categories[0], locale: "vi", name: "Đồ chơi", slug: "do-choi" };
+  state.storefront!.categories[0] = node("toys", "Đồ chơi", "do-choi", [node("dino", "Khủng long", "khung-long")]);
   const fallback = await taxonMetadata({ locale: "en", section: "categories", slug: "do-choi" });
   expect(fallback.robots).toEqual({ index: false, follow: true });
   expect(fallback.alternates?.languages).toEqual({ vi: languages.vi, "x-default": languages.vi });
