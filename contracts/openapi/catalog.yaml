@@ -2316,9 +2316,32 @@ components:
           $ref: "#/components/schemas/FileSourceDto"
         license:
           $ref: "#/components/schemas/SaleLicenseDto"
+    PublicOptionView:
+      type: object
+      required: [code, label, values]
+      properties:
+        code:
+          type: string
+        label:
+          description: Nhãn theo chuỗi fallback; thiếu hết thì là mã.
+          type: string
+        values:
+          description: Giá trị cho phép theo thứ tự.
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicOptionValueView"
+    PublicOptionValueView:
+      type: object
+      required: [code, label]
+      properties:
+        code:
+          type: string
+        label:
+          description: Nhãn theo chuỗi fallback; thiếu hết thì là mã.
+          type: string
     PublicVariantView:
       type: object
-      required: [id, sku, options, price]
+      required: [id, sku, options, price, hasFile]
       properties:
         id:
           type: string
@@ -2333,6 +2356,9 @@ components:
           description: Giá bán hiện hành (VND); null = chưa đặt giá.
           type: [integer, "null"]
           format: int64
+        hasFile:
+          description: Có file in 3D gắn với biến thể hoặc cả sản phẩm (nhãn "có file").
+          type: boolean
     PublicMediaView:
       type: object
       required: [mediaId, variantId, alt]
@@ -2357,7 +2383,7 @@ components:
           type: string
     PublicProductView:
       type: object
-      required: [id, locale, name, description, slug, seoTitle, seoDescription, categoryId, taxonIds, attributes, variants, media, alternates]
+      required: [id, locale, name, description, slug, seoTitle, seoDescription, categoryId, taxonIds, attributes, options, variants, media, alternates]
       properties:
         id:
           type: string
@@ -2389,6 +2415,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ProductAttributeDto"
+        options:
+          description: Thuộc tính tạo biến thể của nhóm theo thứ tự, nhãn theo chuỗi fallback của locale (cho bộ chọn biến thể).
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicOptionView"
         variants:
           description: Biến thể đang hoạt động.
           type: array

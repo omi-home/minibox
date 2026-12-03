@@ -94,8 +94,15 @@ func (server *Server) GetPublicProduct(ctx context.Context, request gen.GetPubli
 	}
 	response := gen.GetPublicProduct200JSONResponse{Id: id, Locale: product.Text.Locale, Name: product.Text.Name, Description: optional(product.Text.Description),
 		Slug: product.Text.Slug, SeoTitle: optional(product.Text.SeoTitle), SeoDescription: optional(product.Text.SeoDescription), CategoryId: categoryID,
-		TaxonIds: []uuid.UUID{}, Attributes: []gen.ProductAttributeDto{}, Variants: []gen.PublicVariantView{}, Media: []gen.PublicMediaView{},
-		Alternates: []gen.LocaleSlug{}}
+		TaxonIds: []uuid.UUID{}, Attributes: []gen.ProductAttributeDto{}, Options: []gen.PublicOptionView{}, Variants: []gen.PublicVariantView{},
+		Media: []gen.PublicMediaView{}, Alternates: []gen.LocaleSlug{}}
+	for _, option := range product.Options {
+		values := make([]gen.PublicOptionValueView, 0, len(option.Values))
+		for _, value := range option.Values {
+			values = append(values, gen.PublicOptionValueView{Code: value.Code, Label: value.Label})
+		}
+		response.Options = append(response.Options, gen.PublicOptionView{Code: option.Code, Label: option.Label, Values: values})
+	}
 	for _, taxonID := range product.TaxonIDs {
 		parsed, err := parseID(taxonID)
 		if err != nil {
@@ -115,7 +122,7 @@ func (server *Server) GetPublicProduct(ctx context.Context, request gen.GetPubli
 		for _, option := range variant.Options {
 			options = append(options, gen.VariantOptionDto{Code: option.Code, Value: option.Value})
 		}
-		response.Variants = append(response.Variants, gen.PublicVariantView{Id: variantID, Sku: variant.SKU, Options: options, Price: variant.Price})
+		response.Variants = append(response.Variants, gen.PublicVariantView{Id: variantID, Sku: variant.SKU, Options: options, Price: variant.Price, HasFile: variant.HasFile})
 	}
 	for _, media := range product.Media {
 		mediaID, err := parseID(media.MediaID)

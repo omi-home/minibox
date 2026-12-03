@@ -105,12 +105,27 @@ type LocaleSlug struct {
 	Slug   string
 }
 
-// PublicVariant là biến thể đang hoạt động trên trang shop (không khoá ảnh catalog-files, giá vốn, phương thức cung cấp).
+// PublicVariant là biến thể đang hoạt động trên trang shop (không khoá ảnh catalog-files, giá vốn, phương thức cung cấp);
+// HasFile = có file in 3D gắn với biến thể hoặc cả sản phẩm.
 type PublicVariant struct {
 	ID      string
 	SKU     string
 	Options []domain.VariantOption
 	Price   *int64
+	HasFile bool
+}
+
+// PublicOptionValue là giá trị cho phép của thuộc tính tạo biến thể, nhãn theo chuỗi fallback (thiếu hết thì là mã).
+type PublicOptionValue struct {
+	Code  string
+	Label string
+}
+
+// PublicOption là thuộc tính tạo biến thể của nhóm (theo thứ tự nhóm), nhãn theo chuỗi fallback (thiếu hết thì là mã).
+type PublicOption struct {
+	Code   string
+	Label  string
+	Values []PublicOptionValue
 }
 
 // PublicMedia là ảnh công khai với alt chọn theo chuỗi fallback (rỗng = không có).
@@ -128,6 +143,7 @@ type PublicProduct struct {
 	CategoryID string
 	TaxonIDs   []string
 	Attributes []domain.AttributeValueInput
+	Options    []PublicOption
 	Variants   []PublicVariant
 	Media      []PublicMedia
 	Alternates []LocaleSlug
@@ -154,6 +170,10 @@ type StorefrontReader interface {
 	ProductDetail(ctx context.Context, id string) (detail ProductAdminDetail, found bool, err error)
 	// ProductSafety trả hồ sơ an toàn (mọi trạng thái).
 	ProductSafety(ctx context.Context, productID string) (view ProductSafetyAdminView, found bool, err error)
+	// ProductFiles trả file số của sản phẩm (rỗng nếu không có).
+	ProductFiles(ctx context.Context, productID string) ([]DigitalFileView, error)
+	// ListAllProductTypes trả mọi nhóm sản phẩm (kể cả đã xóa) kèm bộ thuộc tính.
+	ListAllProductTypes(ctx context.Context) ([]ProductTypeAdminRow, error)
 	// PublishedProductBySlug trả id sản phẩm published có slug hiện hành ở một locale thuộc locales.
 	PublishedProductBySlug(ctx context.Context, slug string, locales []string) (id string, found bool, err error)
 	// IsProductPublished báo sản phẩm có tồn tại và đang published không.
@@ -232,11 +252,43 @@ func (handler *Storefront) Product(ctx context.Context, slug, locale string) (Pu
 	if err != nil {
 		return PublicProduct{}, err
 	}
+	files, err := handler.reader.ProductFiles(ctx, id)
+	if err != nil {
+		return PublicProduct{}, err
+	}
+	// ponytail: đọc mọi nhóm để lấy một nhóm (vài chục dòng); thêm query theo id nếu số nhóm lớn.
+	productTypes, err := handler.reader.ListAllProductTypes(ctx)
+	if err != nil {
+		return PublicProduct{}, err
+	}
 	product := PublicProduct{ID: detail.ID, Text: best, CategoryID: detail.CategoryID, TaxonIDs: detail.TaxonIDs, Attributes: detail.Attributes,
-		Variants: []PublicVariant{}, Media: []PublicMedia{}, Alternates: []LocaleSlug{}}
+		Options: []PublicOption{}, Variants: []PublicVariant{}, Media: []PublicMedia{}, Alternates: []LocaleSlug{}}
+	label := func(labels []domain.Label, code string) string {
+		best, ok := pickOne(labels, func(label domain.Label) string { return label.Locale }, chain)
+		if !ok {
+			return code
+		}
+		return best.Label
+	}
+	for _, productType := range productTypes {
+		if productType.ID != detail.ProductTypeID {
+			continue
+		}
+		for _, attribute := range productType.Attributes {
+			if !attribute.Variant {
+				continue
+			}
+			option := PublicOption{Code: attribute.Code, Label: label(attribute.Labels, attribute.Code), Values: []PublicOptionValue{}}
+			for _, value := range attribute.Values {
+				option.Values = append(option.Values, PublicOptionValue{Code: value.Code, Label: label(value.Labels, value.Code)})
+			}
+			product.Options = append(product.Options, option)
+		}
+	}
 	for _, variant := range detail.Variants {
 		if variant.Active {
-			product.Variants = append(product.Variants, PublicVariant{ID: variant.ID, SKU: variant.SKU, Options: variant.Options, Price: variant.Price})
+			hasFile := slices.ContainsFunc(files, func(file DigitalFileView) bool { return file.VariantID == "" || file.VariantID == variant.ID })
+			product.Variants = append(product.Variants, PublicVariant{ID: variant.ID, SKU: variant.SKU, Options: variant.Options, Price: variant.Price, HasFile: hasFile})
 		}
 	}
 	for _, media := range gallery.Media {
