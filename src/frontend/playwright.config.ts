@@ -26,6 +26,12 @@ export const CATALOG_STUB = "http://127.0.0.1:3106";
 /** bff-shop (Go) mà app shop gọi; cache chuỗi 1 ms để thấy ngay chuỗi vừa xuất bản qua admin (e2e không có RabbitMQ). */
 export const BFF_SHOP = "http://127.0.0.1:3105";
 
+/**
+ * Chỉ chụp ảnh chuẩn `/design` (scripts/design-snapshots.mjs, container chỉ có src/frontend): bỏ stub, identity giả và BFF Go
+ * (`cwd: ../backend` không có trong container), trang `/design` không gọi BFF.
+ */
+const DESIGN_ONLY = !!process.env.E2E_DESIGN_ONLY;
+
 /** CI chạy bản build (next build + next start, BFF build thành binary) thay next dev/go run (#636); máy dev giữ next dev. */
 const CI = !!process.env.CI;
 const BIN = join(tmpdir(), "minibox-e2e");
@@ -57,7 +63,8 @@ export default defineConfig({
     { name: "chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: ["smoke/**", "localization.spec.ts"] },
     { name: "chromium-locale", use: { ...devices["Desktop Chrome"] }, testMatch: "localization.spec.ts", dependencies: ["chromium"] },
   ],
-  webServer: [
+  webServer: (() => {
+    const servers = [
     { command: `node e2e/localization-stub.mjs ${new URL(LOCALIZATION_STUB).port}`, url: `${LOCALIZATION_STUB}/locales`, reuseExistingServer: !process.env.CI },
     { command: `node e2e/catalog-stub.mjs ${new URL(CATALOG_STUB).port}`, url: `${CATALOG_STUB}/collections`, reuseExistingServer: !process.env.CI },
     // Không dùng lại server cũ: tài khoản giả giữ trạng thái MFA trong bộ nhớ.
@@ -100,5 +107,7 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       env: app === "admin" ? { BFF_ADMIN_URL: BFF_ADMIN } : { BFF_SHOP_URL: BFF_SHOP },
     })),
-  ],
+    ];
+    return DESIGN_ONLY ? servers.filter((server) => server.command.includes("next ")) : servers;
+  })(),
 });

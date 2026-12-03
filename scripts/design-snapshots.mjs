@@ -13,7 +13,7 @@ const sh = [
   "mkdir -p /work && cd /src && tar --exclude=node_modules --exclude=.next --exclude=test-results -cf - . | tar -xf - -C /work",
   `cd /work && npm install -g --silent ${pkg.packageManager} && CI=1 pnpm install --frozen-lockfile`,
   // =all: ghi lại cả ảnh còn lệch dưới ngưỡng 1% (mặc định chỉ ghi ảnh fail, ảnh cũ dần lệch tích lũy).
-  "CI=1 pnpm exec playwright test e2e/design.spec.ts -g ac231_3 --update-snapshots=all",
+  "CI=1 E2E_DESIGN_ONLY=1 pnpm exec playwright test e2e/design.spec.ts -g ac231_3 --update-snapshots=all",
   "cp e2e/design.spec.ts-snapshots/*.png /out/",
 ].join(" && ");
 const r = spawnSync("docker", ["run", "--rm", "--ipc=host", "-v", `${frontend}:/src:ro`, "-v", `${snapshots}:/out`,
