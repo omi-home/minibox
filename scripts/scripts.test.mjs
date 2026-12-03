@@ -33,6 +33,11 @@ test("#425 accept chạy cả database/tests như test.mjs", () => {
   assert.match(all, /--test-name-pattern ac42_ .*database\/tests\/\*\.test\.mjs/);
 });
 
+test("#666 accept chạy cả subtest Go t.Run(\"ac<n>_…\") (go test -run khớp tên cấp cao nhất trước)", () => {
+  const go = acceptSteps("42").filter((s) => s.cmd === "go").map((s) => s.args.join(" "));
+  assert.deepEqual(go, ["test -run ac42_ -v ./...", "test -run /ac42_ -v ./..."]);
+});
+
 test("ac174_3 accept từ chối n không phải số", () => {
   assert.throws(() => acceptSteps("1; rm -rf /"));
 });
