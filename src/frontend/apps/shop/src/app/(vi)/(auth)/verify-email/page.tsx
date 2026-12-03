@@ -4,7 +4,7 @@ import { AuthPage, type AuthSearchParams, authMetadata, tokenOf } from "@/featur
 export const generateMetadata = () => authMetadata("verify-email", "vi");
 
 /**
- * Trang xác thực `/verify-email` bản tiếng Việt ở gốc; bản ngôn ngữ khác ở `/<locale>/verify-email` (app/[locale]/[...slug]).
+ * Trang xác thực `/verify-email` bản tiếng Việt ở gốc; bản ngôn ngữ khác ở `/<locale>/verify-email` (app/[locale]/(auth)).
  *
  * @param props - `searchParams.token` là token của link trong email (nếu có).
  * @returns Trang xác thực.

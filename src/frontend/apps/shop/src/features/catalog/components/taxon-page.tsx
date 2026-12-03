@@ -1,8 +1,9 @@
-import { Alert, Breadcrumb, Button } from "@minibox/ui";
+import { Alert, Button } from "@minibox/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
+import { StoreBreadcrumb } from "@/components/layout/store-breadcrumb";
 import { StoreShell } from "@/components/layout/store-shell";
 import { currentStorefront, searchProducts, slugRedirect } from "@/lib/bff";
 import { getTranslator } from "@/lib/i18n";
@@ -115,7 +116,7 @@ export const TaxonPage = async ({ locale, section, slug }: TaxonRoute) => {
     current,
     children: (
       <div className="mx-auto flex max-w-page flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
-        <Breadcrumb link={Link} items={breadcrumb} />
+        <StoreBreadcrumb items={breadcrumb} />
         <header className="flex flex-col gap-2">
           <h1 className="font-display text-2xl font-semibold text-balance sm:text-3xl">{taxon.name}</h1>
           {taxon.description && <p className="max-w-prose text-muted">{taxon.description}</p>}

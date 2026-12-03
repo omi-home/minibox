@@ -110,3 +110,20 @@ export const tokenOf = async (searchParams: AuthSearchParams): Promise<string | 
   const { token } = await searchParams;
   return typeof token === "string" ? token : undefined;
 };
+
+/** Tham số route của trang xác thực có tiền tố `/<locale>`. */
+type LocaleAuthProps = { params: Promise<{ locale: string }>; searchParams: AuthSearchParams };
+
+/**
+ * Metadata và trang của một trang xác thực có tiền tố `/<locale>` (route tĩnh `app/[locale]/(auth)/<slug>`; locale chưa bật hoặc
+ * `vi` thì 404). Route tĩnh thay catch-all để đường dẫn hai đoạn còn lại thuộc trang danh mục.
+ *
+ * @param slug - Trang xác thực.
+ * @returns `generateMetadata` và component trang để file route export lại.
+ */
+export const localeAuthRoute = (slug: AuthSlug) => ({
+  generateMetadata: async ({ params }: LocaleAuthProps): Promise<Metadata> => authMetadata(slug, await prefixedLocale((await params).locale)),
+  Page: async ({ params, searchParams }: LocaleAuthProps) => (
+    <AuthPage slug={slug} locale={await prefixedLocale((await params).locale)} token={await tokenOf(searchParams)} />
+  ),
+});

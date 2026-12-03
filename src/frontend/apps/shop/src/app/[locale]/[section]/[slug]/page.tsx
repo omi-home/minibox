@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { TaxonPage, taxonMetadata } from "@/features/catalog/components/taxon-page";
 import { pageLocale } from "@/lib/i18n";
 
-/** ISR như bản tiếng Việt (xem `app/(vi)/[section]/[slug]/page.tsx`). */
+/** ISR như bản tiếng Việt (xem `app/[locale]/[section]/page.tsx`). */
 export const revalidate = 60;
 
 /**
