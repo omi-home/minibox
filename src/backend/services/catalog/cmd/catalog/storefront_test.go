@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"sort"
@@ -465,6 +466,151 @@ func TestCuaHangVaTimKiem(t *testing.T) {
 		}
 		if _, raw := client.send(http.MethodGet, "/products/"+product+"/safety?locale=vi", anonymous, nil); strings.Contains(strings.ToLower(string(raw)), "evidence") {
 			t.Fatalf("lộ tệp căn cứ: %s", raw)
+		}
+	})
+
+	t.Run("ac246_2 ac246_3 quét mọi route công khai: không lộ sản phẩm nháp/chờ duyệt/tạm dừng/lưu trữ, danh mục/bộ sưu tập đã xoá hay key file in riêng tư", func(t *testing.T) {
+		client := newClient(t)
+		category := client.createCategory("leak-cat", "")
+		type leakProduct struct{ id, variant, slug, sku, upload string }
+		// newLeakProduct tạo sản phẩm đủ điều kiện xuất bản trong category, đổi slug (để có slug cũ) và gắn một file in riêng tư.
+		newLeakProduct := func(slug string) leakProduct {
+			t.Helper()
+			productType := client.create("/admin/product-types", attributeManager, lamp(slug+"-type", false))
+			id := client.create("/admin/products", editor, productBody(productType, category, slug+"-old", nil))
+			if status := client.status(http.MethodPut, "/admin/products/"+id, editor, productBody(productType, category, slug, nil, client.product(id).Version)); status != http.StatusNoContent {
+				t.Fatalf("đổi slug %s: %d", slug, status)
+			}
+			sku := strings.ToUpper(slug)
+			variant := client.ready(id, sku)
+			file := client.newFile(id)
+			if status := client.setRights(id, file, source("own", "", true, true, false, "", false), nil); status != http.StatusNoContent {
+				t.Fatalf("quyền file %s: %d", slug, status)
+			}
+			upload := client.text(fmt.Sprintf("SELECT upload_id::text FROM file_version WHERE file_id = '%s'", file))
+			return leakProduct{id: id, variant: variant, slug: slug, sku: sku, upload: upload}
+		}
+		shown := newLeakProduct("leak-shown")
+		draft := newLeakProduct("leak-draft")
+		inReview := newLeakProduct("leak-review")
+		paused := newLeakProduct("leak-paused")
+		archived := newLeakProduct("leak-archived")
+		reviewerClient := client.as(reviewer)
+		for _, product := range []leakProduct{shown, inReview, paused, archived} {
+			if status := client.submit(product.id, submitter); status != http.StatusNoContent {
+				t.Fatalf("gửi duyệt %s: %d", product.slug, status)
+			}
+		}
+		for _, product := range []leakProduct{shown, paused, archived} {
+			if status := reviewerClient.review(product.id, "approve", nil, approver); status != http.StatusNoContent {
+				t.Fatalf("duyệt %s: %d", product.slug, status)
+			}
+		}
+		if reviewerClient.review(paused.id, "pause", "kiểm tra", approver) != http.StatusNoContent ||
+			reviewerClient.review(archived.id, "archive", nil, approver) != http.StatusNoContent {
+			t.Fatal("tạm dừng/lưu trữ")
+		}
+
+		// Danh mục và bộ sưu tập đổi slug rồi bị xoá mềm: slug cũ không còn dẫn tới đâu, không còn trong cây công khai.
+		goneCategory := client.createCategory("leak-gone", "")
+		if status := client.status(http.MethodPut, "/admin/categories/"+goneCategory, categoryManager, map[string]any{"sortOrder": 0,
+			"translations": texts("leak-gone2"), "version": client.adminCategory(goneCategory).Version}); status != http.StatusNoContent {
+			t.Fatalf("đổi slug danh mục: %d", status)
+		}
+		if status := client.status(http.MethodDelete, fmt.Sprintf("/admin/categories/%s?version=%d", goneCategory, client.adminCategory(goneCategory).Version),
+			categoryManager, nil); status != http.StatusNoContent {
+			t.Fatalf("xoá danh mục: %d", status)
+		}
+		goneCollection := client.create("/admin/collections", curator, map[string]any{"sortOrder": 0, "translations": texts("leak-col")})
+		if status := client.status(http.MethodPut, "/admin/collections/"+goneCollection, curator, map[string]any{"sortOrder": 0,
+			"translations": texts("leak-col2"), "version": client.taxonVersion("collections", goneCollection)}); status != http.StatusNoContent {
+			t.Fatalf("đổi slug bộ sưu tập: %d", status)
+		}
+		if status := client.status(http.MethodDelete, fmt.Sprintf("/admin/collections/%s?version=%d", goneCollection, client.taxonVersion("collections", goneCollection)),
+			curator, nil); status != http.StatusNoContent {
+			t.Fatalf("xoá bộ sưu tập: %d", status)
+		}
+
+		type response struct{ path, body string }
+		var responses []response
+		scanned := map[string]bool{}
+		// scan gọi path ẩn danh, ghi nhận route template đã quét; wantStatus 0 = không kiểm mã.
+		scan := func(template, path string, wantStatus int) {
+			t.Helper()
+			scanned[template] = true
+			status, body := client.send(http.MethodGet, path, anonymous, nil)
+			if wantStatus != 0 && status != wantStatus {
+				t.Fatalf("%s: %d, muốn %d: %s", path, status, wantStatus, body)
+			}
+			responses = append(responses, response{path, string(body)})
+		}
+		hidden := []leakProduct{draft, inReview, paused, archived}
+		variants := []string{shown.variant}
+		for _, locale := range []string{"vi", "en"} {
+			for _, template := range []string{"/categories", "/collections", "/tags"} {
+				scan(template, template+"?locale="+locale, http.StatusOK)
+			}
+			scan("/search", "/search?limit=50&categoryId="+category+"&locale="+locale, http.StatusOK)
+			scan("/search/facets", "/search/facets?categoryId="+category+"&locale="+locale, http.StatusOK)
+		}
+		for _, product := range append(hidden, shown) {
+			isShown := product == shown
+			productStatus, redirectStatus := http.StatusNotFound, http.StatusNotFound
+			if isShown {
+				productStatus, redirectStatus = http.StatusOK, http.StatusOK
+			} else {
+				variants = append(variants, product.variant)
+			}
+			scan("/products/{slug}", "/products/"+product.slug, productStatus)
+			scan("/products/{slug}", "/products/"+product.slug+"-en?locale=en", productStatus)
+			scan("/slug-redirects/{kind}/{slug}", "/slug-redirects/product/"+product.slug+"-old", redirectStatus)
+			if !isShown {
+				scan("/products/{id}/safety", "/products/"+product.id+"/safety", http.StatusNotFound)
+				scan("/variants/{variantId}/supply", "/variants/"+product.variant+"/supply", http.StatusNotFound)
+			}
+			for _, text := range []string{product.sku, product.slug, "den ngu"} {
+				scan("/search", "/search?limit=50&q="+url.QueryEscape(text), http.StatusOK)
+				scan("/search/facets", "/search/facets?q="+url.QueryEscape(text), http.StatusOK)
+			}
+		}
+		scan("/variants/prices", "/variants/prices?ids="+strings.Join(variants, "&ids="), http.StatusOK)
+		scan("/slug-redirects/{kind}/{slug}", "/slug-redirects/category/leak-gone", http.StatusNotFound)
+		scan("/slug-redirects/{kind}/{slug}", "/slug-redirects/collection/leak-col", http.StatusNotFound)
+
+		// Mọi route công khai trong hợp đồng phải được quét: thêm route mới mà quên quét thì test fail.
+		spec, err := os.ReadFile(filepath.Join(repositoryRoot(), "contracts", "openapi", "catalog.yaml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, match := range regexp.MustCompile(`(?m)^  (/[^:\s]+):`).FindAllStringSubmatch(string(spec), -1) {
+			if !strings.HasPrefix(match[1], "/admin") && !scanned[match[1]] {
+				t.Fatalf("route công khai chưa quét: %s", match[1])
+			}
+		}
+
+		// Trang danh mục (tìm theo categoryId) chỉ có sản phẩm published; giá chỉ trả biến thể đang bán.
+		listing, facets := client.search("categoryId=" + category)
+		if !slices.Equal(productIDs(listing), []string{shown.id}) || !slices.Equal(facets.Categories, []categoryFacet{{category, 1}}) {
+			t.Fatalf("trang danh mục: %+v %+v", listing, facets)
+		}
+		var prices []struct {
+			VariantID string `json:"variantId"`
+		}
+		client.get("/variants/prices?ids="+strings.Join(variants, "&ids="), anonymous, &prices)
+		if len(prices) != 1 || prices[0].VariantID != shown.variant {
+			t.Fatalf("giá: %+v", prices)
+		}
+
+		secrets := []string{"catalog-files", "files/", "quarantine/", strings.Repeat("d", 64), shown.upload, goneCategory, goneCollection, "leak-gone", "leak-col"}
+		for _, product := range hidden {
+			secrets = append(secrets, product.id, product.variant, product.slug, product.sku, product.upload)
+		}
+		for _, response := range responses {
+			for _, secret := range secrets {
+				if strings.Contains(strings.ToLower(response.body), strings.ToLower(secret)) {
+					t.Fatalf("%s lộ %s: %s", response.path, secret, response.body)
+				}
+			}
 		}
 	})
 
