@@ -42,9 +42,14 @@ const bff = (app: "admin" | "shop") => {
   return CI ? `go build -o "${output}" ./bff/${app}/cmd/bff-${app} && "${output}"` : `go run ./bff/${app}/cmd/bff-${app}`;
 };
 
-/** Lệnh chạy app Next: CI build rồi next start (cache .next/cache ở job CI); máy dev next dev. */
+/**
+ * Lệnh chạy app Next: CI build rồi next start (cache .next/cache ở job CI); máy dev next dev. Trước khi start xoá fetch cache
+ * (.next/cache/fetch-cache): cache khôi phục từ lần chạy trước còn giữ dữ liệu BFF cũ (vd. locale ja đã bật) và Next trả bản cũ một lần.
+ */
 const next = (app: string, port: string) =>
-  CI ? `pnpm -C apps/${app} build && pnpm -C apps/${app} exec next start -p ${port}` : `pnpm -C apps/${app} exec next dev -p ${port}`;
+  CI
+    ? `pnpm -C apps/${app} build && node -e "require('node:fs').rmSync('apps/${app}/.next/cache/fetch-cache', { recursive: true, force: true })" && pnpm -C apps/${app} exec next start -p ${port}`
+    : `pnpm -C apps/${app} exec next dev -p ${port}`;
 
 // E2E (spec §9.3): test tự chọn app bằng URL tuyệt đối trong APPS. Test chạy song song (mỗi test một context, tài khoản/email
 // riêng); localization.spec thêm locale vào stub dùng chung (đổi thanh ngôn ngữ mọi trang) nên chạy riêng sau cùng.
