@@ -1,18 +1,14 @@
 "use client";
 import { Alert, Box, BrandScene, Button, CubeLoader, Input, Logo, PasswordInput, RegionMenu, type ThemeMode, ThemeToggle } from "@minibox/ui";
-import GB from "country-flag-icons/react/3x2/GB";
-import VN from "country-flag-icons/react/3x2/VN";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { SocialProvider } from "@/lib/bff";
+import { applyTheme, FLAGS, LOCALE_COOKIE, remember } from "@/lib/preferences";
 import { type AuthTextKey, pathFor, useAuthText } from "./auth-text";
 import { PERK_COUNT, PrintProvider, PrintStage, useFlyOut, usePrint } from "./print-box";
 
-// Cùng tên cookie với lib/i18n.ts (file đó chỉ chạy ở server).
-const THEME_COOKIE = "minibox_theme";
-const LOCALE_COOKIE = "minibox_locale";
 
 /** Khoá sessionStorage giữ email vừa đăng ký để điền sẵn ở trang xác minh (không đưa email lên URL). */
 const VERIFY_EMAIL = "minibox_verify_email";
@@ -141,12 +137,6 @@ const useRedirectError = () => {
 /** Lựa chọn hiển thị đọc ở server: giao diện từ cookie, các ngôn ngữ đang bật. */
 export type AuthPreferences = { theme: ThemeMode; locales: { code: string; name: string }[] };
 
-const FLAGS: Record<string, ReactNode> = { vi: <VN title="" />, en: <GB title="" /> };
-
-const remember = (name: string, value: string) => {
-  document.cookie = `${name}=${value}; Path=/; Max-Age=31536000; SameSite=Lax`;
-};
-
 /**
  * Nút đổi giao diện và chọn ngôn ngữ ở góc màn xác thực. Đổi ngôn ngữ chuyển sang cùng trang dưới tiền tố `/<locale>` (một URL
  * một ngôn ngữ, spec §6.6) và ghi cookie gợi ý.
@@ -165,9 +155,7 @@ const AuthToolbar = ({ theme: initialTheme, locales }: AuthPreferences) => {
         value={theme}
         onChange={(mode) => {
           setTheme(mode);
-          remember(THEME_COOKIE, mode);
-          if (mode === "system") delete document.documentElement.dataset.theme;
-          else document.documentElement.dataset.theme = mode;
+          applyTheme(mode);
         }}
       />
       <RegionMenu

@@ -18,6 +18,7 @@ import (
 	nethttpmiddleware "github.com/oapi-codegen/nethttp-middleware"
 
 	"minibox/bff/shop/internal/api/gen"
+	"minibox/bff/shop/internal/clients/catalog"
 	"minibox/bff/shop/internal/clients/identity"
 	"minibox/bff/shop/internal/integrations/messages"
 	"minibox/pkg/apperr"
@@ -30,6 +31,8 @@ const maxRequestBody = 8 << 10
 type Config struct {
 	// Identity là client của service identity (mạng nội bộ).
 	Identity *identity.ClientWithResponses
+	// Catalog là client route công khai của service catalog (mạng nội bộ).
+	Catalog *catalog.ClientWithResponses
 	// Messages là cache chuỗi giao diện và locale đang bật.
 	Messages *messages.Cache
 	// Sealer mã hoá cookie phiên, luồng OAuth, liên kết.
@@ -46,6 +49,7 @@ type Config struct {
 // Server cài gen.StrictServerInterface.
 type Server struct {
 	identity  *identity.ClientWithResponses
+	catalog   *catalog.ClientWithResponses
 	messages  *messages.Cache
 	sealer    *Sealer
 	refresher *sessionRefresher
@@ -56,7 +60,7 @@ type Server struct {
 
 // NewServer tạo Server từ config.
 func NewServer(config Config) *Server {
-	server := &Server{identity: config.Identity, messages: config.Messages, sealer: config.Sealer, origin: config.Origin,
+	server := &Server{identity: config.Identity, catalog: config.Catalog, messages: config.Messages, sealer: config.Sealer, origin: config.Origin,
 		oauth: config.OAuth, now: config.Now}
 	server.refresher = &sessionRefresher{exchange: server.exchangeRefreshToken}
 	return server
@@ -223,17 +227,18 @@ func (server *Server) GetSession(ctx context.Context, _ gen.GetSessionRequestObj
 	return response, nil
 }
 
+// pageLocale là locale hiển thị của trang: tiền tố URL urlLocale nếu đang bật (theo enabled), bỏ trống là vi.
+func pageLocale(urlLocale *string, enabled []messages.Locale) string {
+	if urlLocale == nil || *urlLocale == "" {
+		return messages.DefaultLocale
+	}
+	return resolveLocale(*urlLocale, "", "", enabled)
+}
+
 // GetUi cài GET /api/ui.
 func (server *Server) GetUi(ctx context.Context, request gen.GetUiRequestObject) (gen.GetUiResponseObject, error) {
 	enabled := server.messages.Locales(ctx)
-	urlLocale := ""
-	if request.Params.Locale != nil {
-		urlLocale = *request.Params.Locale
-	}
-	locale := messages.DefaultLocale
-	if urlLocale != "" {
-		locale = resolveLocale(urlLocale, "", "", enabled)
-	}
+	locale := pageLocale(request.Params.Locale, enabled)
 	locales := make([]gen.LocaleOption, 0, len(enabled))
 	for _, option := range enabled {
 		locales = append(locales, gen.LocaleOption{Code: option.Code, Name: option.Name})

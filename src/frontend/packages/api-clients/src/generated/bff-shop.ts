@@ -34,6 +34,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/storefront": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh mục và bộ sưu tập đang hoạt động theo locale của trang, cho điều hướng và trang chủ shop (công khai). */
+        get: operations["getStorefront"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/register": {
         parameters: {
             query?: never;
@@ -270,6 +287,22 @@ export interface components {
             /** @description Provider của yêu cầu liên kết đang chờ (cookie liên kết còn hạn), null khi không có. */
             linkProvider: components["schemas"]["SocialProvider"] | null;
         };
+        Storefront: {
+            /** @description Cây danh mục theo thứ tự hiển thị của catalog. */
+            categories: components["schemas"]["StorefrontCategory"][];
+            collections: components["schemas"]["StorefrontTaxon"][];
+        };
+        StorefrontTaxon: {
+            id: string;
+            /** @description Locale của bản dịch đang hiển thị; khác locale của trang là fallback. */
+            locale: string;
+            name: string;
+            description: string | null;
+            slug: string;
+        };
+        StorefrontCategory: components["schemas"]["StorefrontTaxon"] & {
+            children: components["schemas"]["StorefrontCategory"][];
+        };
         LocaleOption: {
             code: string;
             name: string;
@@ -383,6 +416,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ui"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getStorefront: {
+        parameters: {
+            query?: {
+                /** @description Tiền tố `/<locale>/` trên URL của trang như `/api/ui`; bỏ trống là trang `vi` ở gốc. */
+                locale?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Storefront"];
                 };
             };
             default: components["responses"]["Problem"];

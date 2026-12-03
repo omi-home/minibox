@@ -28,3 +28,23 @@ test("ac231_2 đầu trang có h1, mô tả và hành động", () => {
   expect(screen.getByRole("button", { name: "Tạo đơn" })).toBeTruthy();
 });
 
+
+test("ac250_3 khung shop theo ngôn ngữ của trang: nhãn, đường dẫn và footer riêng", () => {
+  render(
+    <ShopShell
+      nav={nav}
+      cartCount={1}
+      homeHref="/en"
+      cartHref="/en/cart"
+      labels={{ skip: "Skip to content", navigation: "Main", home: "Minibox, home", cart: (count) => `Cart, ${count} items` }}
+      footer={<p>Footer riêng</p>}
+    >
+      Nội dung
+    </ShopShell>,
+  );
+  expect(screen.getByRole("link", { name: "Skip to content" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Minibox, home" }).getAttribute("href")).toBe("/en");
+  expect(screen.getByRole("link", { name: "Cart, 1 items" }).getAttribute("href")).toBe("/en/cart");
+  expect(screen.getAllByRole("navigation", { name: "Main" })).toHaveLength(2);
+  expect(screen.getByRole("contentinfo").textContent).toBe("Footer riêng");
+});

@@ -141,7 +141,13 @@ const sidebarLink =
 // Nút icon trên thanh đầu: dưới 640px thanh đầu là mảng thương hiệu nên đổi màu theo.
 const headerIcon = "max-sm:text-brand-muted max-sm:hover:bg-brand-active max-sm:hover:text-brand-foreground";
 
-const initials = (name: string) =>
+/**
+ * Chữ cái đầu của hai từ cuối trong tên (họ tên Việt: tên đệm + tên) làm avatar.
+ *
+ * @param name - Tên hiển thị.
+ * @returns Tối đa hai chữ cái viết hoa.
+ */
+export const initials = (name: string) =>
   name
     .split(/\s+/)
     .filter(Boolean)
@@ -570,18 +576,47 @@ const THEMES: { value: ThemeMode; label: string; icon: ReactNode }[] = [
   { value: "system", label: "Theo hệ thống", icon: <DesktopIcon /> },
 ];
 
+/** Chuỗi đã dịch của {@link ThemeToggle}; vắng thì dùng tiếng Việt. */
+export type ThemeText = {
+  /** Tên từng chế độ. */
+  modes: Record<ThemeMode, string>;
+  /** Nhãn đọc của nút từ chế độ hiện tại và chế độ kế tiếp. */
+  toggle: (current: string, next: string) => string;
+};
+
+/**
+ * Các chế độ giao diện theo thứ tự vòng của {@link ThemeToggle}, kèm icon (cho menu chọn chế độ ở app).
+ *
+ * @param text - Chuỗi đã dịch; vắng thì nhãn tiếng Việt.
+ * @returns Giá trị, nhãn và icon của từng chế độ.
+ */
+export const themeOptions = (text?: ThemeText) => THEMES.map((t) => ({ value: t.value, label: text?.modes[t.value] ?? t.label, icon: t.icon }));
+
 /**
  * Nút giao diện một chạm: mỗi lần bấm đổi vòng Sáng → Tối → Theo hệ thống; icon là chế độ đang dùng. Khung admin tự gắn;
  * trang ngoài khung (đăng nhập) đặt riêng, thêm class `flex` để hiện.
  *
- * @param props - `value` chế độ hiện tại, `onChange` nhận chế độ kế tiếp; `plain` bỏ kiểu nút trên mảng thương hiệu (mobile).
+ * @param props - `value` chế độ hiện tại, `onChange` nhận chế độ kế tiếp; `plain` bỏ kiểu nút trên mảng thương hiệu (mobile);
+ * `text` là chuỗi đã dịch.
  * @returns Nút đổi giao diện có nhãn đọc chế độ hiện tại và chế độ kế tiếp.
  */
-export const ThemeToggle = ({ value, onChange, className, plain }: { value: ThemeMode; onChange: (m: ThemeMode) => void; className?: string; plain?: boolean }) => {
+export const ThemeToggle = ({
+  value,
+  onChange,
+  className,
+  plain,
+  text,
+}: {
+  value: ThemeMode;
+  onChange: (m: ThemeMode) => void;
+  className?: string;
+  plain?: boolean;
+  text?: ThemeText;
+}) => {
   const i = Math.max(0, THEMES.findIndex((t) => t.value === value));
   const current = THEMES[i]!;
   const next = THEMES[(i + 1) % THEMES.length]!;
-  const label = `Giao diện: ${current.label}. Bấm để chuyển sang ${next.label}`;
+  const label = text ? text.toggle(text.modes[current.value], text.modes[next.value]) : `Giao diện: ${current.label}. Bấm để chuyển sang ${next.label}`;
   return (
     <button type="button" onClick={() => onChange(next.value)} aria-label={label} title={label} className={cx(iconButton, !plain && headerIcon, className)}>
       <span aria-hidden key={current.value} className="animate-fade-in">
@@ -595,8 +630,13 @@ const menuLabel = "px-3 pt-2 pb-1 text-xs font-semibold text-muted";
 const menuItem =
   "flex h-10 cursor-pointer items-center gap-2.5 rounded-box px-3 text-sm outline-none select-none data-highlighted:bg-surface-sunken [&_svg]:size-4";
 
-/** Một nhóm chọn một giá trị trong menu vùng (menuitemradio có dấu tick). */
-const RadioSection = ({ label, choice }: { label: string; choice: PreferenceChoice<{ value: string; label: string; hint?: string; icon?: ReactNode }> }) => {
+/**
+ * Một nhóm chọn một giá trị trong menu thả xuống (menuitemradio có dấu tick); đặt trong nội dung của một DropdownMenu Radix.
+ *
+ * @param props - `label` tiêu đề nhóm; `choice` giá trị hiện tại, các lựa chọn và hàm đổi.
+ * @returns Nhóm radio của menu.
+ */
+export const RadioSection = ({ label, choice }: { label: string; choice: PreferenceChoice<{ value: string; label: string; hint?: string; icon?: ReactNode }> }) => {
   return (
     <RMenu.Group>
       <RMenu.Label className={menuLabel}>{label}</RMenu.Label>
@@ -622,14 +662,36 @@ const RadioSection = ({ label, choice }: { label: string; choice: PreferenceChoi
   );
 };
 
+/** Chuỗi đã dịch của {@link RegionMenu}; vắng thì dùng tiếng Việt. */
+export type RegionText = {
+  /** Tên menu (nhãn nút đọc thêm phần tóm tắt lựa chọn). */
+  title: string;
+  /** Tiêu đề nhóm ngôn ngữ. */
+  locale: string;
+  /** Tiêu đề nhóm múi giờ. */
+  timezone: string;
+  /** Tiêu đề nhóm tiền tệ. */
+  currency: string;
+  /** Ghi chú dưới nhóm tiền tệ. */
+  currencyNote: string;
+};
+
+const REGION_TEXT: RegionText = {
+  title: "Ngôn ngữ và vùng",
+  locale: "Ngôn ngữ",
+  timezone: "Múi giờ hiển thị",
+  currency: "Tiền tệ hiển thị",
+  currencyNote: "Giao dịch vẫn tính bằng VND; tiền tệ khác chỉ để xem.",
+};
+
 /**
  * Nút vùng hiển thị: cờ + mã ngôn ngữ; menu gồm ngôn ngữ, múi giờ, tiền tệ hiển thị (múi giờ, tiền tệ tùy chọn). Khung admin tự gắn;
  * trang ngoài khung (đăng nhập) đặt riêng chỉ với `locale`, thêm class `flex` để hiện.
  *
- * @param props - {@link RegionSettings}; `plain` bỏ kiểu nút trên mảng thương hiệu (mobile).
+ * @param props - {@link RegionSettings}; `plain` bỏ kiểu nút trên mảng thương hiệu (mobile); `text` là chuỗi đã dịch.
  * @returns Nút mở menu ngôn ngữ và vùng.
  */
-export const RegionMenu = ({ locale, timezone, currency, className, plain }: RegionSettings & { className?: string; plain?: boolean }) => {
+export const RegionMenu = ({ locale, timezone, currency, className, plain, text = REGION_TEXT }: RegionSettings & { className?: string; plain?: boolean; text?: RegionText }) => {
   const current = locale.options.find((o) => o.code === locale.value);
   const summary = [current?.label ?? locale.value, timezone && timezone.options.find((o) => o.value === timezone.value)?.label, currency?.value]
     .filter(Boolean)
@@ -638,8 +700,8 @@ export const RegionMenu = ({ locale, timezone, currency, className, plain }: Reg
     // Không modal: menu chọn nhanh, không cần khóa phần còn lại của trang (Radix modal gắn aria-hidden lên phần đó).
     <RMenu.Root modal={false}>
       <RMenu.Trigger
-        aria-label={`Ngôn ngữ và vùng: ${summary}`}
-        title={`Ngôn ngữ và vùng: ${summary}`}
+        aria-label={`${text.title}: ${summary}`}
+        title={`${text.title}: ${summary}`}
         className={cx(iconButton, !plain && headerIcon, "w-auto gap-1.5 px-2 lg:w-auto", className)}
       >
         {current?.flag && (
@@ -652,24 +714,24 @@ export const RegionMenu = ({ locale, timezone, currency, className, plain }: Reg
       </RMenu.Trigger>
       <RMenu.Portal>
         <RMenu.Content
-          aria-label="Ngôn ngữ và vùng"
+          aria-label={text.title}
           align="end"
           sideOffset={6}
           collisionPadding={8}
           className="z-modal max-h-[var(--radix-dropdown-menu-content-available-height)] w-72 origin-top overflow-y-auto rounded-lg border border-border bg-surface-raised p-1 text-foreground shadow-box-3 data-[state=open]:animate-lid-open"
         >
-          <RadioSection label="Ngôn ngữ" choice={{ ...locale, options: locale.options.map((o) => ({ value: o.code, label: o.label, hint: o.code.toUpperCase(), icon: o.flag })) }} />
+          <RadioSection label={text.locale} choice={{ ...locale, options: locale.options.map((o) => ({ value: o.code, label: o.label, hint: o.code.toUpperCase(), icon: o.flag })) }} />
           {timezone && (
             <>
               <RMenu.Separator className="my-1 h-px bg-border" />
-              <RadioSection label="Múi giờ hiển thị" choice={timezone} />
+              <RadioSection label={text.timezone} choice={timezone} />
             </>
           )}
           {currency && (
             <>
               <RMenu.Separator className="my-1 h-px bg-border" />
-              <RadioSection label="Tiền tệ hiển thị" choice={currency} />
-              <p className="px-3 pt-1 pb-2 text-xs text-muted">Giao dịch vẫn tính bằng VND; tiền tệ khác chỉ để xem.</p>
+              <RadioSection label={text.currency} choice={currency} />
+              <p className="px-3 pt-1 pb-2 text-xs text-muted">{text.currencyNote}</p>
             </>
           )}
         </RMenu.Content>

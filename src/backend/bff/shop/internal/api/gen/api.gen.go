@@ -129,6 +129,36 @@ type SessionStatus string
 // SocialProvider defines model for SocialProvider.
 type SocialProvider string
 
+// Storefront defines model for Storefront.
+type Storefront struct {
+	// Categories Cây danh mục theo thứ tự hiển thị của catalog.
+	Categories  []StorefrontCategory `json:"categories"`
+	Collections []StorefrontTaxon    `json:"collections"`
+}
+
+// StorefrontCategory defines model for StorefrontCategory.
+type StorefrontCategory struct {
+	Children    []StorefrontCategory `json:"children"`
+	Description *string              `json:"description"`
+	Id          string               `json:"id"`
+
+	// Locale Locale của bản dịch đang hiển thị; khác locale của trang là fallback.
+	Locale string `json:"locale"`
+	Name   string `json:"name"`
+	Slug   string `json:"slug"`
+}
+
+// StorefrontTaxon defines model for StorefrontTaxon.
+type StorefrontTaxon struct {
+	Description *string `json:"description"`
+	Id          string  `json:"id"`
+
+	// Locale Locale của bản dịch đang hiển thị; khác locale của trang là fallback.
+	Locale string `json:"locale"`
+	Name   string `json:"name"`
+	Slug   string `json:"slug"`
+}
+
 // Ui defines model for Ui.
 type Ui struct {
 	// Locale Locale hiển thị của trang - tiền tố URL nếu đang bật, không thì vi.
@@ -170,6 +200,12 @@ type StartOAuthParams struct {
 type FinishOAuthParams struct {
 	Code  *string `form:"code,omitempty" json:"code,omitempty"`
 	State *string `form:"state,omitempty" json:"state,omitempty"`
+}
+
+// GetStorefrontParams defines parameters for GetStorefront.
+type GetStorefrontParams struct {
+	// Locale Tiền tố `/<locale>/` trên URL của trang như `/api/ui`; bỏ trống là trang `vi` ở gốc.
+	Locale *string `form:"locale,omitempty" json:"locale,omitempty"`
 }
 
 // GetUiParams defines parameters for GetUi.
@@ -246,6 +282,9 @@ type ServerInterface interface {
 	// GetSession Trạng thái phiên của khách (công khai; khách chưa đăng nhập vẫn 200).
 	// (GET /api/session)
 	GetSession(w http.ResponseWriter, r *http.Request)
+	// GetStorefront Danh mục và bộ sưu tập đang hoạt động theo locale của trang, cho điều hướng và trang chủ shop (công khai).
+	// (GET /api/storefront)
+	GetStorefront(w http.ResponseWriter, r *http.Request, params GetStorefrontParams)
 	// GetUi Locale của trang, các locale đang bật, chuỗi namespace shop đã xuất bản và provider đăng nhập đang bật (công khai).
 	// (GET /api/ui)
 	GetUi(w http.ResponseWriter, r *http.Request, params GetUiParams)
@@ -583,6 +622,39 @@ func (siw *ServerInterfaceWrapper) GetSession(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// GetStorefront operation middleware
+func (siw *ServerInterfaceWrapper) GetStorefront(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetStorefrontParams
+
+	// ------------- Optional query parameter "locale" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "locale", r.URL.Query(), &params.Locale, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "locale"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "locale", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStorefront(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetUi operation middleware
 func (siw *ServerInterfaceWrapper) GetUi(w http.ResponseWriter, r *http.Request) {
 
@@ -738,6 +810,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/session", wrapper.GetSession)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/ui", wrapper.GetUi)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/storefront", wrapper.GetStorefront)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/auth/register", wrapper.Register)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/auth/verify-email", wrapper.VerifyEmail)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/auth/resend-email", wrapper.ResendEmailVerification)
@@ -1298,6 +1371,45 @@ func (response GetSessiondefaultApplicationProblemPlusJSONResponse) VisitGetSess
 	return err
 }
 
+type GetStorefrontRequestObject struct {
+	Params GetStorefrontParams
+}
+
+type GetStorefrontResponseObject interface {
+	VisitGetStorefrontResponse(w http.ResponseWriter) error
+}
+
+type GetStorefront200JSONResponse Storefront
+
+func (response GetStorefront200JSONResponse) VisitGetStorefrontResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStorefrontdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetStorefrontdefaultApplicationProblemPlusJSONResponse) VisitGetStorefrontResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetUiRequestObject struct {
 	Params GetUiParams
 }
@@ -1381,6 +1493,9 @@ type StrictServerInterface interface {
 	// GetSession Trạng thái phiên của khách (công khai; khách chưa đăng nhập vẫn 200).
 	// (GET /api/session)
 	GetSession(ctx context.Context, request GetSessionRequestObject) (GetSessionResponseObject, error)
+	// GetStorefront Danh mục và bộ sưu tập đang hoạt động theo locale của trang, cho điều hướng và trang chủ shop (công khai).
+	// (GET /api/storefront)
+	GetStorefront(ctx context.Context, request GetStorefrontRequestObject) (GetStorefrontResponseObject, error)
 	// GetUi Locale của trang, các locale đang bật, chuỗi namespace shop đã xuất bản và provider đăng nhập đang bật (công khai).
 	// (GET /api/ui)
 	GetUi(ctx context.Context, request GetUiRequestObject) (GetUiResponseObject, error)
@@ -1828,6 +1943,32 @@ func (sh *strictHandler) GetSession(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetStorefront operation middleware
+func (sh *strictHandler) GetStorefront(w http.ResponseWriter, r *http.Request, params GetStorefrontParams) {
+	var request GetStorefrontRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetStorefront(ctx, request.(GetStorefrontRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetStorefront")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetStorefrontResponseObject); ok {
+		if err := validResponse.VisitGetStorefrontResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetUi operation middleware
 func (sh *strictHandler) GetUi(w http.ResponseWriter, r *http.Request, params GetUiParams) {
 	var request GetUiRequestObject
@@ -1859,48 +2000,52 @@ func (sh *strictHandler) GetUi(w http.ResponseWriter, r *http.Request, params Ge
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"68HeTu8/AwA=",
+	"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",
+	"EVA7rB4clGapYrZVPdq8o/+nUg/tge6vW4f/HgA=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

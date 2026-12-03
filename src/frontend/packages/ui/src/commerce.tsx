@@ -54,7 +54,7 @@ export const Price = ({ value, compareAt, deposit, size = "md" }: PriceProps) =>
 export type ProductMediaProps = {
   /** Ảnh sản phẩm (nên nền trong suốt hoặc nền liền); thiếu thì hiện khối thay thế. */
   src?: string;
-  /** Mô tả ảnh (tên sản phẩm + biến thể). */
+  /** Mô tả ảnh (tên sản phẩm + biến thể); chuỗi rỗng khi chỉ để trang trí (khối thay thế ẩn với trình đọc màn hình). */
   alt: string;
   /** Tỉ lệ khung: `square` 1:1 (mặc định, lưới sản phẩm) hoặc `portrait` 4:5 (trang chi tiết). */
   aspect?: "square" | "portrait";
@@ -111,7 +111,7 @@ export const ProductMedia = ({ src, alt, aspect = "square", fit = "plinth", inte
           // eslint-disable-next-line @next/next/no-img-element -- package UI không phụ thuộc next/image; app bọc ảnh tối ưu khi cần.
           <img src={src} alt={alt} loading="lazy" className="max-h-full max-w-full object-contain" />
         ) : (
-          <svg role="img" aria-label={alt} viewBox="0 0 32 34" className="h-3/4 w-auto text-border-strong">
+          <svg role={alt ? "img" : undefined} aria-label={alt || undefined} aria-hidden={alt ? undefined : true} viewBox="0 0 32 34" className="h-3/4 w-auto text-border-strong">
             <polygon points="16,4 28,11 16,18 4,11" className="fill-surface-raised stroke-current" strokeWidth={0.75} />
             <polygon points="4,11 16,18 16,30 4,23" className="fill-surface-sunken stroke-current" strokeWidth={0.75} />
             <polygon points="28,11 16,18 16,30 28,23" className="fill-surface stroke-current" strokeWidth={0.75} />

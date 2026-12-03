@@ -68,6 +68,7 @@ Tương phản khoá bằng `contrast.test.ts`, gồm cả chữ đặt trên c�
 | Ảnh sản phẩm | `ProductMedia` (`fit="plinth"` ảnh tách nền, `fit="cover"` ảnh có nền) | |
 | Thông số | `SpecLabel` | SKU, vật liệu, kích thước (dùng `×`), lớp in |
 | Khung trang | `ShopShell`, `AdminShell`, `PageHeader` | `AdminShell`: sidebar xanh rừng thu gọn được (Ctrl+B), thanh đầu ghim có tìm trang (Ctrl+K), thông báo, tài khoản; mobile có thanh app xanh rừng, tab dưới 4 mục + Menu |
+| Thanh đầu shop | `HeaderSearch`, `ThemeToggle`, `RegionMenu`, `AccountMenu` (truyền vào `ShopShell` qua `search`, `tools`, `account`) | Laptop trở lên: ô tìm bo tròn, nút giao diện, menu ngôn ngữ + tiền tệ, giỏ, avatar. Tablet: hàng điều hướng, kính lúp mở hộp tìm, giỏ, avatar. Mobile: logo, kính lúp, giỏ, avatar + điều hướng dưới. Menu avatar luôn có giao diện, ngôn ngữ, tiền tệ (chỗ đổi duy nhất dưới laptop) |
 
 Chưa có (thêm khi có nhu cầu thật): Avatar, Accordion, Slider, Carousel.
 

@@ -54,6 +54,8 @@ import {
   SheetContent,
   SheetTrigger,
   ShopShell,
+  HeaderSearch,
+  AccountMenu,
   Skeleton,
   SpecLabel,
   Stepper,
@@ -641,7 +643,13 @@ export const DesignShowcase = () => {
                 [
                   [
                     "Khung shop",
-                    <ShopShell key="shop" nav={shopNav} cartCount={2} search={<Input label={<span className="sr-only">Tìm sản phẩm</span>} placeholder="Tìm đèn, chậu, figure" />}>
+                    <ShopShell
+                      key="shop"
+                      nav={shopNav}
+                      cartCount={2}
+                      search={<HeaderSearch action="#" label="Tìm sản phẩm" placeholder="Tìm đèn, chậu, figure" closeLabel="Đóng" />}
+                      account={<AccountMenu label="Tài khoản" items={[{ label: "Đăng nhập", href: "#" }, { label: "Tạo tài khoản", href: "#" }]} />}
+                    >
                       <div className="mx-auto max-w-page px-4 py-6 sm:px-6">
                         <PageHeader title="Đèn ngủ" description="Ánh sáng dịu, in PLA mờ." breadcrumb={[{ label: "Trang chủ", href: "#" }, { label: "Đèn ngủ" }]} />
                       </div>

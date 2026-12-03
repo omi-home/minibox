@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"minibox/bff/shop/internal/api"
+	"minibox/bff/shop/internal/clients/catalog"
 	"minibox/bff/shop/internal/clients/identity"
 	"minibox/bff/shop/internal/clients/localization"
 	"minibox/bff/shop/internal/integrations/messages"
@@ -121,6 +122,10 @@ func newHarness(t *testing.T, oauth api.OAuthConfig) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
+	catalogClient, err := catalog.NewClientWithResponses(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
 	localizationClient, err := localization.NewClientWithResponses(server.URL)
 	if err != nil {
 		t.Fatal(err)
@@ -130,7 +135,7 @@ func newHarness(t *testing.T, oauth api.OAuthConfig) *harness {
 		t.Fatal(err)
 	}
 	clock := func() time.Time { return now }
-	handler, err := api.NewServer(api.Config{Identity: identityClient, Messages: messages.NewCache(localizationClient, time.Minute, clock),
+	handler, err := api.NewServer(api.Config{Identity: identityClient, Catalog: catalogClient, Messages: messages.NewCache(localizationClient, time.Minute, clock),
 		Sealer: sealer, Origin: origin, OAuth: oauth, Now: clock}).Handler()
 	if err != nil {
 		t.Fatal(err)
@@ -575,5 +580,39 @@ func TestTokenSapHetHanDuocLamMoiVaGhiCookieMoi(t *testing.T) {
 	var renewed api.Session
 	if cookie := cookieOf(recorder, api.SessionCookie); cookie == nil || !harness.sealer.Open(api.SessionCookie, cookie.Value, &renewed) || renewed.AccessToken != "access-moi" {
 		t.Fatalf("phiên mới %+v", renewed)
+	}
+}
+
+func Test_ac250_1_storefront_lay_danh_muc_va_bo_suu_tap_theo_locale_cua_trang(t *testing.T) {
+	harness := newHarness(t, api.OAuthConfig{})
+	harness.upstream.on("GET /categories", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, []map[string]any{{"id": "019a0000-0000-7000-8000-000000000001", "locale": r.URL.Query().Get("locale"), "name": "Đồ chơi",
+			"description": nil, "slug": "do-choi", "children": []map[string]any{{"id": "019a0000-0000-7000-8000-000000000002", "locale": "vi",
+				"name": "Khủng long", "description": "Khớp nối", "slug": "khung-long", "children": []any{}}}}})
+	})
+	harness.upstream.on("GET /collections", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, []map[string]any{{"id": "019a0000-0000-7000-8000-000000000003", "locale": r.URL.Query().Get("locale"), "name": "Mùa đông",
+			"description": nil, "slug": "mua-dong"}})
+	})
+	storefront := decode[map[string]any](t, harness.do(t, call{method: http.MethodGet, path: "/api/storefront?locale=en"}))
+	categories, _ := storefront["categories"].([]any)
+	collections, _ := storefront["collections"].([]any)
+	if len(categories) != 1 || len(collections) != 1 {
+		t.Fatalf("storefront %v", storefront)
+	}
+	category, _ := categories[0].(map[string]any)
+	children, _ := category["children"].([]any)
+	collection, _ := collections[0].(map[string]any)
+	if category["locale"] != "en" || category["slug"] != "do-choi" || len(children) != 1 || collection["locale"] != "en" ||
+		collection["id"] != "019a0000-0000-7000-8000-000000000003" {
+		t.Fatalf("storefront %v", storefront)
+	}
+}
+
+func TestStorefrontCatalogLoiTra500KhongLoChiTiet(t *testing.T) {
+	harness := newHarness(t, api.OAuthConfig{})
+	harness.upstream.on("GET /categories", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, 500, problem(500, "boom", "")) })
+	if recorder := harness.do(t, call{method: http.MethodGet, path: "/api/storefront"}); recorder.Code != http.StatusInternalServerError || strings.Contains(recorder.Body.String(), "catalog") {
+		t.Fatalf("mã %d %s", recorder.Code, recorder.Body)
 	}
 }
