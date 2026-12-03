@@ -28,9 +28,13 @@ import (
 // ErrRequestInvalid là lỗi khi request lệch hợp đồng OpenAPI (thiếu trường, sai kiểu, JSON hỏng).
 var ErrRequestInvalid = apperr.New(apperr.Validation, "request.invalid", "Request không đúng hợp đồng API.")
 
+// public đánh dấu route công khai trong routePermissions: không đòi đăng nhập.
+const public = ""
+
 // routePermissions khai quyền của từng route (mẫu ServeMux "METHOD /path"). Route không có trong bảng bị chặn 403
 // (fail-closed); TestMoiRouteCoQuyen bắt route mới quên khai.
 var routePermissions = map[string]string{
+	"GET /media":                      public,
 	"POST /admin/media":               app.PermissionMediaManage,
 	"POST /admin/media/{id}/complete": app.PermissionMediaManage,
 	"GET /admin/media/{id}":           app.PermissionMediaManage,
@@ -71,7 +75,10 @@ func (server *Server) Handler(unitOfWork *uow.UnitOfWork) (http.Handler, error) 
 			if requiresIdempotencyKey(spec, pattern) {
 				handler = idempotent(handler)
 			}
-			routes[pattern] = httpx.Guard(authz.Permission(permission))(handler)
+			if permission != public {
+				handler = httpx.Guard(authz.Permission(permission))(handler)
+			}
+			routes[pattern] = handler
 		}
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			handler, ok := routes[r.Pattern]
@@ -131,6 +138,32 @@ func (server *Server) CompleteMediaUpload(ctx context.Context, request gen.Compl
 		return nil, err
 	}
 	return gen.CompleteMediaUpload204Response{}, nil
+}
+
+// ListPublicMedia cài GET /media.
+func (server *Server) ListPublicMedia(ctx context.Context, request gen.ListPublicMediaRequestObject) (gen.ListPublicMediaResponseObject, error) {
+	ids := make([]string, 0, len(request.Params.Ids))
+	for _, id := range request.Params.Ids {
+		ids = append(ids, id.String())
+	}
+	images, err := server.mediaQueries.Public(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	response := make(gen.ListPublicMedia200JSONResponse, 0, len(images))
+	for _, image := range images {
+		id, err := uuid.Parse(image.ID)
+		if err != nil {
+			return nil, fmt.Errorf("api: id ảnh: %w", err)
+		}
+		renditions := make([]gen.MediaRenditionView, 0, len(image.Renditions))
+		for _, rendition := range image.Renditions {
+			renditions = append(renditions, gen.MediaRenditionView{Width: rendition.Width, Height: rendition.Height, Format: rendition.Format,
+				Path: rendition.Path, Size: rendition.Size})
+		}
+		response = append(response, gen.PublicMediaView{Id: id, Width: image.Width, Height: image.Height, Renditions: renditions})
+	}
+	return response, nil
 }
 
 // GetMediaImage cài GET /admin/media/{id}.

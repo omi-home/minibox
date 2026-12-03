@@ -29,3 +29,11 @@ SELECT id, file_name, status, reject_reason, width, height FROM media_image WHER
 
 -- name: ListMediaRenditions :many
 SELECT width, height, format, key, size FROM media_rendition WHERE media_id = $1 ORDER BY width, format;
+
+-- name: ListReadyMediaImages :many
+SELECT id, width::integer AS width, height::integer AS height FROM media_image
+WHERE id = ANY(sqlc.arg('ids')::uuid[]) AND status = 'ready' AND width IS NOT NULL AND height IS NOT NULL;
+
+-- name: ListRenditionsOf :many
+SELECT media_id, width, height, format, key, size FROM media_rendition
+WHERE media_id = ANY(sqlc.arg('ids')::uuid[]) ORDER BY media_id, width, format;
