@@ -256,7 +256,8 @@
     overflow: visible;
     stroke-linejoin: round;
     stroke-linecap: round;
-    animation: logo-print 1.4s steps(12, end) both;
+    /* Chỉ giữ clip khi đang in (backwards): in xong bỏ clip để hoa giấy bay ra ngoài khung khối. */
+    animation: logo-print 1.4s steps(12, end) backwards;
   }
   .logo-cube [data-face="left"] { fill: var(--cube-face); }
   .logo-cube [data-face="right"] { fill: color-mix(in oklab, var(--cube-face) 74%, var(--color-black)); }
@@ -276,6 +277,56 @@
   }
   @keyframes logo-cap {
     from { opacity: 0; }
+  }
+  /*
+   * Mở hộp tung hoa (lặp mỗi 6s sau khi in xong): nắp bật quanh cạnh sau như hộp in ở màn đăng nhập, 8 mảnh hoa giấy nằm sẵn trong
+   * miệng hộp bắn lên thành hình quạt rồi rơi mờ dần, nắp đậy lại. Giảm chuyển động: khối đứng yên đậy nắp, không có hoa.
+   */
+  .logo-cube [data-part="lid"] {
+    transform-box: fill-box;
+    transform-origin: 50% 0%;
+    animation: logo-lid 6s var(--ease-out-box) 2s infinite;
+  }
+  /* Lòng hộp chỉ hiện trong lúc nắp mở (cùng nhịp logo-lid); đậy nắp thì ẩn để viền miệng không lấn ra mặt bên. */
+  .logo-cube [data-part="inside"] {
+    opacity: 0;
+    animation: logo-inside 6s linear 2s infinite;
+  }
+  .logo-cube [data-face="hollow"] { fill: color-mix(in oklab, var(--cube-face) 28%, var(--color-black)); }
+  .logo-cube [data-face="wall-left"] { fill: color-mix(in oklab, var(--cube-face) 58%, var(--color-black)); }
+  .logo-cube [data-face="wall-right"] { fill: color-mix(in oklab, var(--cube-face) 44%, var(--color-black)); }
+  .logo-cube [data-face="rim"] { fill: none; stroke: color-mix(in oklab, var(--cube-face) 70%, var(--color-white)); stroke-width: 0.45; }
+  .logo-cube [data-part="confetti"] > * {
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: logo-confetti 6s cubic-bezier(0.2, 0.7, 0.4, 1) 2s infinite;
+  }
+  .logo-cube [data-part="confetti"] > :nth-child(3n + 1) { fill: var(--color-highlight); }
+  .logo-cube [data-part="confetti"] > :nth-child(3n + 2) { fill: var(--color-danger); }
+  .logo-cube [data-part="confetti"] > :nth-child(3n) { fill: var(--color-info); }
+  .logo-cube [data-part="confetti"] > :nth-child(1) { --x: -9px; --y: -5px; --r: -200deg; }
+  .logo-cube [data-part="confetti"] > :nth-child(2) { --x: -6.5px; --y: -9px; --r: 160deg; }
+  .logo-cube [data-part="confetti"] > :nth-child(3) { --x: -3.5px; --y: -11.5px; --r: -120deg; }
+  .logo-cube [data-part="confetti"] > :nth-child(4) { --x: -1px; --y: -13px; --r: 220deg; }
+  .logo-cube [data-part="confetti"] > :nth-child(5) { --x: 1.5px; --y: -12.5px; --r: -180deg; }
+  .logo-cube [data-part="confetti"] > :nth-child(6) { --x: 4px; --y: -11px; --r: 140deg; }
+  .logo-cube [data-part="confetti"] > :nth-child(7) { --x: 7px; --y: -8.5px; --r: -240deg; }
+  .logo-cube [data-part="confetti"] > :nth-child(8) { --x: 9.5px; --y: -4.5px; --r: 190deg; }
+  @keyframes logo-lid {
+    0%, 60%, 100% { transform: none; }
+    66%, 82% { transform: translate(-1.5px, -3.5px) rotate(-20deg); }
+    90% { transform: none; }
+  }
+  @keyframes logo-inside {
+    0%, 60%, 91%, 100% { opacity: 0; }
+    61%, 90% { opacity: 1; }
+  }
+  @keyframes logo-confetti {
+    0%, 64% { opacity: 0; transform: none; }
+    65% { opacity: 1; transform: none; }
+    78% { opacity: 1; transform: translate(var(--x), var(--y)) rotate(var(--r)); }
+    92%, 100% { opacity: 0; transform: translate(calc(var(--x) * 1.15), calc(var(--y) + 4px)) rotate(calc(var(--r) * 2)); }
   }
 
   /*
@@ -353,7 +404,8 @@
     display: block;
     margin: 0;
   }
-  .cart-fly .logo-cube [data-face] {
+  .cart-fly .logo-cube [data-face],
+  .cart-fly .logo-cube [data-part] {
     animation: none;
   }
   .cart-fly .logo-cube svg {

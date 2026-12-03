@@ -14,24 +14,51 @@ const faces = {
 
 /**
  * Khối hộp chữ M của logo, cùng hình với hộp in ở màn đăng nhập shop (print-box.tsx, cạnh 10, góc 30°): hai mặt bên có vân lớp in,
- * nắp dày dán băng keo hổ phách, chữ M trên mặt phải. Màu đặt ở theme.css `.logo-cube [data-face]`. Một nguồn cho cả {@link Logo}
- * (JSX) và {@link flyToCart} (chuỗi SVG).
+ * nắp dày dán băng keo hổ phách, chữ M trên mặt phải. Ba nhóm: thân, nắp (bật mở định kỳ), hoa giấy (tung ra khi nắp mở). Màu và
+ * chuyển động đặt ở theme.css `.logo-cube`. Một nguồn cho cả {@link Logo} (JSX) và {@link flyToCart} (chuỗi SVG).
  */
-const cubeShapes: [tag: "polygon" | "polyline" | "path", face: string, geometry: { points?: string; d?: string }][] = [
-  ["polygon", "left", { points: "-8.66,-5 0,0 0,10 -8.66,5" }],
-  ["polygon", "right", { points: "0,0 8.66,-5 8.66,5 0,10" }],
-  ["path", "layers", { d: "M-8.66 -2L0 3L8.66 -2M-8.66 0.5L0 5.5L8.66 0.5M-8.66 3L0 8L8.66 3" }],
-  ["polyline", "mark", { points: "1.73,7.6 1.73,0.6 4.33,2.5 6.93,-2.4 6.93,4.6" }],
-  ["polygon", "lid-left", { points: "-8.66,-6.1 0,-1.1 0,0 -8.66,-5" }],
-  ["polygon", "lid-right", { points: "0,-1.1 8.66,-6.1 8.66,-5 0,0" }],
-  ["polygon", "lid-top", { points: "0,-11.1 8.66,-6.1 0,-1.1 -8.66,-6.1" }],
-  ["polyline", "tape", { points: "-4.33,-8.6 4.33,-3.6 4.33,-2.5" }],
+const cubeParts: [part: string, shapes: [tag: "polygon" | "polyline" | "path" | "rect", face: string, geometry: Record<string, string>][]][] = [
+  [
+    "body",
+    [
+      ["polygon", "left", { points: "-8.66,-5 0,0 0,10 -8.66,5" }],
+      ["polygon", "right", { points: "0,0 8.66,-5 8.66,5 0,10" }],
+      ["path", "layers", { d: "M-8.66 -2L0 3L8.66 -2M-8.66 0.5L0 5.5L8.66 0.5M-8.66 3L0 8L8.66 3" }],
+      ["polyline", "mark", { points: "1.73,7.6 1.73,0.6 4.33,2.5 6.93,-2.4 6.93,4.6" }],
+    ],
+  ],
+  // Lòng hộp lộ ra khi nắp bật: đáy tối, hai vách sau (mặt trong), viền miệng bốn cạnh giữ khối có chiều sâu.
+  [
+    "inside",
+    [
+      ["polygon", "hollow", { points: "0,-10 8.66,-5 0,0 -8.66,-5" }],
+      ["polygon", "wall-left", { points: "-8.66,-5 0,-10 0,-6 -8.66,-1" }],
+      ["polygon", "wall-right", { points: "0,-10 8.66,-5 8.66,-1 0,-6" }],
+      ["polygon", "rim", { points: "0,-10 8.66,-5 0,0 -8.66,-5" }],
+    ],
+  ],
+  // Hoa giấy nằm sẵn trong miệng hộp (sau nắp), CSS bắn mỗi mảnh theo hướng riêng (:nth-child).
+  ["confetti", Array.from({ length: 8 }, (_, i) => ["rect", `confetti-${i}`, { x: "-0.6", y: "-6.4", width: "1.2", height: "0.7", rx: "0.15" }])],
+  [
+    "lid",
+    [
+      ["polygon", "lid-left", { points: "-8.66,-6.1 0,-1.1 0,0 -8.66,-5" }],
+      ["polygon", "lid-right", { points: "0,-1.1 8.66,-6.1 8.66,-5 0,0" }],
+      ["polygon", "lid-top", { points: "0,-11.1 8.66,-6.1 0,-1.1 -8.66,-6.1" }],
+      ["polyline", "tape", { points: "-4.33,-8.6 4.33,-3.6 4.33,-2.5" }],
+    ],
+  ],
 ];
 const cubeViewBox = "-9.2 -11.6 18.4 22.2";
 
 /** Khối hộp chữ M dạng chuỗi SVG cho phần tử dựng ngoài React ({@link flyToCart}). */
-const cubeMarkup = `<svg viewBox="${cubeViewBox}">${cubeShapes
-  .map(([tag, face, geometry]) => `<${tag} data-face="${face}" ${Object.entries(geometry).map(([name, value]) => `${name}="${value}"`).join(" ")}/>`)
+const cubeMarkup = `<svg viewBox="${cubeViewBox}">${cubeParts
+  .map(
+    ([part, shapes]) =>
+      `<g data-part="${part}">${shapes
+        .map(([tag, face, geometry]) => `<${tag} data-face="${face}" ${Object.entries(geometry).map(([name, value]) => `${name}="${value}"`).join(" ")}/>`)
+        .join("")}</g>`,
+  )
   .join("")}</svg>`;
 
 /** Thuộc tính của {@link Logo}. */
@@ -48,7 +75,9 @@ export type LogoProps = {
 
 /**
  * Logo Minibox: khối hộp isometric chữ M trên mặt phải, vân lớp in, nắp dán băng keo, cùng hình hộp in ở màn đăng nhập shop.
- * Khi tải, khối được in dựng từ dưới lên theo từng lớp rồi đậy nắp (theme.css `.logo-cube`). Bản đầy đủ nối chữ "inibox.vn" ngay sau khối để đọc thành "Minibox.vn". Hiện ngay, không in, khi người dùng bật giảm chuyển động.
+ * Khi tải, khối được in dựng từ dưới lên theo từng lớp rồi đậy nắp; sau đó cứ vài giây nắp bật mở, hoa giấy tung ra rồi nắp đậy lại
+ * (theme.css `.logo-cube`). Bản đầy đủ nối chữ "inibox.vn" ngay sau khối để đọc thành "Minibox.vn". Giảm chuyển động: hiện ngay khối
+ * đã đậy nắp, không in, không tung hoa.
  *
  * @param props - {@link LogoProps}.
  * @returns Khung logo có vai trò ảnh và tên đọc; khối và chữ bên trong ẩn với trình đọc màn hình.
@@ -67,8 +96,12 @@ export const Logo = ({ withWordmark = true, title = "Minibox", className, tone =
     >
       <span aria-hidden className="logo-cube">
         <svg viewBox={cubeViewBox}>
-          {cubeShapes.map(([Tag, face, geometry]) => (
-            <Tag key={face} data-face={face} {...geometry} />
+          {cubeParts.map(([part, shapes]) => (
+            <g key={part} data-part={part}>
+              {shapes.map(([Tag, face, geometry]) => (
+                <Tag key={face} data-face={face} {...geometry} />
+              ))}
+            </g>
           ))}
         </svg>
       </span>
