@@ -42,10 +42,13 @@ type SearchCriteria struct {
 	Text   string
 	Locale string
 	// Limit là số kết quả tối đa; 0 = SearchDefaultLimit.
-	Limit      int32
+	Limit int32
+	// CategoryID gồm cả sản phẩm của danh mục con chưa xóa.
 	CategoryID string
-	MinPrice   *int64
-	MaxPrice   *int64
+	// TaxonID là bộ sưu tập/thẻ chứa sản phẩm.
+	TaxonID  string
+	MinPrice *int64
+	MaxPrice *int64
 	// AttributeID đi cùng AttributeValue.
 	AttributeID    string
 	AttributeValue string
@@ -62,6 +65,7 @@ type SearchHit struct {
 	ProductID string  `json:"productId"`
 	SKU       string  `json:"sku"`
 	Name      string  `json:"name"`
+	Slug      string  `json:"slug"`
 	Match     string  `json:"match"`
 	Score     float32 `json:"score"`
 	Price     *int64  `json:"price"`
@@ -169,11 +173,11 @@ type Storefront struct {
 // NewStorefront ghép handler từ port đọc (gọi ở cmd/catalog).
 func NewStorefront(reader StorefrontReader) *Storefront { return &Storefront{reader: reader} }
 
-// Validate kiểm điều kiện tìm: cần Text (≤ SearchTextMaxLength ký tự) hoặc CategoryID; locale BCP 47; Limit 0..SearchMaxLimit;
+// Validate kiểm điều kiện tìm: cần Text (≤ SearchTextMaxLength ký tự), CategoryID hoặc TaxonID; locale BCP 47; Limit 0..SearchMaxLimit;
 // giá không âm và Min ≤ Max; thuộc tính đủ cặp; Sort hợp lệ. Lỗi: domain.ErrValidationFailed.
 func (criteria SearchCriteria) Validate() error {
 	text := strings.TrimSpace(criteria.Text)
-	invalid := utf8.RuneCountInString(criteria.Text) > SearchTextMaxLength || (text == "" && criteria.CategoryID == "") ||
+	invalid := utf8.RuneCountInString(criteria.Text) > SearchTextMaxLength || (text == "" && criteria.CategoryID == "" && criteria.TaxonID == "") ||
 		len(criteria.Locale) > localeMaxLength || !domain.IsValidLocale(criteria.Locale) ||
 		criteria.Limit < 0 || criteria.Limit > SearchMaxLimit ||
 		(criteria.MinPrice != nil && *criteria.MinPrice < 0) || (criteria.MaxPrice != nil && *criteria.MaxPrice < 0) ||

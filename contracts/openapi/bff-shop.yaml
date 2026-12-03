@@ -71,6 +71,96 @@ paths:
                 $ref: "#/components/schemas/Storefront"
         default:
           $ref: "#/components/responses/Problem"
+  /api/search:
+    get:
+      operationId: searchProducts
+      tags: [Storefront]
+      summary: Sản phẩm đang bán (published) theo bộ lọc của trang danh mục/bộ sưu tập, gom theo sản phẩm, kèm facet của catalog (công khai). Cần q, categoryId hoặc taxonId.
+      parameters:
+        - $ref: "#/components/parameters/PageLocale"
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+        - name: categoryId
+          in: query
+          description: Danh mục, gồm cả danh mục con.
+          schema:
+            type: string
+            format: uuid
+        - name: taxonId
+          in: query
+          description: Bộ sưu tập chứa sản phẩm.
+          schema:
+            type: string
+            format: uuid
+        - name: minPrice
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: maxPrice
+          in: query
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+        - name: inStock
+          in: query
+          schema:
+            type: boolean
+        - name: needsPrint
+          in: query
+          schema:
+            type: boolean
+        - name: hasFile
+          in: query
+          schema:
+            type: boolean
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [relevance, price_asc, price_desc, newest, bestseller, rating]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResults"
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/slug-redirects/{kind}/{slug}:
+    get:
+      operationId: resolveSlugRedirect
+      tags: [Storefront]
+      summary: Slug hiện hành của sản phẩm/danh mục/bộ sưu tập công khai từng dùng slug cũ, để shop chuyển hướng vĩnh viễn (công khai); 404 nếu không có.
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [product, category, collection]
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 200
+        - $ref: "#/components/parameters/PageLocale"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocaleSlug"
+        default:
+          $ref: "#/components/responses/Problem"
   /api/auth/register:
     post:
       operationId: register
@@ -318,6 +408,13 @@ paths:
           $ref: "#/components/responses/Problem"
 components:
   parameters:
+    PageLocale:
+      name: locale
+      in: query
+      description: Tiền tố `/<locale>/` trên URL của trang như `/api/ui`; bỏ trống là trang `vi` ở gốc.
+      schema:
+        type: string
+        maxLength: 35
     Provider:
       name: provider
       in: path
@@ -386,6 +483,71 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/StorefrontCategory"
+    SearchResults:
+      type: object
+      required: [products, facets]
+      properties:
+        products:
+          description: Theo thứ tự của catalog (sản phẩm đứng ở vị trí biến thể đầu tiên của nó), tối đa 50 biến thể.
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductCard"
+        facets:
+          $ref: "#/components/schemas/SearchFacets"
+    ProductCard:
+      type: object
+      required: [id, slug, name, price, variantCount]
+      properties:
+        id:
+          type: string
+        slug:
+          description: Slug hiện hành theo locale của trang.
+          type: string
+        name:
+          type: string
+        price:
+          description: Giá thấp nhất (VND) trong các biến thể khớp; null khi chưa có giá.
+          type: [integer, "null"]
+          format: int64
+        variantCount:
+          description: Số biến thể khớp bộ lọc.
+          type: integer
+          format: int32
+    SearchFacets:
+      description: Số biến thể (không phải sản phẩm) trên đúng tập đã lọc.
+      type: object
+      required: [categories, inStock, needsPrint, hasFile]
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryFacet"
+        inStock:
+          type: integer
+          format: int32
+        needsPrint:
+          type: integer
+          format: int32
+        hasFile:
+          type: integer
+          format: int32
+    CategoryFacet:
+      type: object
+      required: [categoryId, count]
+      properties:
+        categoryId:
+          type: string
+        count:
+          type: integer
+          format: int32
+    LocaleSlug:
+      type: object
+      required: [locale, slug]
+      properties:
+        locale:
+          type: string
+        slug:
+          type: string
     LocaleOption:
       type: object
       required: [code, name]

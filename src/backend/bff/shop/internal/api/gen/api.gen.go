@@ -20,6 +20,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 // Defines values for SessionStatus.
@@ -61,6 +62,63 @@ func (e SocialProvider) Valid() bool {
 	}
 }
 
+// Defines values for SearchProductsParamsSort.
+const (
+	Bestseller SearchProductsParamsSort = "bestseller"
+	Newest     SearchProductsParamsSort = "newest"
+	PriceAsc   SearchProductsParamsSort = "price_asc"
+	PriceDesc  SearchProductsParamsSort = "price_desc"
+	Rating     SearchProductsParamsSort = "rating"
+	Relevance  SearchProductsParamsSort = "relevance"
+)
+
+// Valid indicates whether the value is a known member of the SearchProductsParamsSort enum.
+func (e SearchProductsParamsSort) Valid() bool {
+	switch e {
+	case Bestseller:
+		return true
+	case Newest:
+		return true
+	case PriceAsc:
+		return true
+	case PriceDesc:
+		return true
+	case Rating:
+		return true
+	case Relevance:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResolveSlugRedirectParamsKind.
+const (
+	Category   ResolveSlugRedirectParamsKind = "category"
+	Collection ResolveSlugRedirectParamsKind = "collection"
+	Product    ResolveSlugRedirectParamsKind = "product"
+)
+
+// Valid indicates whether the value is a known member of the ResolveSlugRedirectParamsKind enum.
+func (e ResolveSlugRedirectParamsKind) Valid() bool {
+	switch e {
+	case Category:
+		return true
+	case Collection:
+		return true
+	case Product:
+		return true
+	default:
+		return false
+	}
+}
+
+// CategoryFacet defines model for CategoryFacet.
+type CategoryFacet struct {
+	CategoryId string `json:"categoryId"`
+	Count      int32  `json:"count"`
+}
+
 // CodeRequest defines model for CodeRequest.
 type CodeRequest struct {
 	Code string `json:"code"`
@@ -75,6 +133,12 @@ type EmailRequest struct {
 type LocaleOption struct {
 	Code string `json:"code"`
 	Name string `json:"name"`
+}
+
+// LocaleSlug defines model for LocaleSlug.
+type LocaleSlug struct {
+	Locale string `json:"locale"`
+	Slug   string `json:"slug"`
 }
 
 // LoginRequest defines model for LoginRequest.
@@ -101,6 +165,21 @@ type Problem struct {
 	Type   string  `json:"type"`
 }
 
+// ProductCard defines model for ProductCard.
+type ProductCard struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+
+	// Price Giá thấp nhất (VND) trong các biến thể khớp; null khi chưa có giá.
+	Price *int64 `json:"price"`
+
+	// Slug Slug hiện hành theo locale của trang.
+	Slug string `json:"slug"`
+
+	// VariantCount Số biến thể khớp bộ lọc.
+	VariantCount int32 `json:"variantCount"`
+}
+
 // RegisterRequest defines model for RegisterRequest.
 type RegisterRequest struct {
 	Email    *string `json:"email"`
@@ -112,6 +191,23 @@ type RegisterRequest struct {
 type ResetPasswordRequest struct {
 	Password string `json:"password"`
 	Token    string `json:"token"`
+}
+
+// SearchFacets Số biến thể (không phải sản phẩm) trên đúng tập đã lọc.
+type SearchFacets struct {
+	Categories []CategoryFacet `json:"categories"`
+	HasFile    int32           `json:"hasFile"`
+	InStock    int32           `json:"inStock"`
+	NeedsPrint int32           `json:"needsPrint"`
+}
+
+// SearchResults defines model for SearchResults.
+type SearchResults struct {
+	// Facets Số biến thể (không phải sản phẩm) trên đúng tập đã lọc.
+	Facets SearchFacets `json:"facets"`
+
+	// Products Theo thứ tự của catalog (sản phẩm đứng ở vị trí biến thể đầu tiên của nó), tối đa 50 biến thể.
+	Products []ProductCard `json:"products"`
 }
 
 // Session defines model for Session.
@@ -179,6 +275,9 @@ type VerifyEmailRequest struct {
 	Token *string `json:"token"`
 }
 
+// PageLocale defines model for PageLocale.
+type PageLocale = string
+
 // Provider defines model for Provider.
 type Provider = string
 
@@ -201,6 +300,37 @@ type FinishOAuthParams struct {
 	Code  *string `form:"code,omitempty" json:"code,omitempty"`
 	State *string `form:"state,omitempty" json:"state,omitempty"`
 }
+
+// SearchProductsParams defines parameters for SearchProducts.
+type SearchProductsParams struct {
+	// Locale Tiền tố `/<locale>/` trên URL của trang như `/api/ui`; bỏ trống là trang `vi` ở gốc.
+	Locale *PageLocale `form:"locale,omitempty" json:"locale,omitempty"`
+	Q      *string     `form:"q,omitempty" json:"q,omitempty"`
+
+	// CategoryId Danh mục, gồm cả danh mục con.
+	CategoryId *openapi_types.UUID `form:"categoryId,omitempty" json:"categoryId,omitempty"`
+
+	// TaxonId Bộ sưu tập chứa sản phẩm.
+	TaxonId    *openapi_types.UUID       `form:"taxonId,omitempty" json:"taxonId,omitempty"`
+	MinPrice   *int64                    `form:"minPrice,omitempty" json:"minPrice,omitempty"`
+	MaxPrice   *int64                    `form:"maxPrice,omitempty" json:"maxPrice,omitempty"`
+	InStock    *bool                     `form:"inStock,omitempty" json:"inStock,omitempty"`
+	NeedsPrint *bool                     `form:"needsPrint,omitempty" json:"needsPrint,omitempty"`
+	HasFile    *bool                     `form:"hasFile,omitempty" json:"hasFile,omitempty"`
+	Sort       *SearchProductsParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
+}
+
+// SearchProductsParamsSort defines parameters for SearchProducts.
+type SearchProductsParamsSort string
+
+// ResolveSlugRedirectParams defines parameters for ResolveSlugRedirect.
+type ResolveSlugRedirectParams struct {
+	// Locale Tiền tố `/<locale>/` trên URL của trang như `/api/ui`; bỏ trống là trang `vi` ở gốc.
+	Locale *PageLocale `form:"locale,omitempty" json:"locale,omitempty"`
+}
+
+// ResolveSlugRedirectParamsKind defines parameters for ResolveSlugRedirect.
+type ResolveSlugRedirectParamsKind string
 
 // GetStorefrontParams defines parameters for GetStorefront.
 type GetStorefrontParams struct {
@@ -279,9 +409,15 @@ type ServerInterface interface {
 	// VerifyEmail Xác minh email bằng token của link hoặc email + mã.
 	// (POST /api/auth/verify-email)
 	VerifyEmail(w http.ResponseWriter, r *http.Request)
+	// SearchProducts Sản phẩm đang bán (published) theo bộ lọc của trang danh mục/bộ sưu tập, gom theo sản phẩm, kèm facet của catalog (công khai). Cần q, categoryId hoặc taxonId.
+	// (GET /api/search)
+	SearchProducts(w http.ResponseWriter, r *http.Request, params SearchProductsParams)
 	// GetSession Trạng thái phiên của khách (công khai; khách chưa đăng nhập vẫn 200).
 	// (GET /api/session)
 	GetSession(w http.ResponseWriter, r *http.Request)
+	// ResolveSlugRedirect Slug hiện hành của sản phẩm/danh mục/bộ sưu tập công khai từng dùng slug cũ, để shop chuyển hướng vĩnh viễn (công khai); 404 nếu không có.
+	// (GET /api/slug-redirects/{kind}/{slug})
+	ResolveSlugRedirect(w http.ResponseWriter, r *http.Request, kind ResolveSlugRedirectParamsKind, slug string, params ResolveSlugRedirectParams)
 	// GetStorefront Danh mục và bộ sưu tập đang hoạt động theo locale của trang, cho điều hướng và trang chủ shop (công khai).
 	// (GET /api/storefront)
 	GetStorefront(w http.ResponseWriter, r *http.Request, params GetStorefrontParams)
@@ -608,11 +744,212 @@ func (siw *ServerInterfaceWrapper) VerifyEmail(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// SearchProducts operation middleware
+func (siw *ServerInterfaceWrapper) SearchProducts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchProductsParams
+
+	// ------------- Optional query parameter "locale" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "locale", r.URL.Query(), &params.Locale, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "locale"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "locale", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "categoryId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "categoryId", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "categoryId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "categoryId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "taxonId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "taxonId", r.URL.Query(), &params.TaxonId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "taxonId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "taxonId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "minPrice" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "minPrice", r.URL.Query(), &params.MinPrice, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "minPrice"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "minPrice", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "maxPrice" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "maxPrice", r.URL.Query(), &params.MaxPrice, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "maxPrice"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "maxPrice", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "inStock" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "inStock", r.URL.Query(), &params.InStock, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "inStock"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "inStock", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "needsPrint" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "needsPrint", r.URL.Query(), &params.NeedsPrint, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "needsPrint"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "needsPrint", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "hasFile" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "hasFile", r.URL.Query(), &params.HasFile, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "hasFile"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hasFile", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchProducts(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSession operation middleware
 func (siw *ServerInterfaceWrapper) GetSession(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetSession(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResolveSlugRedirect operation middleware
+func (siw *ServerInterfaceWrapper) ResolveSlugRedirect(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "kind" -------------
+	var kind ResolveSlugRedirectParamsKind
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", r.PathValue("kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "slug" -------------
+	var slug string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", r.PathValue("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "slug", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ResolveSlugRedirectParams
+
+	// ------------- Optional query parameter "locale" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "locale", r.URL.Query(), &params.Locale, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "locale"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "locale", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResolveSlugRedirect(w, r, kind, slug, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -811,6 +1148,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/session", wrapper.GetSession)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/ui", wrapper.GetUi)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/storefront", wrapper.GetStorefront)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/search", wrapper.SearchProducts)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/slug-redirects/{kind}/{slug}", wrapper.ResolveSlugRedirect)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/auth/register", wrapper.Register)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/auth/verify-email", wrapper.VerifyEmail)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/auth/resend-email", wrapper.ResendEmailVerification)
@@ -1333,6 +1672,45 @@ func (response VerifyEmaildefaultApplicationProblemPlusJSONResponse) VisitVerify
 	return err
 }
 
+type SearchProductsRequestObject struct {
+	Params SearchProductsParams
+}
+
+type SearchProductsResponseObject interface {
+	VisitSearchProductsResponse(w http.ResponseWriter) error
+}
+
+type SearchProducts200JSONResponse SearchResults
+
+func (response SearchProducts200JSONResponse) VisitSearchProductsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchProductsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SearchProductsdefaultApplicationProblemPlusJSONResponse) VisitSearchProductsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetSessionRequestObject struct {
 }
 
@@ -1360,6 +1738,47 @@ type GetSessiondefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetSessiondefaultApplicationProblemPlusJSONResponse) VisitGetSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveSlugRedirectRequestObject struct {
+	Kind   ResolveSlugRedirectParamsKind `json:"kind"`
+	Slug   string                        `json:"slug"`
+	Params ResolveSlugRedirectParams
+}
+
+type ResolveSlugRedirectResponseObject interface {
+	VisitResolveSlugRedirectResponse(w http.ResponseWriter) error
+}
+
+type ResolveSlugRedirect200JSONResponse LocaleSlug
+
+func (response ResolveSlugRedirect200JSONResponse) VisitResolveSlugRedirectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveSlugRedirectdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ResolveSlugRedirectdefaultApplicationProblemPlusJSONResponse) VisitResolveSlugRedirectResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -1490,9 +1909,15 @@ type StrictServerInterface interface {
 	// VerifyEmail Xác minh email bằng token của link hoặc email + mã.
 	// (POST /api/auth/verify-email)
 	VerifyEmail(ctx context.Context, request VerifyEmailRequestObject) (VerifyEmailResponseObject, error)
+	// SearchProducts Sản phẩm đang bán (published) theo bộ lọc của trang danh mục/bộ sưu tập, gom theo sản phẩm, kèm facet của catalog (công khai). Cần q, categoryId hoặc taxonId.
+	// (GET /api/search)
+	SearchProducts(ctx context.Context, request SearchProductsRequestObject) (SearchProductsResponseObject, error)
 	// GetSession Trạng thái phiên của khách (công khai; khách chưa đăng nhập vẫn 200).
 	// (GET /api/session)
 	GetSession(ctx context.Context, request GetSessionRequestObject) (GetSessionResponseObject, error)
+	// ResolveSlugRedirect Slug hiện hành của sản phẩm/danh mục/bộ sưu tập công khai từng dùng slug cũ, để shop chuyển hướng vĩnh viễn (công khai); 404 nếu không có.
+	// (GET /api/slug-redirects/{kind}/{slug})
+	ResolveSlugRedirect(ctx context.Context, request ResolveSlugRedirectRequestObject) (ResolveSlugRedirectResponseObject, error)
 	// GetStorefront Danh mục và bộ sưu tập đang hoạt động theo locale của trang, cho điều hướng và trang chủ shop (công khai).
 	// (GET /api/storefront)
 	GetStorefront(ctx context.Context, request GetStorefrontRequestObject) (GetStorefrontResponseObject, error)
@@ -1919,6 +2344,32 @@ func (sh *strictHandler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// SearchProducts operation middleware
+func (sh *strictHandler) SearchProducts(w http.ResponseWriter, r *http.Request, params SearchProductsParams) {
+	var request SearchProductsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SearchProducts(ctx, request.(SearchProductsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchProducts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchProductsResponseObject); ok {
+		if err := validResponse.VisitSearchProductsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetSession operation middleware
 func (sh *strictHandler) GetSession(w http.ResponseWriter, r *http.Request) {
 	var request GetSessionRequestObject
@@ -1936,6 +2387,34 @@ func (sh *strictHandler) GetSession(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetSessionResponseObject); ok {
 		if err := validResponse.VisitGetSessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResolveSlugRedirect operation middleware
+func (sh *strictHandler) ResolveSlugRedirect(w http.ResponseWriter, r *http.Request, kind ResolveSlugRedirectParamsKind, slug string, params ResolveSlugRedirectParams) {
+	var request ResolveSlugRedirectRequestObject
+
+	request.Kind = kind
+	request.Slug = slug
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ResolveSlugRedirect(ctx, request.(ResolveSlugRedirectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResolveSlugRedirect")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResolveSlugRedirectResponseObject); ok {
+		if err := validResponse.VisitResolveSlugRedirectResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -2000,52 +2479,65 @@ func (sh *strictHandler) GetUi(w http.ResponseWriter, r *http.Request, params Ge
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"7Fpfb922Ff8qBLcHG5F9r+00w2wEQ+rFbRCnDuy4KJAZNi3xSuyVSEWiPF8YfggCDBj60Hh9GIKiaDwj",
-	"MNouaLp0KHaFosBk5Hton2QgKelS9/L+sWdjwbonX4sUyXPO7xz+zjk6gDYLQkYx5TFcPIAhilCAOY7k",
-	"f/cjtkccHInfhMJFGCLuQQtSFGDxXzlswQg/SkiEHbjIowRbMLY9HCDxHu+EYm7MI0JdeHh4KCbHIaMx",
-	"LvfY9XEgftqMcky5+InC0Cc24oTRRqhmXPs4ZlSM9db+ZYRbcBH+otEToqFG40a5rtzRwbEdkVAsBxfh",
-	"ap7+mQDuYQbWV5bBr6+/8ysLOJgj4oOzo+wEOHn6ie2pGT6zkY9noVimWFtsvcwcvI4fJTiW5w0jFuKI",
-	"EyWTzRws/gZofxVTl3tw8cZ1a0AVutoeqpe2qlls92Nsc3howdsBIv7QvbAY7dtsYb45bjf1mmm7VSnw",
-	"WqGsYaL1rV5i4mASIYvJ5s1dQofKShxMOWkRHE0gsAVDFMe/Z5HTN3muOT/WGNpO2jojThwnvuHAPqFt",
-	"LPevI3A5ew3aHgFnR4i6wPby9Avgk+xrCtp59ycO3mPM9XFjBdl4l7E2mAHCrQDNuz8ltYncy55TD9jZ",
-	"99QFMUqAn3dPKTg7OntCXUC9vPsyBGdHeXoKaPa8MwsrCXYZ8zGiQoSghdYr2fuPKje+CXj2nIC2x/Lu",
-	"CVVOspt3X3Jwb+WWBUJPHknI8UfgZP+grtzzSXmAIDsBefolaKCQNFDCvUbQQqaz9FlBP5hJ91rsmBCl",
-	"ysuNQzFHPIm1IUI5dnEkxjjhvnlB9WAc7OVouUy1lTXc59exS2KOo4u6/cPyJBakie/DrXO6gwWTGEel",
-	"T0+6R5/UI/1mHceY3y9mDBXzfGfmrI3pBbxdvTfG0TdwHBtDonBy/aas+085Auw8PUWgk32dADvvntb9",
-	"WA8EUzZjbYJr43b2Nwq8vHtMpy0gtC3DR9uTfm9nr4UzMYrXWnDx4eh7cYPZBPnVeQ+tCrvSiIdbNVeo",
-	"y4Ioo52AJTG4CWzvzStUDzRLIGih7RBTh1AX3ARBnn5OwKMEgUDGiraXd79KrEJMLTbcW7kFptSCNiPA",
-	"z57XF55eAjFxKXa2CQU3TdFNyI9pEghrVqeEFtQOJPyuXARujYNE5aI16xpxUVfo4kF1EFdGcWjBVhHH",
-	"DdtacIOzCLciRk1EAnHssohggzGWs790gIOoJ/T8wlZshXt5+hXgefod8EiePqHyyScF+GzEkc9coSzC",
-	"cRCP41C9oy2rg3R6IQ+iKELyf5v5PrbFqdQlfb6VH6B9RgeX7ecNPUXUNzRaZPDYglL6/iTuMXCwAZt4",
-	"xHciTC8g63At9otb7jEo3lZNQHXIAdzUkHIw4k4gjvFWU6R3YKWCGxZo2pVcoODKKoDpmFsS4enYBr7+",
-	"Do/ENOHgLeT7u8huazRgLJm0YOwn7vjrljiwkqFYrJ4DFAuZwLNJDBF+tDoMnqbknAGc5OljKhzyCGyu",
-	"rxYMTilLEiirDOLcy/4K9ohRHWr/yb2rRuENHhvgOEauWhA5DhHzZAjTZDZQp1r08RKZRQnlxiGyMYg9",
-	"FipmuJ/k3Re8wIfSRwGCKTmeHYeV+adnocEIcS2mxiNu1fpdsJ+dAC9Pn5G6ikeFxsmDYf/FOdqFK/iV",
-	"xtPUPiigCYkf4oi0OqOzv5GZpsnhL8Abx7EqIw/sk0Y8IrTFJLIUmYa7rdaMAA204B6OFLeCc7PN2aaQ",
-	"noWYopDARbgwOzc7J9kZ96TQvTSixSKX8RmdJYZM6UloSdYP7jhwEa7IiSXdLAoWOObvMqczovRwvpJD",
-	"zVSHdUCINKq/9DHfvD6I7A8YWC4OI52uhYrM0rRztZxW7rBgnAQBEpcefC9PXxIgKIygSd0fuMgPj0mN",
-	"j0mCJmEhXRG5sTBpyXalMXsKF0vNlKAzq7pQwCqh7WWV7f9XhBa8spYpSzIq5SxjtJ7S2tlrEOfdv9Ml",
-	"pS4JeqGtFx3x6jfAQMqnuEdkPP/XH/4ErjebgAkdbQvqiKcnVeae9PLh6lRRQGjzilCrV7ImAm3z0rbW",
-	"ayeGOt3ZUwnZQvOqyDB7CQD5oJd5aOZcAqrowzs1I+9lzwXB/rLYfwhqLPDuygrYZ9mxASiTQEFoYjgI",
-	"pKKuyP61ktvPAwBnT3XSsJt3v6NuLSYW3NXrq3QVFS75HtWrXl+I0Vlw9nSycp7kevoEUblT9UBjZjse",
-	"PCzhI9EjxicJxB9pCL48fT/wEkHLPiOlzoQ/Vd425UsmuZd3v6FgN08/FTfStHQ8zaEm0EPQQuPi6L0W",
-	"+n8YFRaQtZlLDqbKQ1i5hV7TkhWe6nl2YqxQi6D6g61VtcqV1P06N8mdKq/gRgu1JUNxsYkLojZeu5Vw",
-	"736vf6X3vR4Wza5HCY46vW5XhB0SYZtvJxGBozpclvl9SQsu8qKgW9u2h3wfU/dCKyjSP+rFrbHw5Hif",
-	"Nzwe+HVcGtp7dfStsCgozVywzEMLLjQXDBUtL+nIxGwvTx8Du8gQC7YmMgVhfw+jMiUUaW5Z4jhHA/IS",
-	"4pnM7sv2J3BJ3j2RyHfwXgPPYzClLgoR0tXlsfH+2v3ttVubD97fXrl19/b0koiHn5Z8NJKx0TaLvyeJ",
-	"qwCB2kh3AgljswsclMc7HOoIGxxFXC0x4AEmtfSmNGr1Y2NRRFVAqmtU/LOPA6toDD1KUEfJeXaUdUUg",
-	"cLPvKaBunn4rM3IDiquMenIYLzTnR8BMpQSlnt4WcL2bd7/lMl07TfrCZD+PmLp/d/k22Jh/5wa4BmR8",
-	"ATxi1C1jvQjKnrhC55og9LIun7Z6KIuFSZSVhE0+oy7IfiycTdfJubDWKGE7PPoSSmLvElA3LFReTWwe",
-	"RJYhgH0oAK1U+vYFrV4jSo8zSzJxaYuCWKAgZAFXJtAy4lwDMj8l8jVWcTYLuF5F5lT02tNk9/L0tCE7",
-	"w8WVrmFNp71tr4yAkhOIG19Pr5ZAyQzTx0ClSL/BUcSim79Lms0FO8hO5A88FqZR0U4dVbUoZlwNO+zv",
-	"574V1aEiDWpnP5Y5kDLGVGE1rtia3ogr0mE9U6p4vFvVXfZF3T8g1DtXbSnCMabOTFWhHGYoMUuW2iSl",
-	"L+zxcyvpqTJeTdfn0fMkNdNah/7K/MLwFcBb4hwya6pVSlVDu/AVVSEs2huyZCiv3kmtoOp+49Cu9QCu",
-	"yAKGLsNbof+P6rgeqvUiVqlJ14RLjFZ+3PuMw8hP3sO8fOkKU/ZyC0PCtHb3MioukfhWRHYVj6uLWmmt",
-	"oORT6puxtodIVe0yfNNRlGXmm80x2Xdc+4xhqGp7swbIX10ND7TO6U5DXfgqA5C/cWMH8EhIJdqqetOV",
-	"em9egR15poTsLKmKEo/y9KjoPKtpO3tkR9ah3Dw9ss+Rc+iNs3esC2TS/wFqetq7KuD8tvdBibjqd/P0",
-	"GYjfvEoALwo1ss3P8u6xzFHSZ9TVv5PVLWFJynh2JAyZAO/Nqzz9nLpyWY0nqr6xhsY6znoS96CWkFEQ",
-	"2yRXBq2pjdtr4J+nN2ZvWEJHz7icoX5pCez0/xToNsmVgW3VhBntm5FaE9+e9IsDAbDQ/H2AtuBQyG3e",
-	"EVA7rB4clGapYrZVPdq8o/+nUg/tge6vW4f/HgA=",
+	"7Ftdb9zG1f4rA77vhQTT2rX88eKVYBS2YjlBnFiQ7CCAK8gjcpacLDlDkcONBEEXgdEWRVAkai4KIwhi",
+	"VTBcJzXi1CmC7iIIUKr+H+wvKeaD5HB3uLtytaiR9G53OZyPc57zzDNnzu5bDg0jShBhibW0b0UwhiFi",
+	"KBbf1qCHblEHBoh/c1HixDhimBJrybqD88FHBLB8cAjut36ZttsXnUC0FZ9R6z5gcfYVAXfXbwEnHzyB",
+	"gMWQeID4L5+D+y0Y4VaK7y+D7XzwCWBxPjgkHgiyR6rZ/R6+D/LBl8DLB4fOgmVbmA+7k6J4z7ItAkNk",
+	"LVlyRMu2EsdHIeTTDOHuLUQ85ltLFy/bFtuLeMOExZh41sGBba3FtIddFPPGos8IMr/qMioe21aMdlIc",
+	"I9daYnGK9EGGez3gjZOIkgRJy8V0O0Ah/+hQwhBh/COMogA7kFuwFckW5z5IuDn3tb7/N0Yda8n6n1bl",
+	"mpZ8mrSKfsWIdYfcygd/wID5iIL11RXw/5cu/58NXMQgDsDJYXYM3HzwsePLFtJuC8Ieqm8+9ApkyKPx",
+	"3ip0kJhxFNMIxQzLVTnq8VuuwQa25dBUrrND4xAya8nChF1ctEonYMKQh2Lr4EC37T2936KXzfIluv0B",
+	"chjvf4W6aB3tpCgxzY26aMj9Vy6Z3F8bmL9kGupGCHHQOBbiT4exttieNJp8zTScDLLbypVNSxsxuETs",
+	"/jSLVI2bB98IUm906KCM/pHBE/XC+MGrAOXNzcN7mDSaGruIMNzBKJ7C3rYVwST5kMbuUOML7cWJWNBG",
+	"0voZM+MkDQwTDjDpIneUL1eyF6DrY3ByyNnN8fPBFyDAnCC7ef9HBm5S6gWoxSNvm9IuOA845wCS939M",
+	"aw2Znz0iPnCy74gHEpiCIO8/IeDk8OSBYNe8/ywCJ4f54Akg2aO9hSr8tikNECR8CWEHrpdrH56qGPgq",
+	"YNkjDLo+zfvHRDLIdt5/xsA7q9dsEPliSnwdvwVu9jfiiTEfFBMIs2PB3oLnYcr8VtiBprkMeUGfmMn2",
+	"GrFOGSSSAo2PEgZZmmiPSoKyLYZZA/DlD5OAL54W3ZRD2c2UsxZTN3XYCozd0dVh9zQEYFtRjB3Dpn0T",
+	"Z0eA+Xn/cSQc9ZiBuffefWMesJhyVGZHDtjGef9HwlsNHoCunw8+j5YBSYNAwNfxXz6HwMleAA9nR9yh",
+	"OtlfuVR6+F5pTNvib1ubGmfUZ8WpB/g4H/yGAAlubY/StYOGn2qpPRhjSNhKsfkM9c31iWFJXHY8BEE+",
+	"+J0zvIhpdizsFpSmnFCYfGg+JkevIw8nDMWvur3cKxavGfY0vGdbaYLiAjrTjjFkgLEEuY4SxNZUi8Zl",
+	"nm7OjHYReQVal+9NYPQNBGPHF6onmQZDc11f0G/k5/1jDBJBkfzL03Beyd6Tw6xPPMAUHWfHFdiMokp9",
+	"wwyFySQVWJdpJSVZMI7hHv/uw2QVS/qaiGzbwmSDUac7ZWuCkJusxfjfknp8tdXAtU6r2Td7Sm6+ySim",
+	"OqULx9mv5m7BloJ6Da6/w4mI+/wpP+l8q8jIgQwG1ANzuuPF/veUeGLb6+WDjzkQntVxc3KY95+kgMm9",
+	"U/RFshfztjhGCW0ALrdrr4iDzzSY0LePEUQMB2+xXrswmNnUSWLUo1zi6IeousmKJ2p9e9lXKXDEsnUV",
+	"o8ugOYfSLka15072FwL8vH9E5u1q91Fh52QvuF0oQbc71tK9Cc6mDoZBOd8Du9wuebfWwWZNCNTXAgkl",
+	"eyFNE3BV7Xw1mbUMwg7cihBxMfHAVRDmg88x2EkhCIVS6nJgpLZapqaM3lm9BubUVkqxOPXWOp5fBgn2",
+	"CHK3MAFXTdqOrx+RNOTuLGdp2ZY2Icu2yk6szUk8WQqUmneNuKgbdGm/nIgnNKxCFVexhmFta4PRGHVi",
+	"SppPmBgZnLGS/XEPuJD43M6PHSkStNjkCuKBDJuP64E6dRBVUyso1sSuDg0C5PBZTU/ZVc934C4lE0O0",
+	"xpP6gEaPjE6bZxuCYJrwGJnYiE98HLgxIq+w1mYrDi+3GGN0eZu1BcpJjuCmhpT9MUKpQUgHDVmuW7oG",
+	"3RZsr9IoksB0zC1zejpyDLpVBHgHBsE2dLpGEdso5Kc7ZQs5Wh61lSDVVzLm/H0Xjzv2G81hiDS5zvOA",
+	"aWlBnvmT51dpLHF8tAsSZ372Z9DDRnPI8aePrlr+xBCxIUoS6MkOoeti3k5QmLZmw8Gxxj5+KhJs3LhJ",
+	"BB0EEp8qZbebiqOUxIe0hwLBnHieHUWl++cXLIMTkhqnJmN21fpesJsdAz8fPMR1E4+jxunJcHjjHB/C",
+	"JfwK52lmH12gCYnvoRh39san3sam+UwB/wqHqUlHDePhaGg1B0JXd6hAlkwlWNudznkOGn5IRLHUVtaF",
+	"hfZCm6+eRojACFtL1sWFCwsXxJGF+WLRVRKlQ2OPsvP60Smi0k7cSiK1zLOz1qpoWJzBVC4bJew6dffG",
+	"ZKVPl42uueqgDgieRBrOii+2L40i+10KVtRkRNB1oMqrmUYuu9My4baVpGEI+aZn3cwHzzDgEkZo7e8Z",
+	"z44d4ZoeEwJNwEKEIvQS7tJC7QpnVgbnXZ0vQGc2tTLALUy6KzLV+h9ZNNeVtTyhEKNinQVH6wk9nsJJ",
+	"8v5fybI0lwA9t9bjPf7q18AgyueYjwWf//PXvweX2m1AuY22uHRE89MasyeivNmckgW4NWeEWv0aYSrQ",
+	"ts9saD1zbLjCOflUQFZZXqZYF84AIO9WJw/NnctAprzZXs3JvewRF9hfqvEbUGOD66urYJdmRwagTAMF",
+	"bolmEAhDzcj/tQuHnwcATj7VRcN23v+WeDVOVNrVH8rzq/y+eI/oOf8v+NMFcPLpdJcZQuvpDfi9hbwN",
+	"MZ5sJ4OHpmwsevjzaYj4fQ3BZ2fvO37KZdlnuLAZj6cy2uYCoSR7ef9rIq+/d1I4LwJPC6gp7BB24CQe",
+	"facD/0uj3AMiN3PGZCojhBZD6DktkeEpf8+OjfdznFS/d7SsVtGT3F8vTLOnii241YFdoVA8ZNKCsItu",
+	"X0uZv1aVNuiFHvf2jbUVMXJxjBy2lcbYGlf8YJvfF7LgVV7kcmvL8WEQIOK9Ug9S9I97cXMiPBnaZS2f",
+	"hUEdl4bKjzr6VmkcFm5WKvPAti62LxoyWn66Jw5mvXzwEXDUCVGpNX5S4P73ESyOhPyYW6Q4TlGbcgZ8",
+	"Jk73RWUM8HDePxbId1GvhRYRmJMbBad0uXlsvHl7bev2tbt33txavfb2jfllzoefFHo0FtzomJffE8KV",
+	"g0AOpAeBgLE5BPaL6R00BsIGgzGTXYxEgMksVZNWLX9sTIrIDEi5jfIvuyi01bX4Tgr35DrVxRDxsu8I",
+	"IF4++OYUxU2TYHyxvTgGZvJIUNjpdQHX9bz/DSuuRuo0Oawj5tbeXrkBNhYvXwHngOCX4uZacj0nZZ9v",
+	"oRfaIPKzPpu3K5Ql3CXSS9wnnxEPZD+oYNNtciqstQrYNrMvJjjxzwB1TVQ5G24eRZaBwN7jgJYmff1I",
+	"q7qI0nlmWRxcujwhFkoI2bzE8JlinHNAnE+xeI2Wms0Gnl+KOclePW3tfj540hJ1MWpL17Cmy96uXzCg",
+	"0AR8x9ePV8ugUIaDj4A8Iv0CxTGNr8r6yjA7Fh/QRJjGqsZgXNZCtZiNOhwucngtskPqGNTNfijOQNIZ",
+	"c8prTKo1/SJOHYf1k1Kp470y77LL8/4hJv6pcksxShBxz5cZyiZH8VYi1SYkvfLHzy2lJ9N4NVufxs7T",
+	"5ExrZSsziwtDacxrEhzi1FTLlMoLbRUrMkOorjdEylBsvdN6Qeb9JqFduwOYkQcMtwyvhf3fr+O60eqK",
+	"q2Sjczwkxhs/EcUuzZpYPF6rKkJOqVCqvwg0aY2dpvL8C21TyfSwkd8ob/zFRv1ZyKtJjvVCAIeSJgld",
+	"qyyvJlFWLaWpuDqdOInrvFowefk8VQVdfMd/CmuFX01TYPzG+vTjm7oKMVlTVYaGvor6yxATHKahtdQ2",
+	"VWM19Ax3Z9RzVeM1Iva0GmDzu7WqsNO/XtSRvcq7CY3rgxY1LjEKUA8Spyz53IKJU37mqOGdoA9Rwt/f",
+	"RglLUBBInQUZd++mPVFsn2WyrF4xZ0hY3H77DNhro14JJ+6isyMC5qJ0O8CJj9x5eStd1d3WKgeqcG5t",
+	"12PNBh4N5bt6uNmgm/0pBKJ+bbgsT9bGd32I5xfAiiiP37FBxQUFh6rQrPFnVZykU2hZCWfk0JuIFbw7",
+	"U0fKIWblwjsxL7cThRlH5VlHWlZlNTTDlhcGhrI4ldlebLcnJDB5Tcr5Is2YtPa7mLgHrX3+c3MSZx0l",
+	"NOiJ/6usq1cb8pn1/3Xxzsf+p6uIcFUdadnl7lErwTKW0hlHVPXhzSNqe+Fiw154iu13c6YZ9/I/QjNj",
+	"kJF/AaiUghb0rWaaABU2xf018dTfUrgXgPOPp0UmTpTtlCkB/+XzfPA58UDv5CnxQQ/ng1+RGoMsg0vt",
+	"S6qOqV5/Op4zalWOjbRRtRrB8E/j/5Yz3doq680KlZX6FJmAYdCpKkCa949ECnPwkHhN/16xRUbp5JA7",
+	"MtWAV7pApJEkPmtb2CSopXgcxO7imUFrbuPGbfD3J1cWrtjcRg+ZaCE/afnt+Z8U6O7imYHtlgkzWklp",
+	"rcbPmbYgkQMsMpcPah02Qu7uWxxqB+UP+4VbSj1ilz/dfUv/JjOT2g96vG4e/GsA",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

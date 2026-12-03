@@ -33,6 +33,7 @@ type upstream struct {
 
 type recorded struct {
 	path   string
+	query  string
 	header http.Header
 	body   map[string]any
 }
@@ -49,7 +50,7 @@ func (fake *upstream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_ = json.Unmarshal(raw, &body)
 	fake.mutex.Lock()
 	handler, ok := fake.handlers[r.Method+" "+r.URL.Path]
-	fake.requests = append(fake.requests, &recorded{path: r.URL.Path, header: r.Header.Clone(), body: body})
+	fake.requests = append(fake.requests, &recorded{path: r.URL.Path, query: r.URL.RawQuery, header: r.Header.Clone(), body: body})
 	fake.mutex.Unlock()
 	if !ok {
 		writeJSON(w, http.StatusNotFound, problem(404, "not_found", ""))
@@ -68,6 +69,15 @@ func (fake *upstream) last(path string) *recorded {
 		}
 	}
 	return nil
+}
+
+// lastURL trả path?query của request gần nhất tới path, rỗng nếu không có.
+func (fake *upstream) lastURL(path string) string {
+	request := fake.last(path)
+	if request == nil {
+		return ""
+	}
+	return request.path + "?" + request.query
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {
@@ -614,5 +624,76 @@ func TestStorefrontCatalogLoiTra500KhongLoChiTiet(t *testing.T) {
 	harness.upstream.on("GET /categories", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, 500, problem(500, "boom", "")) })
 	if recorder := harness.do(t, call{method: http.MethodGet, path: "/api/storefront"}); recorder.Code != http.StatusInternalServerError || strings.Contains(recorder.Body.String(), "catalog") {
 		t.Fatalf("mã %d %s", recorder.Code, recorder.Body)
+	}
+}
+
+func Test_ac250_1_search_gom_bien_the_theo_san_pham_kem_facet_va_chuyen_tham_so_toi_catalog(t *testing.T) {
+	harness := newHarness(t, api.OAuthConfig{})
+	const (
+		lamp     = "019a0000-0000-7000-8000-00000000000a"
+		figure   = "019a0000-0000-7000-8000-00000000000b"
+		category = "019a0000-0000-7000-8000-000000000001"
+	)
+	hit := func(product, slug, name string, price any) map[string]any {
+		return map[string]any{"variantId": "019a0000-0000-7000-8000-0000000000ff", "productId": product, "sku": "S", "name": name, "slug": slug,
+			"match": "text", "score": 0, "price": price}
+	}
+	harness.upstream.on("GET /search", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, 200, []map[string]any{hit(lamp, "night-lamp", "Night lamp", 200000), hit(figure, "dino", "Dino", nil), hit(lamp, "night-lamp", "Night lamp", 150000)})
+	})
+	harness.upstream.on("GET /search/facets", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, 200, map[string]any{"categories": []map[string]any{{"categoryId": category, "count": 3}}, "attributes": []any{},
+			"flags": map[string]any{"inStock": 1, "needsPrint": 2, "hasFile": 0}})
+	})
+	recorder := harness.do(t, call{method: http.MethodGet, path: "/api/search?locale=en&categoryId=" + category + "&minPrice=1000&inStock=true&sort=price_asc"})
+	results := decode[map[string]any](t, recorder)
+	products, _ := results["products"].([]any)
+	if len(products) != 2 {
+		t.Fatalf("sản phẩm %v", results)
+	}
+	first, _ := products[0].(map[string]any)
+	second, _ := products[1].(map[string]any)
+	if first["id"] != lamp || first["slug"] != "night-lamp" || first["price"] != float64(150000) || first["variantCount"] != float64(2) ||
+		second["id"] != figure || second["price"] != nil || second["variantCount"] != float64(1) {
+		t.Fatalf("gom theo sản phẩm %v", products)
+	}
+	facets, _ := results["facets"].(map[string]any)
+	if facets["needsPrint"] != float64(2) || facets["inStock"] != float64(1) {
+		t.Fatalf("facet %v", facets)
+	}
+	for _, path := range []string{"/search", "/search/facets"} {
+		query, _ := url.ParseQuery(strings.SplitN(harness.upstream.lastURL(path), "?", 2)[1])
+		if query.Get("locale") != "en" || query.Get("categoryId") != category || query.Get("minPrice") != "1000" || query.Get("inStock") != "true" ||
+			query.Get("sort") != "price_asc" || query.Get("limit") != "50" {
+			t.Fatalf("%s tham số %v", path, query)
+		}
+	}
+}
+
+func TestSearchCatalogTuChoiTra400(t *testing.T) {
+	harness := newHarness(t, api.OAuthConfig{})
+	harness.upstream.on("GET /search", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, 400, problem(400, "validation_failed", "Thiếu điều kiện"))
+	})
+	harness.upstream.on("GET /search/facets", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, 400, problem(400, "validation_failed", "")) })
+	if recorder := harness.do(t, call{method: http.MethodGet, path: "/api/search"}); recorder.Code != http.StatusBadRequest {
+		t.Fatalf("mã %d %s", recorder.Code, recorder.Body)
+	}
+}
+
+func Test_ac250_1_slug_cu_tra_slug_hien_hanh_khong_co_thi_404(t *testing.T) {
+	harness := newHarness(t, api.OAuthConfig{})
+	harness.upstream.on("GET /slug-redirects/category/do-choi-cu", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, map[string]any{"locale": r.URL.Query().Get("locale"), "slug": "do-choi"})
+	})
+	moved := decode[map[string]any](t, harness.do(t, call{method: http.MethodGet, path: "/api/slug-redirects/category/do-choi-cu?locale=en"}))
+	if moved["locale"] != "en" || moved["slug"] != "do-choi" {
+		t.Fatalf("slug cũ %v", moved)
+	}
+	if recorder := harness.do(t, call{method: http.MethodGet, path: "/api/slug-redirects/category/khong-co"}); recorder.Code != http.StatusNotFound {
+		t.Fatalf("mã %d", recorder.Code)
+	}
+	if recorder := harness.do(t, call{method: http.MethodGet, path: "/api/slug-redirects/tag/x"}); recorder.Code != http.StatusBadRequest {
+		t.Fatalf("loại sai: %d", recorder.Code)
 	}
 }

@@ -43,12 +43,16 @@ WHERE l.kind = @kind::text AND l.locale = ANY(@locales::text[]);
 
 -- name: SearchCatalog :one
 -- Tìm trên search_document (spec §7.2): SKU chính xác → tên chứa cụm tìm (bỏ dấu, lower) → gợi ý theo toán tử % (GIN trigram);
--- @text rỗng = chỉ lọc. Mọi bộ lọc nullable kết hợp AND. Hits đã sắp xếp và cắt @row_limit; facet đếm trên đúng tập đã lọc
+-- @text rỗng = chỉ lọc. Mọi bộ lọc nullable kết hợp AND; category_id gồm cả danh mục con chưa xóa (đệ quy). Hits đã sắp xếp và cắt @row_limit; facet đếm trên đúng tập đã lọc
 -- (trước khi cắt). ponytail: facet đếm theo biến thể trên tập đã lọc (không phải facet rời từng chiều); tách chiều khi UI cần.
-WITH q AS (
+WITH RECURSIVE q AS (
   SELECT lower(unaccent(@text::text)) AS normalized, upper(btrim(@text::text)) AS sku
+), subtree AS (
+  SELECT c.id FROM category c WHERE c.id = sqlc.narg('category_id')::uuid
+  UNION ALL
+  SELECT c.id FROM category c JOIN subtree ON c.parent_id = subtree.id WHERE c.archived_at IS NULL
 ), m AS MATERIALIZED (
-  SELECT d.variant_id, d.product_id, d.sku, t.name, p.category_id, v.price,
+  SELECT d.variant_id, d.product_id, d.sku, t.name, t.slug, p.category_id, v.price,
          COALESCE(a.available, 0) > 0 AS in_stock,
          v.supply_method <> 'stock_only' AS needs_print,
          EXISTS (SELECT 1 FROM digital_file f WHERE f.product_id = d.product_id AND (f.variant_id IS NULL OR f.variant_id = d.variant_id)) AS has_file,
@@ -67,7 +71,9 @@ WITH q AS (
     AND (q.normalized = '' OR d.sku = q.sku
          OR d.name_norm LIKE '%' || replace(replace(replace(q.normalized, '\', '\\'), '%', '\%'), '_', '\_') || '%'
          OR d.name_norm % q.normalized)
-    AND (sqlc.narg('category_id')::uuid IS NULL OR p.category_id = sqlc.narg('category_id')::uuid)
+    AND (sqlc.narg('category_id')::uuid IS NULL OR p.category_id IN (SELECT id FROM subtree))
+    AND (sqlc.narg('taxon_id')::uuid IS NULL OR EXISTS (SELECT 1 FROM product_taxon x
+           WHERE x.product_id = d.product_id AND x.taxon_id = sqlc.narg('taxon_id')::uuid))
     AND (sqlc.narg('min_price')::bigint IS NULL OR v.price >= sqlc.narg('min_price')::bigint)
     AND (sqlc.narg('max_price')::bigint IS NULL OR v.price <= sqlc.narg('max_price')::bigint)
     AND (sqlc.narg('attribute_id')::uuid IS NULL OR EXISTS (SELECT 1 FROM product_attribute_value x
@@ -87,7 +93,7 @@ WITH q AS (
   FROM m
 )
 SELECT
-  COALESCE((SELECT jsonb_agg(jsonb_build_object('variantId', h.variant_id, 'productId', h.product_id, 'sku', h.sku, 'name', h.name,
+  COALESCE((SELECT jsonb_agg(jsonb_build_object('variantId', h.variant_id, 'productId', h.product_id, 'sku', h.sku, 'name', h.name, 'slug', h.slug,
               'match', CASE WHEN h.is_sku THEN 'sku' WHEN h.is_text THEN 'text' ELSE 'suggestion' END, 'score', h.score, 'price', h.price)
               ORDER BY h.rank)
             FROM hits h WHERE h.rank <= @row_limit::integer), '[]')::jsonb AS hits,

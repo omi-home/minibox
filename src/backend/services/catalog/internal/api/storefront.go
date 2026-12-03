@@ -14,7 +14,7 @@ import (
 // searchCriteria đổi tham số tìm của request sang app (vắng = không lọc).
 func searchCriteria(params gen.SearchCatalogParams) query.SearchCriteria {
 	criteria := query.SearchCriteria{Text: valueOf(params.Q), Locale: localeOrDefault(params.Locale), CategoryID: idOf(params.CategoryId),
-		MinPrice: params.MinPrice, MaxPrice: params.MaxPrice, AttributeID: idOf(params.AttributeId), AttributeValue: valueOf(params.AttributeValue),
+		TaxonID: idOf(params.TaxonId), MinPrice: params.MinPrice, MaxPrice: params.MaxPrice, AttributeID: idOf(params.AttributeId), AttributeValue: valueOf(params.AttributeValue),
 		InStock: params.InStock != nil && *params.InStock, NeedsPrint: params.NeedsPrint != nil && *params.NeedsPrint,
 		HasFile: params.HasFile != nil && *params.HasFile}
 	if params.Limit != nil {
@@ -42,7 +42,7 @@ func (server *Server) SearchCatalog(ctx context.Context, request gen.SearchCatal
 		if err != nil {
 			return nil, err
 		}
-		response = append(response, gen.SearchHit{VariantId: variantID, ProductId: productID, Sku: hit.SKU, Name: hit.Name, Match: hit.Match,
+		response = append(response, gen.SearchHit{VariantId: variantID, ProductId: productID, Sku: hit.SKU, Name: hit.Name, Slug: hit.Slug, Match: hit.Match,
 			Score: hit.Score, Price: hit.Price})
 	}
 	return response, nil
@@ -52,7 +52,7 @@ func (server *Server) SearchCatalog(ctx context.Context, request gen.SearchCatal
 func (server *Server) SearchCatalogFacets(ctx context.Context, request gen.SearchCatalogFacetsRequestObject) (gen.SearchCatalogFacetsResponseObject, error) {
 	params := request.Params
 	result, err := server.handlers.StorefrontQueries.Search(ctx, searchCriteria(gen.SearchCatalogParams{Q: params.Q, Locale: params.Locale,
-		Limit: params.Limit, CategoryId: params.CategoryId, MinPrice: params.MinPrice, MaxPrice: params.MaxPrice, AttributeId: params.AttributeId,
+		Limit: params.Limit, CategoryId: params.CategoryId, TaxonId: params.TaxonId, MinPrice: params.MinPrice, MaxPrice: params.MaxPrice, AttributeId: params.AttributeId,
 		AttributeValue: params.AttributeValue, InStock: params.InStock, NeedsPrint: params.NeedsPrint, HasFile: params.HasFile,
 		Sort: (*gen.SearchCatalogParamsSort)(params.Sort)}))
 	if err != nil {

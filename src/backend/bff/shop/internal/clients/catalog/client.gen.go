@@ -14,6 +14,97 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for SearchCatalogParamsSort.
+const (
+	SearchCatalogParamsSortBestseller SearchCatalogParamsSort = "bestseller"
+	SearchCatalogParamsSortNewest     SearchCatalogParamsSort = "newest"
+	SearchCatalogParamsSortPriceAsc   SearchCatalogParamsSort = "price_asc"
+	SearchCatalogParamsSortPriceDesc  SearchCatalogParamsSort = "price_desc"
+	SearchCatalogParamsSortRating     SearchCatalogParamsSort = "rating"
+	SearchCatalogParamsSortRelevance  SearchCatalogParamsSort = "relevance"
+)
+
+// Valid indicates whether the value is a known member of the SearchCatalogParamsSort enum.
+func (e SearchCatalogParamsSort) Valid() bool {
+	switch e {
+	case SearchCatalogParamsSortBestseller:
+		return true
+	case SearchCatalogParamsSortNewest:
+		return true
+	case SearchCatalogParamsSortPriceAsc:
+		return true
+	case SearchCatalogParamsSortPriceDesc:
+		return true
+	case SearchCatalogParamsSortRating:
+		return true
+	case SearchCatalogParamsSortRelevance:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SearchCatalogFacetsParamsSort.
+const (
+	SearchCatalogFacetsParamsSortBestseller SearchCatalogFacetsParamsSort = "bestseller"
+	SearchCatalogFacetsParamsSortNewest     SearchCatalogFacetsParamsSort = "newest"
+	SearchCatalogFacetsParamsSortPriceAsc   SearchCatalogFacetsParamsSort = "price_asc"
+	SearchCatalogFacetsParamsSortPriceDesc  SearchCatalogFacetsParamsSort = "price_desc"
+	SearchCatalogFacetsParamsSortRating     SearchCatalogFacetsParamsSort = "rating"
+	SearchCatalogFacetsParamsSortRelevance  SearchCatalogFacetsParamsSort = "relevance"
+)
+
+// Valid indicates whether the value is a known member of the SearchCatalogFacetsParamsSort enum.
+func (e SearchCatalogFacetsParamsSort) Valid() bool {
+	switch e {
+	case SearchCatalogFacetsParamsSortBestseller:
+		return true
+	case SearchCatalogFacetsParamsSortNewest:
+		return true
+	case SearchCatalogFacetsParamsSortPriceAsc:
+		return true
+	case SearchCatalogFacetsParamsSortPriceDesc:
+		return true
+	case SearchCatalogFacetsParamsSortRating:
+		return true
+	case SearchCatalogFacetsParamsSortRelevance:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResolveSlugRedirectParamsKind.
+const (
+	Category   ResolveSlugRedirectParamsKind = "category"
+	Collection ResolveSlugRedirectParamsKind = "collection"
+	Product    ResolveSlugRedirectParamsKind = "product"
+	Tag        ResolveSlugRedirectParamsKind = "tag"
+)
+
+// Valid indicates whether the value is a known member of the ResolveSlugRedirectParamsKind enum.
+func (e ResolveSlugRedirectParamsKind) Valid() bool {
+	switch e {
+	case Category:
+		return true
+	case Collection:
+		return true
+	case Product:
+		return true
+	case Tag:
+		return true
+	default:
+		return false
+	}
+}
+
+// AttributeFacet defines model for AttributeFacet.
+type AttributeFacet struct {
+	AttributeId openapi_types.UUID `json:"attributeId"`
+	Count       int32              `json:"count"`
+	Value       string             `json:"value"`
+}
+
 // CategoryAdminNode defines model for CategoryAdminNode.
 type CategoryAdminNode struct {
 	Archived     bool                     `json:"archived"`
@@ -23,6 +114,12 @@ type CategoryAdminNode struct {
 	SortOrder    int32                    `json:"sortOrder"`
 	Translations []CategoryTranslationDto `json:"translations"`
 	Version      int64                    `json:"version"`
+}
+
+// CategoryFacet defines model for CategoryFacet.
+type CategoryFacet struct {
+	CategoryId openapi_types.UUID `json:"categoryId"`
+	Count      int32              `json:"count"`
 }
 
 // CategoryTranslationDto defines model for CategoryTranslationDto.
@@ -46,6 +143,19 @@ type CategoryTreeNode struct {
 	Slug   string `json:"slug"`
 }
 
+// FlagFacets defines model for FlagFacets.
+type FlagFacets struct {
+	HasFile    int32 `json:"hasFile"`
+	InStock    int32 `json:"inStock"`
+	NeedsPrint int32 `json:"needsPrint"`
+}
+
+// LocaleSlug defines model for LocaleSlug.
+type LocaleSlug struct {
+	Locale string `json:"locale"`
+	Slug   string `json:"slug"`
+}
+
 // Problem defines model for Problem.
 type Problem struct {
 	Code   *string   `json:"code,omitempty"`
@@ -54,6 +164,32 @@ type Problem struct {
 	Status int       `json:"status"`
 	Title  string    `json:"title"`
 	Type   string    `json:"type"`
+}
+
+// SearchFacets defines model for SearchFacets.
+type SearchFacets struct {
+	Attributes []AttributeFacet `json:"attributes"`
+	Categories []CategoryFacet  `json:"categories"`
+	Flags      FlagFacets       `json:"flags"`
+}
+
+// SearchHit defines model for SearchHit.
+type SearchHit struct {
+	// Match sku (SKU khớp chính xác), text (tên chứa cụm tìm hoặc duyệt danh mục), suggestion (gần đúng).
+	Match string `json:"match"`
+
+	// Name Tên theo locale tìm.
+	Name      string             `json:"name"`
+	Price     *int64             `json:"price"`
+	ProductId openapi_types.UUID `json:"productId"`
+
+	// Score Độ giống tên 0..1.
+	Score float32 `json:"score"`
+	Sku   string  `json:"sku"`
+
+	// Slug Slug hiện hành của sản phẩm theo locale tìm (link trang sản phẩm).
+	Slug      string             `json:"slug"`
+	VariantId openapi_types.UUID `json:"variantId"`
 }
 
 // TaxonView defines model for TaxonView.
@@ -70,6 +206,9 @@ type TaxonView struct {
 // Locale defines model for Locale.
 type Locale = string
 
+// Slug defines model for Slug.
+type Slug = string
+
 // TaxonViews defines model for TaxonViews.
 type TaxonViews = []TaxonView
 
@@ -84,6 +223,93 @@ type GetCollectionsParams struct {
 	// Locale Locale BCP 47 của request; vắng = vi.
 	Locale *Locale `form:"locale,omitempty" json:"locale,omitempty"`
 }
+
+// SearchCatalogParams defines parameters for SearchCatalog.
+type SearchCatalogParams struct {
+	// Q Cụm tìm (có/không dấu, hoa/thường); rỗng = chỉ lọc (trang danh mục).
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Locale Locale BCP 47 của request; vắng = vi.
+	Locale *Locale `form:"locale,omitempty" json:"locale,omitempty"`
+
+	// Limit Số kết quả tối đa; vắng = 20.
+	Limit *int32 `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// CategoryId Danh mục, gồm cả sản phẩm của danh mục con chưa xóa (trang danh mục).
+	CategoryId *openapi_types.UUID `form:"categoryId,omitempty" json:"categoryId,omitempty"`
+
+	// TaxonId Bộ sưu tập hoặc thẻ chứa sản phẩm (trang bộ sưu tập).
+	TaxonId  *openapi_types.UUID `form:"taxonId,omitempty" json:"taxonId,omitempty"`
+	MinPrice *int64              `form:"minPrice,omitempty" json:"minPrice,omitempty"`
+	MaxPrice *int64              `form:"maxPrice,omitempty" json:"maxPrice,omitempty"`
+
+	// AttributeId Thuộc tính lọc, đi cùng attributeValue.
+	AttributeId    *openapi_types.UUID `form:"attributeId,omitempty" json:"attributeId,omitempty"`
+	AttributeValue *string             `form:"attributeValue,omitempty" json:"attributeValue,omitempty"`
+
+	// InStock true = còn hàng có sẵn.
+	InStock *bool `form:"inStock,omitempty" json:"inStock,omitempty"`
+
+	// NeedsPrint true = cần in (made_to_order, stock_then_make).
+	NeedsPrint *bool `form:"needsPrint,omitempty" json:"needsPrint,omitempty"`
+
+	// HasFile true = có file số.
+	HasFile *bool `form:"hasFile,omitempty" json:"hasFile,omitempty"`
+
+	// Sort Vắng = relevance; SKU khớp chính xác luôn đứng đầu.
+	Sort *SearchCatalogParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
+}
+
+// SearchCatalogParamsSort defines parameters for SearchCatalog.
+type SearchCatalogParamsSort string
+
+// SearchCatalogFacetsParams defines parameters for SearchCatalogFacets.
+type SearchCatalogFacetsParams struct {
+	// Q Cụm tìm (có/không dấu, hoa/thường); rỗng = chỉ lọc (trang danh mục).
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Locale Locale BCP 47 của request; vắng = vi.
+	Locale *Locale `form:"locale,omitempty" json:"locale,omitempty"`
+
+	// Limit Số kết quả tối đa; vắng = 20.
+	Limit *int32 `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// CategoryId Danh mục, gồm cả sản phẩm của danh mục con chưa xóa (trang danh mục).
+	CategoryId *openapi_types.UUID `form:"categoryId,omitempty" json:"categoryId,omitempty"`
+
+	// TaxonId Bộ sưu tập hoặc thẻ chứa sản phẩm (trang bộ sưu tập).
+	TaxonId  *openapi_types.UUID `form:"taxonId,omitempty" json:"taxonId,omitempty"`
+	MinPrice *int64              `form:"minPrice,omitempty" json:"minPrice,omitempty"`
+	MaxPrice *int64              `form:"maxPrice,omitempty" json:"maxPrice,omitempty"`
+
+	// AttributeId Thuộc tính lọc, đi cùng attributeValue.
+	AttributeId    *openapi_types.UUID `form:"attributeId,omitempty" json:"attributeId,omitempty"`
+	AttributeValue *string             `form:"attributeValue,omitempty" json:"attributeValue,omitempty"`
+
+	// InStock true = còn hàng có sẵn.
+	InStock *bool `form:"inStock,omitempty" json:"inStock,omitempty"`
+
+	// NeedsPrint true = cần in (made_to_order, stock_then_make).
+	NeedsPrint *bool `form:"needsPrint,omitempty" json:"needsPrint,omitempty"`
+
+	// HasFile true = có file số.
+	HasFile *bool `form:"hasFile,omitempty" json:"hasFile,omitempty"`
+
+	// Sort Vắng = relevance; SKU khớp chính xác luôn đứng đầu.
+	Sort *SearchCatalogFacetsParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
+}
+
+// SearchCatalogFacetsParamsSort defines parameters for SearchCatalogFacets.
+type SearchCatalogFacetsParamsSort string
+
+// ResolveSlugRedirectParams defines parameters for ResolveSlugRedirect.
+type ResolveSlugRedirectParams struct {
+	// Locale Locale BCP 47 của request; vắng = vi.
+	Locale *Locale `form:"locale,omitempty" json:"locale,omitempty"`
+}
+
+// ResolveSlugRedirectParamsKind defines parameters for ResolveSlugRedirect.
+type ResolveSlugRedirectParamsKind string
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -168,6 +394,21 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /collections (the `GetCollections` operationId).
 	GetCollections(ctx context.Context, params *GetCollectionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SearchCatalog Tìm biến thể đang bán theo SKU chính xác → tên chứa cụm tìm (bỏ dấu) → gợi ý gần đúng (pg_trgm); lọc và sắp xếp (công khai). Cần q, categoryId hoặc taxonId.
+	//
+	// Corresponds with GET /search (the `SearchCatalog` operationId).
+	SearchCatalog(ctx context.Context, params *SearchCatalogParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SearchCatalogFacets Facet đếm biến thể trên đúng tập kết quả của /search cùng tham số (trước khi cắt limit; công khai).
+	//
+	// Corresponds with GET /search/facets (the `SearchCatalogFacets` operationId).
+	SearchCatalogFacets(ctx context.Context, params *SearchCatalogFacetsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ResolveSlugRedirect Slug hiện hành của đối tượng công khai từng dùng slug cũ (shop redirect 301); 404 nếu slug đang là slug hiện hành, không có trong lịch sử hoặc đối tượng không công khai.
+	//
+	// Corresponds with GET /slug-redirects/{kind}/{slug} (the `ResolveSlugRedirect` operationId).
+	ResolveSlugRedirect(ctx context.Context, kind ResolveSlugRedirectParamsKind, slug Slug, params *ResolveSlugRedirectParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetCategoryTree Cây danh mục đang hoạt động theo locale, bản dịch theo chuỗi fallback (công khai).
@@ -190,6 +431,51 @@ func (c *Client) GetCategoryTree(ctx context.Context, params *GetCategoryTreePar
 // Corresponds with GET /collections (the `GetCollections` operationId).
 func (c *Client) GetCollections(ctx context.Context, params *GetCollectionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetCollectionsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SearchCatalog Tìm biến thể đang bán theo SKU chính xác → tên chứa cụm tìm (bỏ dấu) → gợi ý gần đúng (pg_trgm); lọc và sắp xếp (công khai). Cần q, categoryId hoặc taxonId.
+//
+// Corresponds with GET /search (the `SearchCatalog` operationId).
+func (c *Client) SearchCatalog(ctx context.Context, params *SearchCatalogParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSearchCatalogRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SearchCatalogFacets Facet đếm biến thể trên đúng tập kết quả của /search cùng tham số (trước khi cắt limit; công khai).
+//
+// Corresponds with GET /search/facets (the `SearchCatalogFacets` operationId).
+func (c *Client) SearchCatalogFacets(ctx context.Context, params *SearchCatalogFacetsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSearchCatalogFacetsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ResolveSlugRedirect Slug hiện hành của đối tượng công khai từng dùng slug cũ (shop redirect 301); 404 nếu slug đang là slug hiện hành, không có trong lịch sử hoặc đối tượng không công khai.
+//
+// Corresponds with GET /slug-redirects/{kind}/{slug} (the `ResolveSlugRedirect` operationId).
+func (c *Client) ResolveSlugRedirect(ctx context.Context, kind ResolveSlugRedirectParamsKind, slug Slug, params *ResolveSlugRedirectParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResolveSlugRedirectRequest(c.Server, kind, slug, params)
 	if err != nil {
 		return nil, err
 	}
@@ -308,6 +594,470 @@ func NewGetCollectionsRequest(server string, params *GetCollectionsParams) (*htt
 	return req, nil
 }
 
+// NewSearchCatalogRequest constructs an http.Request for the SearchCatalog method
+func NewSearchCatalogRequest(server string, params *SearchCatalogParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/search"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Locale != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "locale", *params.Locale, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CategoryId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "categoryId", *params.CategoryId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TaxonId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "taxonId", *params.TaxonId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.MinPrice != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "minPrice", *params.MinPrice, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.MaxPrice != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "maxPrice", *params.MaxPrice, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AttributeId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "attributeId", *params.AttributeId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AttributeValue != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "attributeValue", *params.AttributeValue, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InStock != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "inStock", *params.InStock, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NeedsPrint != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "needsPrint", *params.NeedsPrint, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.HasFile != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "hasFile", *params.HasFile, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Sort != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sort", *params.Sort, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSearchCatalogFacetsRequest constructs an http.Request for the SearchCatalogFacets method
+func NewSearchCatalogFacetsRequest(server string, params *SearchCatalogFacetsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/search/facets"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Locale != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "locale", *params.Locale, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CategoryId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "categoryId", *params.CategoryId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TaxonId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "taxonId", *params.TaxonId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.MinPrice != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "minPrice", *params.MinPrice, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.MaxPrice != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "maxPrice", *params.MaxPrice, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AttributeId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "attributeId", *params.AttributeId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AttributeValue != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "attributeValue", *params.AttributeValue, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InStock != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "inStock", *params.InStock, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NeedsPrint != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "needsPrint", *params.NeedsPrint, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.HasFile != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "hasFile", *params.HasFile, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Sort != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sort", *params.Sort, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewResolveSlugRedirectRequest constructs an http.Request for the ResolveSlugRedirect method
+func NewResolveSlugRedirectRequest(server string, kind ResolveSlugRedirectParamsKind, slug Slug, params *ResolveSlugRedirectParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "kind", kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "slug", slug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/slug-redirects/" + pathParam0 + "/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Locale != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "locale", *params.Locale, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -365,6 +1115,27 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /collections (the `GetCollections` operationId).
 	GetCollectionsWithResponse(ctx context.Context, params *GetCollectionsParams, reqEditors ...RequestEditorFn) (*GetCollectionsResponse, error)
+
+	// SearchCatalogWithResponse Tìm biến thể đang bán theo SKU chính xác → tên chứa cụm tìm (bỏ dấu) → gợi ý gần đúng (pg_trgm); lọc và sắp xếp (công khai). Cần q, categoryId hoặc taxonId.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /search (the `SearchCatalog` operationId).
+	SearchCatalogWithResponse(ctx context.Context, params *SearchCatalogParams, reqEditors ...RequestEditorFn) (*SearchCatalogResponse, error)
+
+	// SearchCatalogFacetsWithResponse Facet đếm biến thể trên đúng tập kết quả của /search cùng tham số (trước khi cắt limit; công khai).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /search/facets (the `SearchCatalogFacets` operationId).
+	SearchCatalogFacetsWithResponse(ctx context.Context, params *SearchCatalogFacetsParams, reqEditors ...RequestEditorFn) (*SearchCatalogFacetsResponse, error)
+
+	// ResolveSlugRedirectWithResponse Slug hiện hành của đối tượng công khai từng dùng slug cũ (shop redirect 301); 404 nếu slug đang là slug hiện hành, không có trong lịch sử hoặc đối tượng không công khai.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /slug-redirects/{kind}/{slug} (the `ResolveSlugRedirect` operationId).
+	ResolveSlugRedirectWithResponse(ctx context.Context, kind ResolveSlugRedirectParamsKind, slug Slug, params *ResolveSlugRedirectParams, reqEditors ...RequestEditorFn) (*ResolveSlugRedirectResponse, error)
 }
 
 type GetCategoryTreeResponse struct {
@@ -463,6 +1234,150 @@ func (r GetCollectionsResponse) ContentType() string {
 	return ""
 }
 
+type SearchCatalogResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]SearchHit
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SearchCatalogResponse) GetJSON200() *[]SearchHit {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r SearchCatalogResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SearchCatalogResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SearchCatalogResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SearchCatalogResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SearchCatalogResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SearchCatalogFacetsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SearchFacets
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SearchCatalogFacetsResponse) GetJSON200() *SearchFacets {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r SearchCatalogFacetsResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SearchCatalogFacetsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SearchCatalogFacetsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SearchCatalogFacetsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SearchCatalogFacetsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ResolveSlugRedirectResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LocaleSlug
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ResolveSlugRedirectResponse) GetJSON200() *LocaleSlug {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ResolveSlugRedirectResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ResolveSlugRedirectResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ResolveSlugRedirectResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ResolveSlugRedirectResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ResolveSlugRedirectResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetCategoryTreeWithResponse Cây danh mục đang hoạt động theo locale, bản dịch theo chuỗi fallback (công khai).
 //
 // Returns a wrapper object for the known response body format(s).
@@ -487,6 +1402,45 @@ func (c *ClientWithResponses) GetCollectionsWithResponse(ctx context.Context, pa
 		return nil, err
 	}
 	return ParseGetCollectionsResponse(rsp)
+}
+
+// SearchCatalogWithResponse Tìm biến thể đang bán theo SKU chính xác → tên chứa cụm tìm (bỏ dấu) → gợi ý gần đúng (pg_trgm); lọc và sắp xếp (công khai). Cần q, categoryId hoặc taxonId.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /search (the `SearchCatalog` operationId).
+func (c *ClientWithResponses) SearchCatalogWithResponse(ctx context.Context, params *SearchCatalogParams, reqEditors ...RequestEditorFn) (*SearchCatalogResponse, error) {
+	rsp, err := c.SearchCatalog(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSearchCatalogResponse(rsp)
+}
+
+// SearchCatalogFacetsWithResponse Facet đếm biến thể trên đúng tập kết quả của /search cùng tham số (trước khi cắt limit; công khai).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /search/facets (the `SearchCatalogFacets` operationId).
+func (c *ClientWithResponses) SearchCatalogFacetsWithResponse(ctx context.Context, params *SearchCatalogFacetsParams, reqEditors ...RequestEditorFn) (*SearchCatalogFacetsResponse, error) {
+	rsp, err := c.SearchCatalogFacets(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSearchCatalogFacetsResponse(rsp)
+}
+
+// ResolveSlugRedirectWithResponse Slug hiện hành của đối tượng công khai từng dùng slug cũ (shop redirect 301); 404 nếu slug đang là slug hiện hành, không có trong lịch sử hoặc đối tượng không công khai.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /slug-redirects/{kind}/{slug} (the `ResolveSlugRedirect` operationId).
+func (c *ClientWithResponses) ResolveSlugRedirectWithResponse(ctx context.Context, kind ResolveSlugRedirectParamsKind, slug Slug, params *ResolveSlugRedirectParams, reqEditors ...RequestEditorFn) (*ResolveSlugRedirectResponse, error) {
+	rsp, err := c.ResolveSlugRedirect(ctx, kind, slug, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseResolveSlugRedirectResponse(rsp)
 }
 
 // ParseGetCategoryTreeResponse parses an HTTP response from a GetCategoryTreeWithResponse call
@@ -538,6 +1492,105 @@ func ParseGetCollectionsResponse(rsp *http.Response) (*GetCollectionsResponse, e
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest TaxonViews
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSearchCatalogResponse parses an HTTP response from a SearchCatalogWithResponse call
+func ParseSearchCatalogResponse(rsp *http.Response) (*SearchCatalogResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SearchCatalogResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []SearchHit
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSearchCatalogFacetsResponse parses an HTTP response from a SearchCatalogFacetsWithResponse call
+func ParseSearchCatalogFacetsResponse(rsp *http.Response) (*SearchCatalogFacetsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SearchCatalogFacetsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SearchFacets
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseResolveSlugRedirectResponse parses an HTTP response from a ResolveSlugRedirectWithResponse call
+func ParseResolveSlugRedirectResponse(rsp *http.Response) (*ResolveSlugRedirectResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ResolveSlugRedirectResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LocaleSlug
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

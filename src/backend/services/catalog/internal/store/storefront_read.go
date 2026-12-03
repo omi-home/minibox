@@ -44,7 +44,7 @@ func (reader *Reader) RedirectSlugs(ctx context.Context, kind, slug string, loca
 // Search cài query.StorefrontReader bằng một câu SQL (lọc, sắp xếp, facet) trên search_document.
 func (reader *Reader) Search(ctx context.Context, criteria query.SearchCriteria) (query.SearchResult, error) {
 	row, err := reader.queries.SearchCatalog(ctx, db.SearchCatalogParams{RowLimit: criteria.Limit, Text: criteria.Text, Locale: criteria.Locale,
-		CategoryID: optional(criteria.CategoryID), MinPrice: criteria.MinPrice, MaxPrice: criteria.MaxPrice, AttributeID: optional(criteria.AttributeID),
+		CategoryID: optional(criteria.CategoryID), TaxonID: optional(criteria.TaxonID), MinPrice: criteria.MinPrice, MaxPrice: criteria.MaxPrice, AttributeID: optional(criteria.AttributeID),
 		AttributeValue: optional(criteria.AttributeValue), InStock: &criteria.InStock, NeedsPrint: &criteria.NeedsPrint, HasFile: &criteria.HasFile,
 		Sort: criteria.Sort})
 	if err != nil {
