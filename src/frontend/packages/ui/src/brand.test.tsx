@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { flyToCart, Logo } from ".";
+import { cubeFaviconSvg, flyToCart, Logo } from ".";
 
 afterEach(cleanup);
 
@@ -45,4 +45,9 @@ test("ac231_2 flyToCart thả hộp chữ M bay vào giỏ rồi dọn đi; khô
   expect(animate).toHaveBeenLastCalledWith(expect.any(Array), expect.objectContaining({ duration: 420 }));
   button.remove();
   cart.remove();
+});
+
+test("ac663 favicon shop và admin sinh từ cùng hình khối của logo (vitest -u để ghi lại khi đổi hình)", async () => {
+  await expect(cubeFaviconSvg).toMatchFileSnapshot("../../../apps/shop/src/app/icon.svg");
+  await expect(cubeFaviconSvg).toMatchFileSnapshot("../../../apps/admin/src/app/icon.svg");
 });

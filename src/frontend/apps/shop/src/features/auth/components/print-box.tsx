@@ -3,10 +3,13 @@
 // bay ra quay quanh box, rồi tiêu đề, ô nhập, nút lần lượt bay từ miệng box vào thẻ form (useFlyOut). Đăng ký: mỗi bước điền mở
 // khoá một ưu đãi. Chỉ transform/opacity; giảm chuyển động thì hiện ngay trạng thái cuối, quỹ đạo đứng yên.
 import { CheckCircleIcon, CoinsIcon, CubeIcon, HeartIcon, LockSimpleIcon, PackageIcon } from "@phosphor-icons/react";
+import { cubeGeometry } from "@minibox/ui";
 import { createContext, type CSSProperties, type ReactNode, type RefObject, useCallback, useContext, useEffect, useId, useMemo, useState } from "react";
 import { type AuthTextKey, useAuthText } from "./auth-text";
 
 const LAYERS = 12;
+// Hình khối chung với logo và favicon ở @minibox/ui `cubeGeometry` (cạnh S = 10, góc 30°, nắp dày 1.1); ở đây chỉ tính phần in
+// dở theo độ cao `h` và nét viền.
 const K = Math.sqrt(3) / 2;
 const S = 10;
 const LID = 1.1;
@@ -131,9 +134,9 @@ const Box3D = ({ progress, open, className }: Pick<PrintState, "progress" | "ope
       {/* lòng box: vách sau và đáy, lộ ra khi nắp mở */}
       {done && (
         <g>
-          <polygon points={rhombus(1)} fill="var(--shade)" fillOpacity={0.55} />
-          <polygon points={`${-K * S},${-S / 2} 0,${-S} 0,${-S + 4} ${-K * S},${-S / 2 + 4}`} fill="var(--color-primary)" fillOpacity={0.55} />
-          <polygon points={`0,${-S} ${K * S},${-S / 2} ${K * S},${-S / 2 + 4} 0,${-S + 4}`} fill="var(--shade)" fillOpacity={0.35} />
+          <polygon points={cubeGeometry.hollow} fill="var(--shade)" fillOpacity={0.55} />
+          <polygon points={cubeGeometry.wallLeft} fill="var(--color-primary)" fillOpacity={0.55} />
+          <polygon points={cubeGeometry.wallRight} fill="var(--shade)" fillOpacity={0.35} />
         </g>
       )}
 
@@ -189,11 +192,11 @@ const Box3D = ({ progress, open, className }: Pick<PrintState, "progress" | "ope
         </g>
       )}
 
-      {/* chữ M dập nổi trên mặt phải khi in xong (cùng chỗ với khối logo, packages/ui brand.tsx) */}
+      {/* chữ M dập nổi trên mặt phải khi in xong */}
       {done && (
         <polyline
           data-face="mark"
-          points={[onRight(0.2, 0.86), onRight(0.2, 0.16), onRight(0.5, 0.5), onRight(0.8, 0.16), onRight(0.8, 0.86)].join(" ")}
+          points={cubeGeometry.mark}
           fill="none"
           stroke="var(--color-primary-foreground)"
           strokeOpacity={0.85}
@@ -222,12 +225,12 @@ const Box3D = ({ progress, open, className }: Pick<PrintState, "progress" | "ope
       {/* nắp dày: mặt trên + hai mép, băng keo hổ phách; bật quanh cạnh sau */}
       {done && (
         <g className={open ? "print-lid print-lid-open" : "print-lid"}>
-          <polygon points={`${-K * S},${-S / 2 - LID} 0,${-LID} 0,0 ${-K * S},${-S / 2}`} fill="var(--color-primary)" />
-          <polygon points={`0,${-LID} ${K * S},${-S / 2 - LID} ${K * S},${-S / 2} 0,0`} fill="var(--color-primary)" />
-          <polygon points={`0,${-LID} ${K * S},${-S / 2 - LID} ${K * S},${-S / 2} 0,0`} fill="var(--shade)" fillOpacity={0.35} />
-          <polygon points={rhombus(1, LID)} fill="var(--color-primary)" />
-          <polygon points={rhombus(1, LID)} fill="var(--color-primary-foreground)" fillOpacity={0.12} />
-          <polyline points={`${(-K * S) / 2},${(-S * 3) / 4 - LID} ${(K * S) / 2},${-S / 4 - LID} ${(K * S) / 2},${-S / 4}`} fill="none" stroke="var(--color-highlight)" strokeWidth={1.3} />
+          <polygon points={cubeGeometry.lidLeft} fill="var(--color-primary)" />
+          <polygon points={cubeGeometry.lidRight} fill="var(--color-primary)" />
+          <polygon points={cubeGeometry.lidRight} fill="var(--shade)" fillOpacity={0.35} />
+          <polygon points={cubeGeometry.lidTop} fill="var(--color-primary)" />
+          <polygon points={cubeGeometry.lidTop} fill="var(--color-primary-foreground)" fillOpacity={0.12} />
+          <polyline points={cubeGeometry.tape} fill="none" stroke="var(--color-highlight)" strokeWidth={1.3} />
           <polyline points={`${-K * S},${-S / 2 - LID} 0,${-S - LID} ${K * S},${-S / 2 - LID}`} fill="none" stroke="var(--color-primary-foreground)" strokeOpacity={0.4} strokeWidth={0.15} />
         </g>
       )}

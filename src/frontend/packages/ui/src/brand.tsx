@@ -13,28 +13,52 @@ const faces = {
 };
 
 /**
- * Khối hộp chữ M của logo, cùng hình với hộp in ở màn đăng nhập shop (print-box.tsx, cạnh 10, góc 30°): hai mặt bên có vân lớp in,
- * nắp dày dán băng keo hổ phách, chữ M trên mặt phải. Ba nhóm: thân, nắp (bật mở định kỳ), hoa giấy (tung ra khi nắp mở). Màu và
- * chuyển động đặt ở theme.css `.logo-cube`. Một nguồn cho cả {@link Logo} (JSX) và {@link flyToCart} (chuỗi SVG).
+ * Hình khối hộp chữ M của Minibox, nguồn duy nhất cho logo ({@link Logo}, {@link flyToCart}), favicon ({@link cubeFaviconSvg}) và
+ * hộp in ở màn đăng nhập shop (print-box.tsx). Khối isometric cạnh 10, góc 30°, đỉnh trước của mặt trên ở gốc toạ độ; mỗi mục là
+ * danh sách điểm SVG (`points`), riêng `layers` là đường `d`.
  */
-const cubeParts: [part: string, shapes: [tag: "polygon" | "polyline" | "path" | "rect", face: string, geometry: Record<string, string>][]][] = [
+export const cubeGeometry = {
+  /** Khung nhìn bao trọn khối đậy nắp. */
+  viewBox: "-9.2 -11.6 18.4 22.2",
+  /** Mặt bên trái (sáng) và phải (tối) của thân. */
+  left: "-8.66,-5 0,0 0,10 -8.66,5",
+  right: "0,0 8.66,-5 8.66,5 0,10",
+  /** Vân lớp in ngang hai mặt bên. */
+  layers: "M-8.66 -2L0 3L8.66 -2M-8.66 0.5L0 5.5L8.66 0.5M-8.66 3L0 8L8.66 3",
+  /** Chữ M trên mặt phải. */
+  mark: "1.73,7.6 1.73,0.6 4.33,2.5 6.93,-2.4 6.93,4.6",
+  /** Miệng hộp (đáy tối) và mặt trong hai vách sau, lộ ra khi nắp mở. */
+  hollow: "0,-10 8.66,-5 0,0 -8.66,-5",
+  wallLeft: "-8.66,-5 0,-10 0,-6 -8.66,-1",
+  wallRight: "0,-10 8.66,-5 8.66,-1 0,-6",
+  /** Nắp dày 1.1: mép trái, mép phải, mặt trên, băng keo. */
+  lidLeft: "-8.66,-6.1 0,-1.1 0,0 -8.66,-5",
+  lidRight: "0,-1.1 8.66,-6.1 8.66,-5 0,0",
+  lidTop: "0,-11.1 8.66,-6.1 0,-1.1 -8.66,-6.1",
+  tape: "-4.33,-8.6 4.33,-3.6 4.33,-2.5",
+} as const;
+
+/**
+ * Khối logo theo nhóm: thân, lòng hộp (hiện khi nắp mở), hoa giấy (tung ra khi nắp mở), nắp (bật mở định kỳ). Màu và chuyển động
+ * đặt ở theme.css `.logo-cube`. Dùng cho cả JSX và chuỗi SVG.
+ */
+const cubeParts: [part: string, shapes: [tag: "polygon" | "polyline" | "path" | "rect", face: string, attributes: Record<string, string>][]][] = [
   [
     "body",
     [
-      ["polygon", "left", { points: "-8.66,-5 0,0 0,10 -8.66,5" }],
-      ["polygon", "right", { points: "0,0 8.66,-5 8.66,5 0,10" }],
-      ["path", "layers", { d: "M-8.66 -2L0 3L8.66 -2M-8.66 0.5L0 5.5L8.66 0.5M-8.66 3L0 8L8.66 3" }],
-      ["polyline", "mark", { points: "1.73,7.6 1.73,0.6 4.33,2.5 6.93,-2.4 6.93,4.6" }],
+      ["polygon", "left", { points: cubeGeometry.left }],
+      ["polygon", "right", { points: cubeGeometry.right }],
+      ["path", "layers", { d: cubeGeometry.layers }],
+      ["polyline", "mark", { points: cubeGeometry.mark }],
     ],
   ],
-  // Lòng hộp lộ ra khi nắp bật: đáy tối, hai vách sau (mặt trong), viền miệng bốn cạnh giữ khối có chiều sâu.
   [
     "inside",
     [
-      ["polygon", "hollow", { points: "0,-10 8.66,-5 0,0 -8.66,-5" }],
-      ["polygon", "wall-left", { points: "-8.66,-5 0,-10 0,-6 -8.66,-1" }],
-      ["polygon", "wall-right", { points: "0,-10 8.66,-5 8.66,-1 0,-6" }],
-      ["polygon", "rim", { points: "0,-10 8.66,-5 0,0 -8.66,-5" }],
+      ["polygon", "hollow", { points: cubeGeometry.hollow }],
+      ["polygon", "wall-left", { points: cubeGeometry.wallLeft }],
+      ["polygon", "wall-right", { points: cubeGeometry.wallRight }],
+      ["polygon", "rim", { points: cubeGeometry.hollow }],
     ],
   ],
   // Hoa giấy nằm sẵn trong miệng hộp (sau nắp), CSS bắn mỗi mảnh theo hướng riêng (:nth-child).
@@ -42,21 +66,50 @@ const cubeParts: [part: string, shapes: [tag: "polygon" | "polyline" | "path" | 
   [
     "lid",
     [
-      ["polygon", "lid-left", { points: "-8.66,-6.1 0,-1.1 0,0 -8.66,-5" }],
-      ["polygon", "lid-right", { points: "0,-1.1 8.66,-6.1 8.66,-5 0,0" }],
-      ["polygon", "lid-top", { points: "0,-11.1 8.66,-6.1 0,-1.1 -8.66,-6.1" }],
-      ["polyline", "tape", { points: "-4.33,-8.6 4.33,-3.6 4.33,-2.5" }],
+      ["polygon", "lid-left", { points: cubeGeometry.lidLeft }],
+      ["polygon", "lid-right", { points: cubeGeometry.lidRight }],
+      ["polygon", "lid-top", { points: cubeGeometry.lidTop }],
+      ["polyline", "tape", { points: cubeGeometry.tape }],
     ],
   ],
 ];
-const cubeViewBox = "-9.2 -11.6 18.4 22.2";
+const cubeViewBox = cubeGeometry.viewBox;
+
+/**
+ * Favicon Minibox (`app/icon.svg` của shop và admin): khối đậy nắp vẽ từ {@link cubeGeometry}, màu token chính đổi theo sáng/tối.
+ * File icon.svg là bản sinh ra; brand.test.tsx so khớp và `vitest -u` ghi lại khi đổi hình.
+ */
+export const cubeFaviconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${cubeGeometry.viewBox}">
+  <!-- Sinh từ cubeGeometry trong packages/ui/src/brand.tsx (#663); đổi hình ở đó rồi chạy vitest -u, không sửa tay. -->
+  <style>
+    .left { fill: oklch(0.38 0.08 165); }
+    .right { fill: oklch(0.3 0.065 165); }
+    .lid { fill: oklch(0.46 0.075 165); }
+    .ink { fill: none; stroke: oklch(0.97 0.015 160); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    .tape { fill: none; stroke: oklch(0.78 0.14 75); stroke-width: 1.4; }
+    @media (prefers-color-scheme: dark) {
+      .left { fill: oklch(0.72 0.1 160); }
+      .right { fill: oklch(0.6 0.09 160); }
+      .lid { fill: oklch(0.8 0.08 160); }
+      .ink { stroke: oklch(0.18 0.04 165); }
+    }
+  </style>
+  <polygon class="left" points="${cubeGeometry.left}"/>
+  <polygon class="right" points="${cubeGeometry.right}"/>
+  <polyline class="ink" points="${cubeGeometry.mark}"/>
+  <polygon class="right" points="${cubeGeometry.lidRight}"/>
+  <polygon class="left" points="${cubeGeometry.lidLeft}"/>
+  <polygon class="lid" points="${cubeGeometry.lidTop}"/>
+  <polyline class="tape" points="${cubeGeometry.tape}"/>
+</svg>
+`;
 
 /** Khối hộp chữ M dạng chuỗi SVG cho phần tử dựng ngoài React ({@link flyToCart}). */
 const cubeMarkup = `<svg viewBox="${cubeViewBox}">${cubeParts
   .map(
     ([part, shapes]) =>
       `<g data-part="${part}">${shapes
-        .map(([tag, face, geometry]) => `<${tag} data-face="${face}" ${Object.entries(geometry).map(([name, value]) => `${name}="${value}"`).join(" ")}/>`)
+        .map(([tag, face, attributes]) => `<${tag} data-face="${face}" ${Object.entries(attributes).map(([name, value]) => `${name}="${value}"`).join(" ")}/>`)
         .join("")}</g>`,
   )
   .join("")}</svg>`;
@@ -98,8 +151,8 @@ export const Logo = ({ withWordmark = true, title = "Minibox", className, tone =
         <svg viewBox={cubeViewBox}>
           {cubeParts.map(([part, shapes]) => (
             <g key={part} data-part={part}>
-              {shapes.map(([Tag, face, geometry]) => (
-                <Tag key={face} data-face={face} {...geometry} />
+              {shapes.map(([Tag, face, attributes]) => (
+                <Tag key={face} data-face={face} {...attributes} />
               ))}
             </g>
           ))}
@@ -147,7 +200,7 @@ export const flyToCart = async (source: Element) => {
   const outer = document.createElement("span");
   outer.className = "cart-fly";
   outer.setAttribute("aria-hidden", "true");
-  Object.assign(outer.style, { left: `${x0}px`, top: `${y0}px`, fontSize: `${size / 1.15}px` });
+  Object.assign(outer.style, { left: `${x0}px`, top: `${y0}px`, fontSize: `${size / 1.7}px` });
   outer.innerHTML = `<span><span class="logo-cube">${cubeMarkup}</span></span>`;
   document.body.append(outer);
 
