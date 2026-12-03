@@ -20,6 +20,9 @@ vi.mock("@/lib/i18n", async () => {
   };
 });
 
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => (name === "minibox_currency" ? { value: "USD" } : undefined) }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => "/" }));
+
 afterEach(() => {
   cleanup();
   state.storefront = null;
@@ -45,26 +48,43 @@ test("ac174_1 ac250_1 trang chủ: hộp danh mục và bộ sưu tập công kh
   expect(screen.getByRole("img", { name: STORE_TEXT["home.hero.image"] })).toBeTruthy();
 });
 
-test("ac250_3 khung: điều hướng chính 4 mục theo locale, footer có danh mục và ngôn ngữ", async () => {
+test("ac250_3 khung: header từ tablet 3 mục có Blog (logo thay Trang chủ, avatar thay Tài khoản), điều hướng dưới 5 mục theo locale, footer có danh mục và ngôn ngữ", async () => {
   state.storefront = storefront;
   state.signedIn = true;
   render(await Home({ locale: "en" }));
-  const [header] = screen.getAllByRole("navigation", { name: "Điều hướng chính" });
-  expect(within(header!).getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["/en", "/en#danh-muc", "/en#bo-suu-tap", "/en/tai-khoan"]);
-  expect(within(header!).getByRole("link", { name: "Trang chủ" }).getAttribute("aria-current")).toBe("page");
+  const [header, bottom] = screen.getAllByRole("navigation", { name: "Điều hướng chính" });
+  expect(within(header!).getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["/en#danh-muc", "/en#bo-suu-tap", "/en/blog"]);
+  expect(within(bottom!).getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["/en", "/en#danh-muc", "/en#bo-suu-tap", "/en/blog", "/en/tai-khoan"]);
+  expect(screen.getByRole("link", { name: "Minibox, về trang chủ" }).getAttribute("href")).toBe("/en");
+  expect(within(bottom!).getByRole("link", { name: "Trang chủ" }).getAttribute("aria-current")).toBe("page");
   expect(screen.getByRole("link", { name: "Giỏ hàng, 0 sản phẩm" }).getAttribute("href")).toBe("/en/gio-hang");
   const footer = screen.getByRole("contentinfo");
   expect(within(footer).getByRole("link", { name: "Đồ chơi" })).toBeTruthy();
+  expect(within(footer).getByRole("link", { name: "Điều khoản" }).getAttribute("href")).toBe("/en/dieu-khoan");
   const languages = within(footer).getByRole("navigation", { name: "Languages" });
   expect(within(languages).getByRole("link", { name: "Tiếng Việt" }).getAttribute("href")).toBe("/");
   expect(within(languages).getByRole("link", { name: "English" }).getAttribute("aria-current")).toBe("page");
 });
 
+test("ac250_3 header: ô tìm gửi tới trang tìm theo locale, nút giao diện, menu ngôn ngữ và tiền tệ theo cookie, avatar tài khoản", async () => {
+  state.storefront = storefront;
+  state.signedIn = true;
+  render(await Home({ locale: "en" }));
+  const search = screen.getByRole("search");
+  expect(search.getAttribute("action")).toBe("/en/tim-kiem");
+  expect(within(search).getByRole("searchbox", { name: "Tìm sản phẩm" }).getAttribute("name")).toBe("q");
+  expect(screen.getByRole("button", { name: "Tìm sản phẩm" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /^Giao diện: Theo hệ thống/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Ngôn ngữ và tiền tệ: English, USD" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Tài khoản, đã đăng nhập" })).toBeTruthy();
+});
+
 test("ac250_3 khách chưa đăng nhập: mục Tài khoản dẫn tới đăng nhập", async () => {
   state.storefront = storefront;
   render(await Home({ locale: "vi" }));
-  const [header] = screen.getAllByRole("navigation", { name: "Điều hướng chính" });
-  expect(within(header!).getByRole("link", { name: "Tài khoản" }).getAttribute("href")).toBe("/login");
+  const [, bottom] = screen.getAllByRole("navigation", { name: "Điều hướng chính" });
+  expect(within(bottom!).getByRole("link", { name: "Tài khoản" }).getAttribute("href")).toBe("/login");
+  expect(screen.getByRole("button", { name: "Tài khoản" })).toBeTruthy();
 });
 
 test("trang chủ khi catalog trống: trạng thái trống có một việc tiếp theo, không có nút xem danh mục", async () => {
