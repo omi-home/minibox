@@ -245,8 +245,9 @@
     --cube-ink: var(--color-primary-foreground);
     display: inline-block;
     flex-shrink: 0;
-    height: 1.2em;
-    margin-inline: 0.04em 0.08em;
+    /* Chữ M trên mặt phải cao xấp xỉ chữ "inibox" bên cạnh (#663). */
+    height: 1.7em;
+    margin-inline: 0.02em 0;
   }
   .logo-cube svg {
     display: block;
@@ -260,7 +261,7 @@
   .logo-cube [data-face="left"] { fill: var(--cube-face); }
   .logo-cube [data-face="right"] { fill: color-mix(in oklab, var(--cube-face) 74%, var(--color-black)); }
   .logo-cube [data-face="layers"] { fill: none; stroke: var(--cube-ink); stroke-opacity: 0.16; stroke-width: 0.35; }
-  .logo-cube [data-face="mark"] { fill: none; stroke: var(--cube-ink); stroke-width: 1.25; }
+  .logo-cube [data-face="mark"] { fill: none; stroke: var(--cube-ink); stroke-width: 1.5; }
   .logo-cube [data-face="lid-left"] { fill: color-mix(in oklab, var(--cube-face) 92%, var(--color-black)); }
   .logo-cube [data-face="lid-right"] { fill: color-mix(in oklab, var(--cube-face) 66%, var(--color-black)); }
   .logo-cube [data-face="lid-top"] { fill: color-mix(in oklab, var(--cube-face) 86%, var(--cube-ink)); }

@@ -15,7 +15,7 @@
   </style>
   <polygon class="left" points="-8.66,-5 0,0 0,10 -8.66,5"/>
   <polygon class="right" points="0,0 8.66,-5 8.66,5 0,10"/>
-  <polyline class="ink" stroke-width="1.6" points="2.25,6.1 2.25,1.7 4.33,3.1 6.41,-0.7 6.41,3.7"/>
+  <polyline class="ink" stroke-width="1.6" points="1.73,7.6 1.73,0.6 4.33,2.5 6.93,-2.4 6.93,4.6"/>
   <polygon class="right" points="0,-1.1 8.66,-6.1 8.66,-5 0,0"/>
   <polygon class="left" points="-8.66,-6.1 0,-1.1 0,0 -8.66,-5"/>
   <polygon class="lid" points="0,-11.1 8.66,-6.1 0,-1.1 -8.66,-6.1"/>

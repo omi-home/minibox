@@ -21,7 +21,7 @@ const cubeShapes: [tag: "polygon" | "polyline" | "path", face: string, geometry:
   ["polygon", "left", { points: "-8.66,-5 0,0 0,10 -8.66,5" }],
   ["polygon", "right", { points: "0,0 8.66,-5 8.66,5 0,10" }],
   ["path", "layers", { d: "M-8.66 -2L0 3L8.66 -2M-8.66 0.5L0 5.5L8.66 0.5M-8.66 3L0 8L8.66 3" }],
-  ["polyline", "mark", { points: "2.25,6.1 2.25,1.7 4.33,3.1 6.41,-0.7 6.41,3.7" }],
+  ["polyline", "mark", { points: "1.73,7.6 1.73,0.6 4.33,2.5 6.93,-2.4 6.93,4.6" }],
   ["polygon", "lid-left", { points: "-8.66,-6.1 0,-1.1 0,0 -8.66,-5" }],
   ["polygon", "lid-right", { points: "0,-1.1 8.66,-6.1 8.66,-5 0,0" }],
   ["polygon", "lid-top", { points: "0,-11.1 8.66,-6.1 0,-1.1 -8.66,-6.1" }],
@@ -40,7 +40,7 @@ export type LogoProps = {
   withWordmark?: boolean;
   /** Tên đọc cho trình đọc màn hình; mặc định "Minibox" (đổi khi logo là link, vd. "Về trang chủ Minibox"). */
   title?: string;
-  /** Class cho khung ngoài (cỡ chữ quyết định cỡ logo: khối cạnh 1.15em). Đổi màu khối bằng biến `--cube-face`, `--cube-ink`. */
+  /** Class cho khung ngoài (cỡ chữ quyết định cỡ logo: khối cao 1.7em). Đổi màu khối bằng biến `--cube-face`, `--cube-ink`. */
   className?: string;
   /** `inverse` khi đặt trên mảng thương hiệu xanh rừng (`bg-brand`): chữ sáng, khối đảo màu, ".vn" hổ phách. */
   tone?: "default" | "inverse";
@@ -60,7 +60,7 @@ export const Logo = ({ withWordmark = true, title = "Minibox", className, tone =
       role="img"
       aria-label={title}
       className={cx(
-        "inline-flex items-center gap-[0.08em]",
+        "inline-flex items-center gap-[0.03em]",
         inverse ? "text-brand-foreground [&_.logo-cube]:[--cube-face:var(--color-brand-foreground)] [&_.logo-cube]:[--cube-ink:var(--color-brand)]" : "text-foreground",
         className,
       )}

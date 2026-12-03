@@ -193,7 +193,7 @@ const Box3D = ({ progress, open, className }: Pick<PrintState, "progress" | "ope
       {done && (
         <polyline
           data-face="mark"
-          points={[onRight(0.26, 0.74), onRight(0.26, 0.3), onRight(0.5, 0.56), onRight(0.74, 0.3), onRight(0.74, 0.74)].join(" ")}
+          points={[onRight(0.2, 0.86), onRight(0.2, 0.16), onRight(0.5, 0.5), onRight(0.8, 0.16), onRight(0.8, 0.86)].join(" ")}
           fill="none"
           stroke="var(--color-primary-foreground)"
           strokeOpacity={0.85}
