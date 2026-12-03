@@ -34,6 +34,25 @@ test("ac250_2 trang sản phẩm: giá, nhãn có sẵn/có file, cảnh báo an
   await expect(page.getByRole("button", { name: "Thêm vào giỏ" }).first()).toBeEnabled();
 });
 
+test("ac250_2 sản phẩm hai thuộc tính (cỡ × màu): giá trị không còn biến thể mua được bị khoá; chọn màu chỉ có ở cỡ khác thì tự đổi cỡ", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${SHOP}/san-pham/khung-long-t-rex`);
+  const size = page.getByRole("radiogroup", { name: "Cỡ" });
+  const color = page.getByRole("radiogroup", { name: "Màu" });
+  await expect(size.getByRole("radio", { name: /^L/ })).toBeDisabled();
+  await expect(color.getByRole("radio", { name: /Vàng/ })).toBeDisabled();
+  await expect(size.getByRole("radio", { name: "S" })).toBeChecked();
+  await expect(color.getByRole("radio", { name: "Xanh lá" })).toBeChecked();
+  await color.getByRole("radio", { name: "Tím" }).click();
+  await expect(size.getByRole("radio", { name: "M" })).toBeChecked(); // chỉ có Tím-M
+  const header = page.locator("header", { has: page.getByRole("heading", { level: 1 }) });
+  await expect(header).toContainText("160.000");
+  await expect(header.getByText("In theo đơn")).toBeVisible();
+  await size.getByRole("radio", { name: "S" }).click();
+  await expect(color.getByRole("radio", { name: "Xanh lá" })).toBeChecked(); // S chỉ còn Xanh lá mua được
+  await expect(header).toContainText("120.000");
+});
+
 test("ac250_2 chọn USD ở header: giá kèm số quy đổi ghi rõ ước tính; slug cũ 308; bản en theo locale của trang", async ({ page, request }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(PRODUCT);

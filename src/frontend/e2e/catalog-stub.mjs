@@ -32,6 +32,18 @@ const lampText = {
   vi: { power: "Nguồn điện", usb: "Cổng USB", battery: "Pin sạc", solar: "Năng lượng mặt trời", description: "Đèn ngủ in gốm, ánh sáng vàng ấm.\nCao 18 cm." },
   en: { power: "Power source", usb: "USB port", battery: "Rechargeable battery", solar: "Solar", description: "Ceramic printed night lamp with warm light." },
 };
+// Trang sản phẩm hai thuộc tính "Khủng long T-Rex": cỡ S/M/L × màu xanh/tím/vàng; L chỉ có L-vàng chưa giá, vàng chỉ có thêm S-vàng
+// hết hàng → L và vàng bị khoá.
+const rexVariants = [
+  ["S", "green", 120000, "in_stock"],
+  ["M", "green", 150000, "in_stock"],
+  ["M", "purple", 160000, "made_to_order"],
+  ["L", "yellow", null, "made_to_order"],
+  ["S", "yellow", 110000, "out_of_stock"],
+].map(([size, color, price, label], index) => ({
+  id: id(31 + index), sku: `REX-${size}-${color}`.toUpperCase(), price, hasFile: true, label,
+  options: [{ code: "size", value: size }, { code: "color", value: color }],
+}));
 const subtree = { [toys]: [toys, dino], [dino]: [dino], [decor]: [decor] };
 
 const search = (params) => {
@@ -80,6 +92,19 @@ http
       body = { categories, attributes: [], flags: { inStock: count("inStock"), needsPrint: count("needsPrint"), hasFile: count("hasFile") } };
     } else if (redirect && redirect[1] === "category" && redirect[2] === "do-choi") body = { locale, slug: "do-choi-khop-noi" };
     else if (redirect && redirect[1] === "product" && redirect[2] === "den-ngu") body = { locale, slug: "den-ngu-gom" };
+    else if (url.pathname === "/products/khung-long-t-rex")
+      body = {
+        id: id(11), locale: "vi", name: names.vi.rex, description: null, slug: "khung-long-t-rex", seoTitle: null, seoDescription: null,
+        categoryId: dino, taxonIds: [winter], attributes: [],
+        options: [
+          { code: "size", label: "Cỡ", values: ["S", "M", "L"].map((code) => ({ code, label: code })) },
+          { code: "color", label: "Màu", values: [["green", "Xanh lá"], ["purple", "Tím"], ["yellow", "Vàng"]].map(([code, label]) => ({ code, label })) },
+        ],
+        variants: rexVariants.map(({ label, ...variant }) => variant),
+        media: [],
+        alternates: [{ locale: "vi", slug: "khung-long-t-rex" }],
+      };
+    else if (url.pathname === `/products/${id(11)}/safety`) body = { warning: null, usage: null, claims: [] };
     else if (url.pathname === "/products/den-ngu-gom" || url.pathname === "/products/ceramic-night-lamp") {
       const own = locale === "en" && url.pathname.endsWith("ceramic-night-lamp") ? "en" : "vi";
       const words = lampText[own];
@@ -94,7 +119,7 @@ http
     } else if (url.pathname === `/products/${id(13)}/safety`)
       body = { warning: "Không để trẻ dưới 3 tuổi chơi một mình.", usage: "Rút điện khi không dùng.", claims: [{ kind: "material", statement: "Men gốm không chì" }] };
     else if (url.pathname.startsWith("/variants/") && url.pathname.endsWith("/supply")) {
-      const variant = lampVariants.find((item) => item.id === url.pathname.split("/")[2]);
+      const variant = [...lampVariants, ...rexVariants].find((item) => item.id === url.pathname.split("/")[2]);
       if (variant) body = { supplyMethod: "stock_then_make", available: 1, fromStock: 1, toMake: 0, unavailable: 0, labels: [variant.label] };
     } else if (url.pathname === "/media") body = [];
     res.writeHead(body ? 200 : 404, { "content-type": "application/json" });

@@ -237,12 +237,13 @@ const PriceBlock = ({ locale, page, variant, currency, t, compact }: PriceBlockP
   );
 };
 
-/** Bộ chọn biến thể: mỗi thuộc tính một nhóm radio; giá trị không còn biến thể mua được bị khoá kèm chữ "hết". */
+/** Bộ chọn biến thể: mỗi thuộc tính một hàng chip (cỡ, màu…); giá trị không còn biến thể mua được bị khoá, gạch ngang, đọc kèm chữ "hết". */
 const OptionPicker = ({ page, selection, onChange, t }: { page: ProductPage; selection: Selection; onChange: (code: string, value: string) => void; t: Translate }) =>
   page.options.map((option) => (
     <RadioGroup
       key={option.code}
       label={option.label}
+      variant="chips"
       value={selection[option.code] ?? ""}
       onValueChange={(value) => onChange(option.code, value)}
       options={option.values.map((value) => {

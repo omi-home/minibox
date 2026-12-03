@@ -50,7 +50,7 @@ Tương phản khoá bằng `contrast.test.ts`, gồm cả chữ đặt trên c�
 |---|---|---|
 | Hành động | `Button` (`primary`, `secondary`, `ghost`, `danger`) | `loading` tự hiện `CubeLoader`, khoá bấm trùng; `asChild` cho link dạng nút |
 | Nhập chữ | `Input`, `Textarea` | nhãn ở trên; gợi ý và lỗi ở dưới, lỗi có icon |
-| Chọn trong ≤ 7 mục | `RadioGroup`, `Select` | |
+| Chọn trong ≤ 7 mục | `RadioGroup`, `Select` | Biến thể sản phẩm (cỡ, màu): `RadioGroup variant="chips"`, giá trị không mua được khoá + gạch ngang |
 | Chọn trong danh sách dài | `Combobox`, `MultiCombobox` | tìm không dấu |
 | Bật/tắt | `Switch` (hiệu lực ngay), `Checkbox` (xác nhận khi gửi form) | |
 | Số lượng | `QuantityInput` | |
