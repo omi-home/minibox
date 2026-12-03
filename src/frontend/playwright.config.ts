@@ -20,7 +20,7 @@ export const IDENTITY_FAKE = "http://127.0.0.1:3103";
 /** bff-admin (Go, src/backend) mà app admin gọi; dùng identity giả và stub localization. */
 export const BFF_ADMIN = "http://127.0.0.1:3104";
 
-/** Stub route công khai của catalog (e2e/catalog-stub.mjs) mà bff-shop gọi cho điều hướng và trang chủ. */
+/** Stub route công khai của catalog và `GET /media` của content (e2e/catalog-stub.mjs) mà bff-shop gọi. */
 export const CATALOG_STUB = "http://127.0.0.1:3106";
 
 /** bff-shop (Go) mà app shop gọi; cache chuỗi 1 ms để thấy ngay chuỗi vừa xuất bản qua admin (e2e không có RabbitMQ). */
@@ -94,6 +94,7 @@ export default defineConfig({
         IDENTITY_URL: IDENTITY_FAKE,
         LOCALIZATION_URL: LOCALIZATION_STUB,
         CATALOG_URL: CATALOG_STUB,
+        CONTENT_URL: CATALOG_STUB, // stub catalog trả luôn GET /media của content
         SHOP_SESSION_KEY: E2E_SHOP_SESSION_KEY,
         SHOP_ORIGIN: APPS.shop,
         SHOP_OAUTH_FAKE: "1",

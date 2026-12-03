@@ -15,6 +15,7 @@ import (
 
 	"minibox/bff/shop/internal/api"
 	"minibox/bff/shop/internal/clients/catalog"
+	"minibox/bff/shop/internal/clients/content"
 	"minibox/bff/shop/internal/clients/identity"
 	"minibox/bff/shop/internal/clients/localization"
 	"minibox/bff/shop/internal/integrations/messages"
@@ -140,13 +141,18 @@ func newHarness(t *testing.T, oauth api.OAuthConfig) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
+	contentClient, err := content.NewClientWithResponses(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
 	sealer, err := api.NewSealer(bytes.Repeat([]byte{9}, 32))
 	if err != nil {
 		t.Fatal(err)
 	}
 	clock := func() time.Time { return now }
-	handler, err := api.NewServer(api.Config{Identity: identityClient, Catalog: catalogClient, Messages: messages.NewCache(localizationClient, time.Minute, clock),
-		Sealer: sealer, Origin: origin, OAuth: oauth, Now: clock}).Handler()
+	handler, err := api.NewServer(api.Config{Identity: identityClient, Catalog: catalogClient, Content: contentClient, Localization: localizationClient,
+		Messages: messages.NewCache(localizationClient, time.Minute, clock),
+		Sealer:   sealer, Origin: origin, OAuth: oauth, Now: clock}).Handler()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -695,5 +701,84 @@ func Test_ac250_1_slug_cu_tra_slug_hien_hanh_khong_co_thi_404(t *testing.T) {
 	}
 	if recorder := harness.do(t, call{method: http.MethodGet, path: "/api/slug-redirects/tag/x"}); recorder.Code != http.StatusBadRequest {
 		t.Fatalf("loại sai: %d", recorder.Code)
+	}
+}
+
+func Test_ac250_2_trang_san_pham_gom_chi_tiet_bien_the_nhan_cung_cap_anh_va_canh_bao(t *testing.T) {
+	harness := newHarness(t, api.OAuthConfig{})
+	const (
+		product  = "019a0000-0000-7000-8000-00000000000a"
+		usb      = "019a0000-0000-7000-8000-0000000000a1"
+		battery  = "019a0000-0000-7000-8000-0000000000a2"
+		general  = "019a0000-0000-7000-8000-0000000000b1"
+		ofUSB    = "019a0000-0000-7000-8000-0000000000b2"
+		notReady = "019a0000-0000-7000-8000-0000000000b3"
+	)
+	harness.upstream.on("GET /products/night-lamp", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, map[string]any{"id": product, "locale": r.URL.Query().Get("locale"), "name": "Night lamp", "description": "<b>Ấm</b>",
+			"slug": "night-lamp", "seoTitle": nil, "seoDescription": nil, "categoryId": "019a0000-0000-7000-8000-000000000001", "taxonIds": []any{},
+			"attributes": []any{}, "alternates": []map[string]any{{"locale": "vi", "slug": "den-ngu"}},
+			"options": []map[string]any{{"code": "power-source", "label": "Power", "values": []map[string]any{{"code": "usb", "label": "USB"}, {"code": "battery", "label": "Battery"}}}},
+			"variants": []map[string]any{
+				{"id": usb, "sku": "L-USB", "options": []map[string]any{{"code": "power-source", "value": "usb"}}, "price": 150000, "hasFile": true},
+				{"id": battery, "sku": "L-BAT", "options": []map[string]any{{"code": "power-source", "value": "battery"}}, "price": nil, "hasFile": false}},
+			"media": []map[string]any{{"mediaId": general, "variantId": nil, "alt": "Đèn"}, {"mediaId": ofUSB, "variantId": usb, "alt": nil},
+				{"mediaId": notReady, "variantId": nil, "alt": "x"}}})
+	})
+	harness.upstream.on("GET /products/"+product+"/safety", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, 200, map[string]any{"warning": "Không cho trẻ dưới 3 tuổi", "usage": nil, "claims": []map[string]any{{"kind": "ce", "statement": "Đạt CE"}}})
+	})
+	supply := func(label string) http.HandlerFunc {
+		return func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, 200, map[string]any{"supplyMethod": "x", "available": 0, "fromStock": 0, "toMake": 0, "unavailable": 0, "labels": []string{label}})
+		}
+	}
+	harness.upstream.on("GET /variants/"+usb+"/supply", supply("in_stock"))
+	harness.upstream.on("GET /variants/"+battery+"/supply", supply("made_to_order"))
+	harness.upstream.on("GET /media", func(w http.ResponseWriter, _ *http.Request) {
+		rendition := func(width int, hash string) map[string]any {
+			return map[string]any{"width": width, "height": width, "format": "webp", "path": "/media/" + hash + ".webp", "size": 10}
+		}
+		writeJSON(w, 200, []map[string]any{
+			{"id": ofUSB, "width": 800, "height": 800, "renditions": []any{rendition(480, "b"), rendition(800, "c")}},
+			{"id": general, "width": 1200, "height": 900, "renditions": []any{rendition(1200, "a")}}})
+	})
+	page := decode[map[string]any](t, harness.do(t, call{method: http.MethodGet, path: "/api/products/night-lamp?locale=en"}))
+	if page["locale"] != "en" || page["name"] != "Night lamp" || page["description"] != "<b>Ấm</b>" || page["slug"] != "night-lamp" {
+		t.Fatalf("chi tiết %v", page)
+	}
+	images, _ := json.Marshal(page["images"])
+	if string(images) != `[{"alt":"Đèn","height":900,"renditions":[{"format":"webp","path":"/media/a.webp","width":1200}],"variantId":null,"width":1200},`+
+		`{"alt":null,"height":800,"renditions":[{"format":"webp","path":"/media/b.webp","width":480},{"format":"webp","path":"/media/c.webp","width":800}],"variantId":"`+usb+`","width":800}]` {
+		t.Fatalf("ảnh (theo thứ tự bộ ảnh, bỏ ảnh chưa xử lý xong): %s", images)
+	}
+	variants, _ := json.Marshal(page["variants"])
+	if string(variants) != `[{"hasFile":true,"id":"`+usb+`","labels":["in_stock"],"options":{"power-source":"usb"},"price":150000,"sku":"L-USB"},`+
+		`{"hasFile":false,"id":"`+battery+`","labels":["made_to_order"],"options":{"power-source":"battery"},"price":null,"sku":"L-BAT"}]` {
+		t.Fatalf("biến thể %s", variants)
+	}
+	safety, _ := json.Marshal(page["safety"])
+	options, _ := json.Marshal(page["options"])
+	if string(safety) != `{"claims":[{"kind":"ce","statement":"Đạt CE"}],"usage":null,"warning":"Không cho trẻ dưới 3 tuổi"}` ||
+		string(options) != `[{"code":"power-source","label":"Power","values":[{"code":"usb","label":"USB"},{"code":"battery","label":"Battery"}]}]` {
+		t.Fatalf("an toàn %s, thuộc tính %s", safety, options)
+	}
+	if query := harness.upstream.last("/media").query; query != "ids="+general+"&ids="+ofUSB+"&ids="+notReady {
+		t.Fatalf("hỏi ảnh %s", query)
+	}
+	if recorder := harness.do(t, call{method: http.MethodGet, path: "/api/products/khong-co"}); recorder.Code != http.StatusNotFound {
+		t.Fatalf("không có sản phẩm: %d", recorder.Code)
+	}
+}
+
+func Test_ac250_2_tien_te_kem_ty_gia_tu_localization(t *testing.T) {
+	harness := newHarness(t, api.OAuthConfig{})
+	harness.upstream.on("GET /currencies", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, 200, []map[string]any{{"code": "VND", "name": "Đồng", "symbol": "₫", "minorUnit": 0, "vndPerUnit": 1, "rateEffectiveAt": nil},
+			{"code": "USD", "name": "Dollar", "symbol": "$", "minorUnit": 2, "vndPerUnit": 25400.5, "rateEffectiveAt": "2026-12-01T00:00:00Z"}})
+	})
+	currencies, _ := json.Marshal(decode[[]map[string]any](t, harness.do(t, call{method: http.MethodGet, path: "/api/currencies"})))
+	if string(currencies) != `[{"code":"VND","minorUnit":0,"name":"Đồng","symbol":"₫","vndPerUnit":1},{"code":"USD","minorUnit":2,"name":"Dollar","symbol":"$","vndPerUnit":25400.5}]` {
+		t.Fatalf("tiền tệ %s", currencies)
 	}
 }

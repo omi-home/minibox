@@ -133,6 +133,44 @@ paths:
                 $ref: "#/components/schemas/SearchResults"
         default:
           $ref: "#/components/responses/Problem"
+  /api/products/{slug}:
+    get:
+      operationId: getProductPage
+      tags: [Storefront]
+      summary: Trang sản phẩm published theo slug hiện hành ở locale của trang (công khai) — chi tiết, thuộc tính tạo biến thể, biến thể kèm giá và nhãn cung cấp, ảnh công khai, cảnh báo an toàn; 404 nếu không có.
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 200
+        - $ref: "#/components/parameters/PageLocale"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductPage"
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/currencies:
+    get:
+      operationId: listCurrencies
+      tags: [Storefront]
+      summary: Tiền tệ hiển thị đang bật kèm tỷ giá hiện hành, để shop hiện giá quy đổi ước tính (công khai; giao dịch luôn VND).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Currency"
+        default:
+          $ref: "#/components/responses/Problem"
   /api/slug-redirects/{kind}/{slug}:
     get:
       operationId: resolveSlugRedirect
@@ -540,6 +578,166 @@ components:
         count:
           type: integer
           format: int32
+    ProductPage:
+      type: object
+      required: [id, locale, name, description, slug, categoryId, taxonIds, options, variants, images, safety, alternates]
+      properties:
+        id:
+          type: string
+        locale:
+          description: Locale của bản dịch đang hiện; khác locale của trang là fallback (trang đặt noindex).
+          type: string
+        name:
+          type: string
+        description:
+          description: Nguyên văn, shop hiển thị dạng text (escape).
+          type: [string, "null"]
+        slug:
+          description: Slug hiện hành theo locale; khác slug trong URL thì shop chuyển về slug này.
+          type: string
+        categoryId:
+          type: string
+        taxonIds:
+          type: array
+          items:
+            type: string
+        options:
+          description: Thuộc tính tạo biến thể theo thứ tự, nhãn theo locale.
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductOption"
+        variants:
+          description: Biến thể đang bán.
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductVariant"
+        images:
+          description: Ảnh công khai đã xử lý xong theo thứ tự bộ ảnh.
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductImage"
+        safety:
+          $ref: "#/components/schemas/ProductSafety"
+        alternates:
+          description: Slug ở mọi locale có bản dịch.
+          type: array
+          items:
+            $ref: "#/components/schemas/LocaleSlug"
+    ProductOption:
+      type: object
+      required: [code, label, values]
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        values:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductOptionValue"
+    ProductOptionValue:
+      type: object
+      required: [code, label]
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    ProductVariant:
+      type: object
+      required: [id, sku, options, price, hasFile, labels]
+      properties:
+        id:
+          type: string
+        sku:
+          type: string
+        options:
+          description: Mã thuộc tính → mã giá trị của biến thể.
+          type: object
+          additionalProperties:
+            type: string
+        price:
+          description: Giá VND; null = chưa có giá (không mua được).
+          type: [integer, "null"]
+          format: int64
+        hasFile:
+          description: Có file in 3D.
+          type: boolean
+        labels:
+          description: Nhãn cung cấp với số lượng 1 (in_stock, made_to_order, out_of_stock).
+          type: array
+          items:
+            type: string
+    ProductImage:
+      type: object
+      required: [variantId, alt, width, height, renditions]
+      properties:
+        variantId:
+          description: Biến thể gắn ảnh; null = ảnh chung.
+          type: [string, "null"]
+        alt:
+          type: [string, "null"]
+        width:
+          type: integer
+          format: int32
+        height:
+          type: integer
+          format: int32
+        renditions:
+          description: Các bản theo chiều rộng tăng dần.
+          type: array
+          items:
+            $ref: "#/components/schemas/ImageRendition"
+    ImageRendition:
+      type: object
+      required: [width, format, path]
+      properties:
+        width:
+          type: integer
+          format: int32
+        format:
+          description: avif, webp hoặc jpeg.
+          type: string
+        path:
+          description: /media/{sha256}.{đuôi} (Caddy phục vụ).
+          type: string
+    ProductSafety:
+      type: object
+      required: [warning, usage, claims]
+      properties:
+        warning:
+          type: [string, "null"]
+        usage:
+          type: [string, "null"]
+        claims:
+          type: array
+          items:
+            $ref: "#/components/schemas/SafetyClaim"
+    SafetyClaim:
+      type: object
+      required: [kind, statement]
+      properties:
+        kind:
+          type: string
+        statement:
+          type: string
+    Currency:
+      type: object
+      required: [code, name, symbol, minorUnit, vndPerUnit]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        symbol:
+          type: string
+        minorUnit:
+          type: integer
+          format: int32
+        vndPerUnit:
+          description: Số đồng cho 1 đơn vị; null = chưa có tỷ giá (không quy đổi).
+          type: [number, "null"]
+          format: double
     LocaleSlug:
       type: object
       required: [locale, slug]
