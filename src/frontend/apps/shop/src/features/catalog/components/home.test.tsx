@@ -4,7 +4,17 @@ import type { Storefront } from "@/lib/bff";
 import { STORE_TEXT } from "@/lib/store-copy";
 import { Home } from "./home";
 
-const state = vi.hoisted(() => ({ storefront: null as Storefront | null, signedIn: false }));
+const state = vi.hoisted(() => ({
+  storefront: null as Storefront | null,
+  signedIn: false,
+  business: { license: "XXX" } as { license: string; ministryNotice?: { badge: { src: string; width: number; height: number }; url: string } },
+}));
+
+vi.mock("@/config/business", () => ({
+  get BUSINESS() {
+    return state.business;
+  },
+}));
 
 vi.mock("@/lib/bff", () => ({
   currentStorefront: async () => state.storefront,
@@ -27,6 +37,7 @@ afterEach(() => {
   cleanup();
   state.storefront = null;
   state.signedIn = false;
+  state.business = { license: "XXX" };
 });
 
 const taxon = (id: string, name: string) => ({ id, locale: "vi", name, description: null, slug: id });
@@ -67,6 +78,8 @@ test("ac250_3 khung: header từ tablet 3 mục có Blog (logo thay Trang chủ,
       .map((item) => item.getAttribute("title"));
   expect(partners("Thanh toán")).toEqual(["Chuyển khoản VietQR", "Thanh toán khi nhận hàng (COD)"]);
   expect(partners("Vận chuyển")).toEqual(["Giao Hàng Nhanh", "Giao Hàng Tiết Kiệm"]);
+  expect(within(footer).getByText("Đã thông báo Bộ Công Thương")).toBeTruthy();
+  expect(within(footer).getByText("Giấy phép kinh doanh số XXX")).toBeTruthy();
   const languages = within(footer).getByRole("navigation", { name: "Languages" });
   expect(within(languages).getByRole("link", { name: "Tiếng Việt" }).getAttribute("href")).toBe("/");
   expect(within(languages).getByRole("link", { name: "English" }).getAttribute("aria-current")).toBe("page");
@@ -106,4 +119,14 @@ test("trang chủ khi catalog lỗi: báo lỗi kèm tải lại, khung vẫn d�
   expect(screen.getByRole("alert").textContent).toContain(STORE_TEXT["home.error.title"]);
   expect(screen.getByRole("link", { name: "Tải lại trang" }).getAttribute("href")).toBe("/");
   expect(screen.getByRole("navigation", { name: "Ngôn ngữ" })).toBeTruthy();
+});
+
+test("footer: có hồ sơ Bộ Công Thương thì hiện biểu tượng được cấp, link tới hồ sơ; hiện số giấy phép", async () => {
+  state.storefront = storefront;
+  state.business = { license: "41A8012345", ministryNotice: { badge: { src: "/brand/bct.png", width: 300, height: 114 }, url: "https://online.gov.vn/Home/WebDetails/1" } };
+  render(await Home({ locale: "vi" }));
+  const footer = screen.getByRole("contentinfo");
+  const badge = within(footer).getByRole("img", { name: "Đã thông báo Bộ Công Thương" });
+  expect(badge.closest("a")?.getAttribute("href")).toBe("https://online.gov.vn/Home/WebDetails/1");
+  expect(within(footer).getByText("Giấy phép kinh doanh số 41A8012345")).toBeTruthy();
 });

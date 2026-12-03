@@ -45,6 +45,8 @@ export const STORE_TEXT = {
   "shell.payment.cod": "Thanh toán khi nhận hàng (COD)",
   "shell.shipping": "Vận chuyển",
   "shell.footer.tagline": "Đồ in 3D trong những chiếc hộp nhỏ.",
+  "shell.legal.notified": "Đã thông báo Bộ Công Thương",
+  "shell.legal.license": "Giấy phép kinh doanh số {number}",
   "shell.footer.links": "Liên kết cửa hàng",
   "home.title": "Chào mừng đến Minibox",
   "home.tagline": "Đồ in 3D theo yêu cầu",

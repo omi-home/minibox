@@ -1,9 +1,10 @@
-import { CubeIcon, HandCoinsIcon, HouseIcon, NewspaperIcon, SquaresFourIcon, UserIcon } from "@phosphor-icons/react/ssr";
+import { CubeIcon, HandCoinsIcon, HouseIcon, NewspaperIcon, SealCheckIcon, SquaresFourIcon, UserIcon } from "@phosphor-icons/react/ssr";
 import { Logo } from "@minibox/ui";
 import { cookies } from "next/headers";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BUSINESS } from "@/config/business";
 import { currentSession, currentStorefront } from "@/lib/bff";
 import { getTranslator, locales as enabledLocales } from "@/lib/i18n";
 import { CURRENCY_COOKIE, currencyOf, THEME_COOKIE, themeOf } from "@/lib/preferences";
@@ -39,6 +40,9 @@ const CARRIERS: Partner[] = [
   { name: "GHN", label: "Giao Hàng Nhanh", logo: { src: "/brand/partners/ghn.png", width: 1120, height: 320 } },
   { name: "GHTK", label: "Giao Hàng Tiết Kiệm", logo: { src: "/brand/partners/ghtk.svg", width: 190, height: 49 } },
 ];
+
+const legalBadge =
+  "chamfer-sm inline-flex items-center gap-1.5 rounded-sm border border-border bg-surface px-2 py-1 font-medium text-foreground [&_svg]:size-4 [&_svg]:text-info";
 
 const footerHeading = "font-display text-xs font-semibold tracking-wide text-foreground uppercase";
 
@@ -87,6 +91,29 @@ export const StoreShell = async ({ locale, current, children }: { locale: string
       <div className="col-span-2 flex flex-col gap-3 sm:col-span-4 lg:col-span-1">
         <Logo className="text-sm" title="Minibox" />
         <p className="max-w-xs leading-relaxed">{t("shell.footer.tagline")}</p>
+        <ul className="flex flex-col gap-1.5">
+          <li>
+            {BUSINESS.ministryNotice ? (
+              <a href={BUSINESS.ministryNotice.url} target="_blank" rel="noopener noreferrer" className="inline-flex">
+                <Image
+                  src={BUSINESS.ministryNotice.badge.src}
+                  alt={t("shell.legal.notified")}
+                  width={BUSINESS.ministryNotice.badge.width}
+                  height={BUSINESS.ministryNotice.badge.height}
+                  sizes="128px"
+                  className="h-10 w-auto"
+                />
+              </a>
+            ) : (
+              // ponytail: nhãn chữ giữ chỗ tới khi online.gov.vn cấp biểu tượng (xem config/business.ts).
+              <span className={legalBadge}>
+                <SealCheckIcon aria-hidden weight="fill" />
+                {t("shell.legal.notified")}
+              </span>
+            )}
+          </li>
+          <li>{t("shell.legal.license", { number: BUSINESS.license })}</li>
+        </ul>
       </div>
       {columns.length > 0 && (
         <nav aria-label={t("shell.footer.links")} className="contents">
