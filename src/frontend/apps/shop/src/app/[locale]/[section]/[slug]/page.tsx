@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { isProductSection, ProductPage, productMetadata } from "@/features/catalog/components/product-page";
 import { TaxonPage, taxonMetadata } from "@/features/catalog/components/taxon-page";
 import { pageLocale } from "@/lib/i18n";
 
@@ -24,19 +25,25 @@ const route = async ({ params }: Props) => {
 };
 
 /**
- * Metadata trang danh mục/bộ sưu tập theo locale.
+ * Metadata trang danh mục/bộ sưu tập/sản phẩm theo locale.
  *
  * @param props - `params` gồm locale, tiền tố mục theo locale và slug.
  * @returns Metadata.
  */
-export const generateMetadata = async (props: Props): Promise<Metadata> => taxonMetadata(await route(props));
+export const generateMetadata = async (props: Props): Promise<Metadata> => {
+  const target = await route(props);
+  return (await isProductSection(target.locale, target.section)) ? productMetadata(target) : taxonMetadata(target);
+};
 
 /**
- * Trang danh mục/bộ sưu tập của locale khác `vi` ở `/<locale>/<tiền tố mục>/<slug>`.
+ * Trang danh mục/bộ sưu tập/sản phẩm của locale khác `vi` ở `/<locale>/<tiền tố mục>/<slug>`.
  *
  * @param props - `params` gồm locale, tiền tố mục và slug.
- * @returns Trang danh sách.
+ * @returns Trang danh sách hoặc trang sản phẩm.
  */
-const LocaleTaxonPage = async (props: Props) => <TaxonPage {...await route(props)} />;
+const LocaleTaxonPage = async (props: Props) => {
+  const target = await route(props);
+  return (await isProductSection(target.locale, target.section)) ? <ProductPage {...target} /> : <TaxonPage {...target} />;
+};
 
 export default LocaleTaxonPage;

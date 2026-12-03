@@ -4,7 +4,7 @@ import { AccountMenu, type BottomNavItem, HeaderSearch, RegionMenu, ShopShell, t
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
-import { applyTheme, CURRENCIES, CURRENCY_COOKIE, currencyOf, FLAGS, LOCALE_COOKIE, remember, THEME_COOKIE, themeOf } from "@/lib/preferences";
+import { applyTheme, chooseCurrency, CURRENCIES, CURRENCY_COOKIE, cookieValue, currencyOf, FLAGS, LOCALE_COOKIE, remember, subscribeCurrency, THEME_COOKIE, themeOf } from "@/lib/preferences";
 import { localePath } from "@/lib/seo";
 import type { StoreTextKey } from "@/lib/store-copy";
 
@@ -29,9 +29,6 @@ export type ShopFrameProps = {
 /** Cookie chỉ đổi qua chính khung này (ghi kèm setState) nên không cần lắng nghe. */
 const subscribeNothing = () => () => {};
 
-/** Giá trị cookie `name` ở trình duyệt. */
-const cookieValue = (name: string) => document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`))?.[1];
-
 /**
  * Cầu client cho `ShopShell`: gắn `next/link`, ô tìm, nút giao diện, menu ngôn ngữ và tiền tệ (từ laptop) và menu tài khoản dạng
  * avatar (mọi cỡ; dưới laptop đây là chỗ đổi giao diện, ngôn ngữ, tiền tệ). Đổi ngôn ngữ chuyển sang cùng trang dưới tiền tố
@@ -40,18 +37,16 @@ const cookieValue = (name: string) => document.cookie.match(new RegExp(`(?:^|; )
  *
  * @param props - {@link ShopFrameProps}.
  * @returns Khung trang shop.
- * @remarks ponytail: ô tìm gửi tới `/tim-kiem?q=` chưa có trang kết quả; tiền tệ mới chỉ ghi cookie (chưa có giá quy đổi).
+ * @remarks ponytail: ô tìm gửi tới `/tim-kiem?q=` chưa có trang kết quả; tiền tệ ghi cookie, giá quy đổi mới có ở trang sản phẩm.
  */
 export const ShopFrame = ({ locale, locales, nav, headerNav, text, footer, children }: ShopFrameProps) => {
   const router = useRouter();
   const pathname = usePathname();
   // HTML dựng chung cho mọi khách (server: theo hệ thống, VND); trình duyệt đọc cookie khi hydrate, lựa chọn mới ghi đè.
   const savedTheme = useSyncExternalStore(subscribeNothing, () => themeOf(cookieValue(THEME_COOKIE)), () => "system" as ThemeMode);
-  const savedCurrency = useSyncExternalStore(subscribeNothing, () => currencyOf(cookieValue(CURRENCY_COOKIE)), () => "VND");
+  const currency = useSyncExternalStore(subscribeCurrency, () => currencyOf(cookieValue(CURRENCY_COOKIE)), () => "VND");
   const [chosenTheme, setTheme] = useState<ThemeMode>();
-  const [chosenCurrency, setCurrency] = useState<string>();
   const theme = chosenTheme ?? savedTheme;
-  const currency = chosenCurrency ?? savedCurrency;
   const [signedIn, setSignedIn] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
@@ -76,15 +71,11 @@ export const ShopFrame = ({ locale, locales, nav, headerNav, text, footer, child
     remember(LOCALE_COOKIE, code);
     router.push(localePath(code, bare) + window.location.search);
   };
-  const changeCurrency = (code: string) => {
-    setCurrency(code);
-    remember(CURRENCY_COOKIE, code);
-  };
   const localeChoice = { value: locale, options: locales.map((l) => ({ code: l.code, label: l.name, flag: FLAGS[l.code] })), onChange: changeLocale };
   const currencyChoice = {
     value: currency,
     options: CURRENCIES.map((c) => ({ value: c.value, label: t(`shell.currency.${c.value}`), hint: c.hint })),
-    onChange: changeCurrency,
+    onChange: chooseCurrency,
   };
   const logout = async () => {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);

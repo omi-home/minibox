@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { isProductSection, ProductPage, productMetadata } from "@/features/catalog/components/product-page";
 import { TaxonPage, taxonMetadata } from "@/features/catalog/components/taxon-page";
 import { locales } from "@/lib/i18n";
 
@@ -26,19 +27,25 @@ const route = async ({ params }: Props) => {
 };
 
 /**
- * Metadata trang danh mục/bộ sưu tập tiếng Việt.
+ * Metadata trang danh mục/bộ sưu tập/sản phẩm tiếng Việt.
  *
- * @param props - `params.locale` là tiền tố mục (`danh-muc`, `bo-suu-tap`), `params.section` là slug.
+ * @param props - `params.locale` là tiền tố mục (`danh-muc`, `bo-suu-tap`, `san-pham`), `params.section` là slug.
  * @returns Metadata.
  */
-export const generateMetadata = async (props: Props): Promise<Metadata> => taxonMetadata(await route(props));
+export const generateMetadata = async (props: Props): Promise<Metadata> => {
+  const target = await route(props);
+  return (await isProductSection(target.locale, target.section)) ? productMetadata(target) : taxonMetadata(target);
+};
 
 /**
- * Trang danh mục/bộ sưu tập tiếng Việt ở `/<tiền tố mục>/<slug>`.
+ * Trang danh mục/bộ sưu tập/sản phẩm tiếng Việt ở `/<tiền tố mục>/<slug>` (tiền tố `route.product` là trang sản phẩm).
  *
  * @param props - `params.locale` là tiền tố mục, `params.section` là slug.
- * @returns Trang danh sách.
+ * @returns Trang danh sách hoặc trang sản phẩm.
  */
-const Page = async (props: Props) => <TaxonPage {...await route(props)} />;
+const Page = async (props: Props) => {
+  const target = await route(props);
+  return (await isProductSection(target.locale, target.section)) ? <ProductPage {...target} /> : <TaxonPage {...target} />;
+};
 
 export default Page;

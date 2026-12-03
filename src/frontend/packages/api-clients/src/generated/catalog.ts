@@ -1426,6 +1426,18 @@ export interface components {
             source: components["schemas"]["FileSourceDto"];
             license: components["schemas"]["SaleLicenseDto"];
         };
+        PublicOptionView: {
+            code: string;
+            /** @description Nhãn theo chuỗi fallback; thiếu hết thì là mã. */
+            label: string;
+            /** @description Giá trị cho phép theo thứ tự. */
+            values: components["schemas"]["PublicOptionValueView"][];
+        };
+        PublicOptionValueView: {
+            code: string;
+            /** @description Nhãn theo chuỗi fallback; thiếu hết thì là mã. */
+            label: string;
+        };
         PublicVariantView: {
             /** Format: uuid */
             id: string;
@@ -1436,6 +1448,8 @@ export interface components {
              * @description Giá bán hiện hành (VND); null = chưa đặt giá.
              */
             price: number | null;
+            /** @description Có file in 3D gắn với biến thể hoặc cả sản phẩm (nhãn "có file"). */
+            hasFile: boolean;
         };
         PublicMediaView: {
             /** Format: uuid */
@@ -1468,6 +1482,8 @@ export interface components {
             categoryId: string;
             taxonIds: string[];
             attributes: components["schemas"]["ProductAttributeDto"][];
+            /** @description Thuộc tính tạo biến thể của nhóm theo thứ tự, nhãn theo chuỗi fallback của locale (cho bộ chọn biến thể). */
+            options: components["schemas"]["PublicOptionView"][];
             /** @description Biến thể đang hoạt động. */
             variants: components["schemas"]["PublicVariantView"][];
             media: components["schemas"]["PublicMediaView"][];
