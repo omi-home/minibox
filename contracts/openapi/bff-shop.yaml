@@ -13,6 +13,7 @@ tags:
   - name: Session
   - name: UI
   - name: OAuth
+  - name: Storefront
 paths:
   /api/session:
     get:
@@ -47,6 +48,27 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Ui"
+        default:
+          $ref: "#/components/responses/Problem"
+  /api/storefront:
+    get:
+      operationId: getStorefront
+      tags: [Storefront]
+      summary: Danh mục và bộ sưu tập đang hoạt động theo locale của trang, cho điều hướng và trang chủ shop (công khai).
+      parameters:
+        - name: locale
+          in: query
+          description: Tiền tố `/<locale>/` trên URL của trang như `/api/ui`; bỏ trống là trang `vi` ở gốc.
+          schema:
+            type: string
+            maxLength: 35
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Storefront"
         default:
           $ref: "#/components/responses/Problem"
   /api/auth/register:
@@ -326,6 +348,44 @@ components:
           oneOf:
             - $ref: "#/components/schemas/SocialProvider"
             - type: "null"
+    Storefront:
+      type: object
+      required: [categories, collections]
+      properties:
+        categories:
+          description: Cây danh mục theo thứ tự hiển thị của catalog.
+          type: array
+          items:
+            $ref: "#/components/schemas/StorefrontCategory"
+        collections:
+          type: array
+          items:
+            $ref: "#/components/schemas/StorefrontTaxon"
+    StorefrontTaxon:
+      type: object
+      required: [id, locale, name, description, slug]
+      properties:
+        id:
+          type: string
+        locale:
+          description: Locale của bản dịch đang hiển thị; khác locale của trang là fallback.
+          type: string
+        name:
+          type: string
+        description:
+          type: [string, "null"]
+        slug:
+          type: string
+    StorefrontCategory:
+      allOf:
+        - $ref: "#/components/schemas/StorefrontTaxon"
+        - type: object
+          required: [children]
+          properties:
+            children:
+              type: array
+              items:
+                $ref: "#/components/schemas/StorefrontCategory"
     LocaleOption:
       type: object
       required: [code, name]

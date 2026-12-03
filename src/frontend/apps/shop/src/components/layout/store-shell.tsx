@@ -1,0 +1,89 @@
+import { CubeIcon, HouseIcon, SquaresFourIcon, UserIcon } from "@phosphor-icons/react/ssr";
+import { Logo, ShopShell } from "@minibox/ui";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { currentSession, currentStorefront } from "@/lib/bff";
+import { getTranslator, locales as enabledLocales } from "@/lib/i18n";
+import { localePath } from "@/lib/seo";
+
+/** Mục điều hướng chính của shop; `account` đổi đích theo phiên. */
+export type StoreSection = "home" | "categories" | "collections" | "account";
+
+/** Số danh mục/bộ sưu tập tối đa liệt kê ở footer. */
+const FOOTER_LINKS = 6;
+
+const footerLink = "inline-flex min-h-11 items-center rounded-box text-foreground underline-offset-4 hover:underline sm:min-h-0 sm:py-1";
+
+/**
+ * Khung trang cửa hàng cho khách: `ShopShell` của design system với chuỗi theo locale, 4 mục điều hướng (header từ tablet, điều
+ * hướng dưới trên mobile), footer gồm danh mục, bộ sưu tập và chuyển ngôn ngữ.
+ *
+ * @param props - `locale` của trang; `current` là mục điều hướng đang mở; `children` là nội dung trang.
+ * @returns Khung trang.
+ * @remarks ponytail: Danh mục/Bộ sưu tập trỏ về khối tương ứng ở trang chủ và giỏ chưa có số; đổi sang trang riêng và số giỏ thật
+ * khi có trang danh mục và giỏ hàng.
+ */
+export const StoreShell = async ({ locale, current, children }: { locale: string; current?: StoreSection; children: ReactNode }) => {
+  const [t, session, storefront, locales] = await Promise.all([getTranslator(locale), currentSession(), currentStorefront(locale), enabledLocales()]);
+  const path = (href: string) => localePath(locale, href);
+  const nav = [
+    { section: "home", href: path("/"), label: t("shell.nav.home"), icon: <HouseIcon /> },
+    { section: "categories", href: `${path("/")}#danh-muc`, label: t("shell.nav.categories"), icon: <SquaresFourIcon /> },
+    { section: "collections", href: `${path("/")}#bo-suu-tap`, label: t("shell.nav.collections"), icon: <CubeIcon /> },
+    { section: "account", href: path(session.status === "signed_in" ? "/tai-khoan" : "/login"), label: t("shell.nav.account"), icon: <UserIcon /> },
+  ].map(({ section, ...item }) => ({ ...item, current: section === current }));
+  const columns = [
+    { title: t("shell.nav.categories"), links: (storefront?.categories ?? []).map((c) => ({ href: `${path("/")}#danh-muc`, label: c.name, id: c.id })) },
+    { title: t("shell.nav.collections"), links: (storefront?.collections ?? []).map((c) => ({ href: `${path("/")}#bo-suu-tap`, label: c.name, id: c.id })) },
+  ].filter((column) => column.links.length > 0);
+  const footer = (
+    <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="flex flex-col gap-3">
+        <Logo className="text-base" title="Minibox" />
+        <p className="max-w-xs">{t("shell.footer.tagline")}</p>
+      </div>
+      {columns.length > 0 && (
+        <nav aria-label={t("shell.footer.links")} className="contents">
+          {columns.map((column) => (
+            <div key={column.title} className="flex flex-col gap-2">
+              <h2 className="font-display text-sm font-semibold text-foreground">{column.title}</h2>
+              <ul className="flex flex-col">
+                {column.links.slice(0, FOOTER_LINKS).map((link) => (
+                  <li key={link.id}>
+                    <Link href={link.href} className={footerLink}>
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
+      )}
+      <nav aria-label={t("home.languages")} className="flex flex-col gap-2">
+        <h2 className="font-display text-sm font-semibold text-foreground">{t("home.languages")}</h2>
+        <ul className="flex flex-wrap gap-x-4 sm:flex-col">
+          {locales.map((l) => (
+            <li key={l.code}>
+              <Link href={localePath(l.code, "/")} hrefLang={l.code} lang={l.code} aria-current={l.code === locale ? "page" : undefined} className={footerLink}>
+                {l.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </div>
+  );
+  return (
+    <ShopShell
+      nav={nav}
+      link={Link}
+      homeHref={path("/")}
+      cartHref={path("/gio-hang")}
+      labels={{ skip: t("shell.skip"), navigation: t("shell.navigation"), home: t("shell.home"), cart: (count) => t("shell.cart", { count }) }}
+      footer={footer}
+    >
+      {children}
+    </ShopShell>
+  );
+};

@@ -1,5 +1,6 @@
 import { translator } from "@minibox/api-clients";
 import { currentUi } from "./bff";
+import { STORE_TEXT, type StoreTextKey } from "./store-copy";
 
 /** Cookie locale khách đã chọn; chỉ dùng để gợi ý đổi ngôn ngữ, không đổi nội dung của URL. */
 export const LOCALE_COOKIE = "minibox_locale";
@@ -48,11 +49,11 @@ export async function authMessages(locale: string): Promise<Record<string, strin
 }
 
 /**
- * Hàm dịch namespace `shop` theo locale của trang.
+ * Hàm dịch chuỗi khung shop và trang chủ (namespace `shop`) theo locale của trang.
  *
  * @param locale - Locale của trang ({@link pageLocale}).
- * @returns `t(key, values?)`; thiếu chuỗi thì hiện key.
+ * @returns `t(key, values?)`; localization thiếu key thì dùng bản tiếng Việt trong {@link STORE_TEXT}.
  */
-export async function getTranslator(locale: string): Promise<ReturnType<typeof translator>> {
-  return translator((await currentUi(locale === "vi" ? undefined : locale)).messages);
+export async function getTranslator(locale: string): Promise<(key: StoreTextKey, values?: Record<string, string | number>) => string> {
+  return translator({ ...STORE_TEXT, ...(await currentUi(locale === "vi" ? undefined : locale)).messages });
 }

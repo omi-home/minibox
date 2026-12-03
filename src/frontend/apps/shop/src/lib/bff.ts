@@ -61,3 +61,17 @@ export const currentUi = cache(
   async (urlLocale?: string): Promise<Ui> =>
     (await (await bff()).GET("/api/ui", { params: { query: urlLocale ? { locale: urlLocale } : {} } }).catch(() => undefined))?.data ?? FALLBACK_UI,
 );
+
+/** Danh mục và bộ sưu tập công khai theo locale (`GET /api/storefront`). */
+export type Storefront = BffShopComponents["schemas"]["Storefront"];
+
+/**
+ * Danh mục và bộ sưu tập công khai của trang (một lần gọi BFF mỗi locale mỗi lần render; khung và trang chủ dùng chung).
+ *
+ * @param locale - Locale của trang (`vi` ở gốc).
+ * @returns Dữ liệu cửa hàng; BFF/catalog lỗi thì `null` để trang hiện trạng thái lỗi.
+ */
+export const currentStorefront = cache(
+  async (locale: string): Promise<Storefront | null> =>
+    (await (await bff()).GET("/api/storefront", { params: { query: locale === "vi" ? {} : { locale } } }).catch(() => undefined))?.data ?? null,
+);

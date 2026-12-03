@@ -1,15 +1,83 @@
-import { render, screen } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import type { Storefront } from "@/lib/bff";
+import { STORE_TEXT } from "@/lib/store-copy";
 import { Home } from "./home";
 
-vi.mock("@/lib/i18n", () => ({
-  getTranslator: async () => (key: string) => ({ "home.title": "Minibox" })[key] ?? key,
-  locales: async () => [{ code: "vi", name: "Tiếng Việt" }, { code: "en", name: "English" }],
+const state = vi.hoisted(() => ({ storefront: null as Storefront | null, signedIn: false }));
+
+vi.mock("@/lib/bff", () => ({
+  currentStorefront: async () => state.storefront,
+  currentSession: async () => ({ status: state.signedIn ? "signed_in" : "anonymous", linkProvider: null }),
 }));
 
-test("ac174_1 shop render trang chủ", async () => {
+vi.mock("@/lib/i18n", async () => {
+  const { translator } = await import("@minibox/api-clients");
+  const { STORE_TEXT } = await import("@/lib/store-copy");
+  return {
+    getTranslator: async (locale: string) => translator({ ...STORE_TEXT, ...(locale === "en" ? { "home.title": "Welcome", "home.languages": "Languages" } : {}) }),
+    locales: async () => [{ code: "vi", name: "Tiếng Việt" }, { code: "en", name: "English" }],
+  };
+});
+
+afterEach(() => {
+  cleanup();
+  state.storefront = null;
+  state.signedIn = false;
+});
+
+const taxon = (id: string, name: string) => ({ id, locale: "vi", name, description: null, slug: id });
+
+const storefront: Storefront = {
+  categories: [{ ...taxon("do-choi", "Đồ chơi"), children: [{ ...taxon("khung-long", "Khủng long"), children: [] }] }, { ...taxon("trang-tri", "Trang trí"), children: [] }],
+  collections: [taxon("mua-dong", "Quà mùa đông")],
+};
+
+test("ac174_1 ac250_1 trang chủ: hộp danh mục và bộ sưu tập công khai, một nút chính", async () => {
+  state.storefront = storefront;
+  render(await Home({ locale: "vi" }));
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(STORE_TEXT["home.title"]);
+  const categories = screen.getByRole("region", { name: "Danh mục" });
+  expect(within(categories).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Đồ chơi", "Trang trí"]);
+  expect(within(categories).getByText("1 nhóm nhỏ")).toBeTruthy();
+  expect(within(screen.getByRole("region", { name: "Bộ sưu tập" })).getByRole("heading", { name: "Quà mùa đông" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Xem danh mục" }).getAttribute("href")).toBe("/#danh-muc");
+  expect(screen.getByRole("img", { name: STORE_TEXT["home.hero.image"] })).toBeTruthy();
+});
+
+test("ac250_3 khung: điều hướng chính 4 mục theo locale, footer có danh mục và ngôn ngữ", async () => {
+  state.storefront = storefront;
+  state.signedIn = true;
   render(await Home({ locale: "en" }));
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Minibox");
-  expect(screen.getByRole("link", { name: "Tiếng Việt" }).getAttribute("href")).toBe("/");
-  expect(screen.getByRole("link", { name: "English" }).getAttribute("aria-current")).toBe("page");
+  const [header] = screen.getAllByRole("navigation", { name: "Điều hướng chính" });
+  expect(within(header!).getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["/en", "/en#danh-muc", "/en#bo-suu-tap", "/en/tai-khoan"]);
+  expect(within(header!).getByRole("link", { name: "Trang chủ" }).getAttribute("aria-current")).toBe("page");
+  expect(screen.getByRole("link", { name: "Giỏ hàng, 0 sản phẩm" }).getAttribute("href")).toBe("/en/gio-hang");
+  const footer = screen.getByRole("contentinfo");
+  expect(within(footer).getByRole("link", { name: "Đồ chơi" })).toBeTruthy();
+  const languages = within(footer).getByRole("navigation", { name: "Languages" });
+  expect(within(languages).getByRole("link", { name: "Tiếng Việt" }).getAttribute("href")).toBe("/");
+  expect(within(languages).getByRole("link", { name: "English" }).getAttribute("aria-current")).toBe("page");
+});
+
+test("ac250_3 khách chưa đăng nhập: mục Tài khoản dẫn tới đăng nhập", async () => {
+  state.storefront = storefront;
+  render(await Home({ locale: "vi" }));
+  const [header] = screen.getAllByRole("navigation", { name: "Điều hướng chính" });
+  expect(within(header!).getByRole("link", { name: "Tài khoản" }).getAttribute("href")).toBe("/login");
+});
+
+test("trang chủ khi catalog trống: trạng thái trống có một việc tiếp theo, không có nút xem danh mục", async () => {
+  state.storefront = { categories: [], collections: [] };
+  render(await Home({ locale: "vi" }));
+  expect(screen.getByRole("heading", { name: STORE_TEXT["home.empty.title"] })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Tạo tài khoản" }).getAttribute("href")).toBe("/register");
+  expect(screen.queryByRole("link", { name: "Xem danh mục" })).toBeNull();
+});
+
+test("trang chủ khi catalog lỗi: báo lỗi kèm tải lại, khung vẫn dùng được", async () => {
+  render(await Home({ locale: "vi" }));
+  expect(screen.getByRole("alert").textContent).toContain(STORE_TEXT["home.error.title"]);
+  expect(screen.getByRole("link", { name: "Tải lại trang" }).getAttribute("href")).toBe("/");
+  expect(screen.getByRole("navigation", { name: "Ngôn ngữ" })).toBeTruthy();
 });

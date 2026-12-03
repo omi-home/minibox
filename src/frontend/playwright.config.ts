@@ -20,6 +20,9 @@ export const IDENTITY_FAKE = "http://127.0.0.1:3103";
 /** bff-admin (Go, src/backend) mà app admin gọi; dùng identity giả và stub localization. */
 export const BFF_ADMIN = "http://127.0.0.1:3104";
 
+/** Stub route công khai của catalog (e2e/catalog-stub.mjs) mà bff-shop gọi cho điều hướng và trang chủ. */
+export const CATALOG_STUB = "http://127.0.0.1:3106";
+
 /** bff-shop (Go) mà app shop gọi; cache chuỗi 1 ms để thấy ngay chuỗi vừa xuất bản qua admin (e2e không có RabbitMQ). */
 export const BFF_SHOP = "http://127.0.0.1:3105";
 
@@ -56,6 +59,7 @@ export default defineConfig({
   ],
   webServer: [
     { command: `node e2e/localization-stub.mjs ${new URL(LOCALIZATION_STUB).port}`, url: `${LOCALIZATION_STUB}/locales`, reuseExistingServer: !process.env.CI },
+    { command: `node e2e/catalog-stub.mjs ${new URL(CATALOG_STUB).port}`, url: `${CATALOG_STUB}/collections`, reuseExistingServer: !process.env.CI },
     // Không dùng lại server cũ: tài khoản giả giữ trạng thái MFA trong bộ nhớ.
     { command: "node e2e/fake-identity.mjs", port: Number(new URL(IDENTITY_FAKE).port), env: { PORT: new URL(IDENTITY_FAKE).port } },
     {
@@ -82,6 +86,7 @@ export default defineConfig({
         BFF_ADDRESS: new URL(BFF_SHOP).host,
         IDENTITY_URL: IDENTITY_FAKE,
         LOCALIZATION_URL: LOCALIZATION_STUB,
+        CATALOG_URL: CATALOG_STUB,
         SHOP_SESSION_KEY: E2E_SHOP_SESSION_KEY,
         SHOP_ORIGIN: APPS.shop,
         SHOP_OAUTH_FAKE: "1",

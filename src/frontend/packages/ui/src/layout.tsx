@@ -14,6 +14,25 @@ const skip =
 const navLink =
   "flex h-10 items-center gap-2 rounded-box px-3 text-sm font-medium text-muted transition-colors hover:bg-surface-sunken hover:text-foreground aria-[current=page]:text-foreground [&_svg]:size-5";
 
+/** Nhãn của {@link ShopShell} theo ngôn ngữ của trang; mặc định tiếng Việt. */
+export type ShopShellLabels = {
+  /** Link bỏ qua tới nội dung. */
+  skip: string;
+  /** Nhãn vùng điều hướng chính (header và điều hướng dưới). */
+  navigation: string;
+  /** Nhãn logo dẫn về trang chủ. */
+  home: string;
+  /** Nhãn nút giỏ theo số sản phẩm. */
+  cart: (count: number) => string;
+};
+
+const defaultLabels: ShopShellLabels = {
+  skip: "Bỏ qua tới nội dung",
+  navigation: "Điều hướng chính",
+  home: "Minibox, về trang chủ",
+  cart: (count) => `Giỏ hàng, ${count} sản phẩm`,
+};
+
 /** Thuộc tính của {@link ShopShell}. */
 export type ShopShellProps = {
   /** Mục điều hướng cấp cao nhất (≤ 5): header từ tablet, điều hướng dưới trên mobile. */
@@ -26,6 +45,14 @@ export type ShopShellProps = {
   children: ReactNode;
   /** Component link (vd. `next/link`); mặc định `<a>`. */
   link?: ElementType;
+  /** Đường dẫn trang chủ (theo locale); mặc định `/`. */
+  homeHref?: string;
+  /** Đường dẫn giỏ hàng (theo locale); mặc định `/gio-hang`. */
+  cartHref?: string;
+  /** Nhãn theo ngôn ngữ của trang. */
+  labels?: ShopShellLabels;
+  /** Nội dung footer (cột link, ngôn ngữ…); mặc định logo và một câu giới thiệu. */
+  footer?: ReactNode;
 };
 
 /**
@@ -35,18 +62,28 @@ export type ShopShellProps = {
  * @param props - {@link ShopShellProps}.
  * @returns Khung trang.
  */
-export const ShopShell = ({ nav, cartCount = 0, search, children, link: Link = "a" }: ShopShellProps) => {
+export const ShopShell = ({
+  nav,
+  cartCount = 0,
+  search,
+  children,
+  link: Link = "a",
+  homeHref = "/",
+  cartHref = "/gio-hang",
+  labels = defaultLabels,
+  footer,
+}: ShopShellProps) => {
   return (
     <div className="flex min-h-dvh flex-col">
       <a href="#noi-dung" className={skip}>
-        Bỏ qua tới nội dung
+        {labels.skip}
       </a>
       <header className="sticky top-0 z-sticky border-b border-border bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-page items-center gap-4 px-4 sm:px-6 lg:px-8">
-          <Link href="/" className="shrink-0 rounded-box text-lg">
-            <Logo title="Minibox, về trang chủ" />
+          <Link href={homeHref} className="shrink-0 rounded-box text-lg">
+            <Logo title={labels.home} />
           </Link>
-          <nav aria-label="Điều hướng chính" className="hidden sm:block">
+          <nav aria-label={labels.navigation} className="hidden sm:block">
             <ul className="flex items-center gap-1">
               {nav.map((i) => (
                 <li key={i.href}>
@@ -59,9 +96,9 @@ export const ShopShell = ({ nav, cartCount = 0, search, children, link: Link = "
           </nav>
           <div className="ml-auto hidden max-w-sm flex-1 lg:block">{search}</div>
           <Link
-            href="/gio-hang"
+            href={cartHref}
             data-cart-target
-            aria-label={`Giỏ hàng, ${cartCount} sản phẩm`}
+            aria-label={labels.cart(cartCount)}
             className="relative ml-auto flex size-11 items-center justify-center rounded-box text-foreground transition-colors hover:bg-surface-sunken lg:ml-0"
           >
             <ShoppingBagIcon aria-hidden className="size-6" />
@@ -77,12 +114,16 @@ export const ShopShell = ({ nav, cartCount = 0, search, children, link: Link = "
         {children}
       </main>
       <footer className="border-t border-border">
-        <div className="mx-auto flex max-w-page flex-col gap-2 px-4 py-8 text-sm text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <Logo className="text-base" title="Minibox" />
-          <p>Đồ in 3D trong những chiếc hộp nhỏ.</p>
+        <div className="mx-auto max-w-page px-4 py-8 text-sm text-muted sm:px-6 lg:px-8">
+          {footer ?? (
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <Logo className="text-base" title="Minibox" />
+              <p>Đồ in 3D trong những chiếc hộp nhỏ.</p>
+            </div>
+          )}
         </div>
       </footer>
-      <BottomNav label="Điều hướng chính" items={nav} link={Link} />
+      <BottomNav label={labels.navigation} items={nav} link={Link} />
     </div>
   );
 };
