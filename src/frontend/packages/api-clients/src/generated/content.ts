@@ -1,5 +1,22 @@
 // File sinh bởi packages/api-clients/scripts/gen.mjs từ contracts/openapi/content.yaml — không sửa tay.
 export interface paths {
+    "/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Các bản công khai của ảnh đã xử lý xong theo id (công khai; id không có hoặc chưa ready bị bỏ qua). */
+        get: operations["listPublicMedia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/media": {
         parameters: {
             query?: never;
@@ -91,6 +108,16 @@ export interface components {
             /** @description Các bản công khai theo chiều rộng tăng dần (rỗng khi chưa ready). */
             renditions: components["schemas"]["MediaRenditionView"][];
         };
+        PublicMediaView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            width: number;
+            /** Format: int32 */
+            height: number;
+            /** @description Các bản công khai theo chiều rộng tăng dần. */
+            renditions: components["schemas"]["MediaRenditionView"][];
+        };
         MediaRenditionView: {
             /** Format: int32 */
             width: number;
@@ -133,6 +160,29 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listPublicMedia: {
+        parameters: {
+            query: {
+                ids: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicMediaView"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     requestMediaUpload: {
         parameters: {
             query?: never;

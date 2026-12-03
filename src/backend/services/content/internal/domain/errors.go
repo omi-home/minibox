@@ -19,6 +19,8 @@ var (
 	ErrMediaSizeInvalid = apperr.New(apperr.Validation, "Media.SizeInvalid", fmt.Sprintf("Dung lượng 1..%d byte.", MediaMaxBytes))
 	// ErrMediaAlreadyProcessed: ảnh đã có kết quả xử lý (ready/rejected), không báo xong lại được.
 	ErrMediaAlreadyProcessed = apperr.New(apperr.Conflict, "Media.AlreadyProcessed", "Ảnh đã được xử lý; tải ảnh mới nếu cần thay.")
+	// ErrMediaIDsInvalid: danh sách id ảnh công khai rỗng hoặc quá dài.
+	ErrMediaIDsInvalid = apperr.New(apperr.Validation, "Media.IdsInvalid", "Cần 1..50 id ảnh.")
 	// ErrVersionConflict: bản ghi đã bị lệnh khác sửa giữa lúc tải và lúc lưu.
 	ErrVersionConflict = apperr.New(apperr.Conflict, "Media.VersionConflict", "Ảnh đã thay đổi, hãy thử lại.")
 )

@@ -2,7 +2,8 @@
 # tham số và schema). Sửa spec trước rồi `go generate ./...` trong src/backend để sinh lại internal/api/gen.
 # Port theo phần (#609 → #625): file này đủ mọi route; content.json của bản .NET đã xoá ở #625.
 # 2.0.0: số nguyên chỉ còn kiểu number của JSON (bản .NET khai thêm "chuỗi số" do ASP.NET tự sinh, không client nào dùng);
-# Idempotency-Key dài 16–128 ký tự (pkg/idempotency, như bản .NET kiểm lúc chạy). Mọi route cần quyền content.media.manage.
+# Idempotency-Key dài 16–128 ký tự (pkg/idempotency, như bản .NET kiểm lúc chạy). Route /admin/* cần quyền content.media.manage;
+# GET /media công khai (shop dựng ảnh sản phẩm, #521).
 openapi: 3.1.1
 info:
   title: content
@@ -10,6 +11,33 @@ info:
 tags:
   - name: Media
 paths:
+  /media:
+    get:
+      operationId: listPublicMedia
+      tags: [Media]
+      summary: Các bản công khai của ảnh đã xử lý xong theo id (công khai; id không có hoặc chưa ready bị bỏ qua).
+      parameters:
+        - name: ids
+          in: query
+          required: true
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 50
+            items:
+              type: string
+              format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicMediaView"
+        default:
+          $ref: "#/components/responses/Problem"
   /admin/media:
     post:
       operationId: requestMediaUpload
@@ -140,6 +168,24 @@ components:
           format: int32
         renditions:
           description: Các bản công khai theo chiều rộng tăng dần (rỗng khi chưa ready).
+          type: array
+          items:
+            $ref: "#/components/schemas/MediaRenditionView"
+    PublicMediaView:
+      type: object
+      required: [id, width, height, renditions]
+      properties:
+        id:
+          type: string
+          format: uuid
+        width:
+          type: integer
+          format: int32
+        height:
+          type: integer
+          format: int32
+        renditions:
+          description: Các bản công khai theo chiều rộng tăng dần.
           type: array
           items:
             $ref: "#/components/schemas/MediaRenditionView"

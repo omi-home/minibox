@@ -1,5 +1,6 @@
 // Stub route công khai của service catalog cho e2e (contracts/openapi/catalog.yaml: GET /categories, /collections, /search,
-// /search/facets, /slug-redirects/{kind}/{slug}) mà bff-shop gọi để dựng điều hướng, trang chủ và trang danh mục/bộ sưu tập. Dữ liệu
+// /search/facets, /slug-redirects/{kind}/{slug}, /products/{slug}, /products/{id}/safety, /variants/{id}/supply) và GET /media của
+// content mà bff-shop gọi để dựng điều hướng, trang chủ, trang danh mục/bộ sưu tập và trang sản phẩm. Dữ liệu
 // cố định, tên theo locale yêu cầu (thiếu bản dịch thì trả bản vi như catalog). Tìm kiếm lọc như catalog: danh mục gồm danh mục con,
 // bộ sưu tập theo taxonId, giá, cờ cung cấp, sắp xếp theo giá.
 import http from "node:http";
@@ -21,6 +22,28 @@ const variants = [
   { variant: id(23), product: id(12), key: "dragon", slug: "rong-khop-noi", category: toys, taxa: [], price: 250000, inStock: false, needsPrint: true, hasFile: false },
   { variant: id(24), product: id(13), key: "lamp", slug: "den-ngu-gom", category: decor, taxa: [winter], price: 90000, inStock: true, needsPrint: false, hasFile: false },
 ];
+// Trang sản phẩm "Đèn ngủ gốm": nguồn điện USB (có sẵn, có file), pin (in theo đơn), năng lượng mặt trời (chưa có giá: không chọn được).
+const lampVariants = [
+  { id: id(24), sku: "LAMP-USB", options: [{ code: "power-source", value: "usb" }], price: 90000, hasFile: true, label: "in_stock" },
+  { id: id(25), sku: "LAMP-BAT", options: [{ code: "power-source", value: "battery" }], price: 120000, hasFile: false, label: "made_to_order" },
+  { id: id(26), sku: "LAMP-SUN", options: [{ code: "power-source", value: "solar" }], price: null, hasFile: false, label: "made_to_order" },
+];
+const lampText = {
+  vi: { power: "Nguồn điện", usb: "Cổng USB", battery: "Pin sạc", solar: "Năng lượng mặt trời", description: "Đèn ngủ in gốm, ánh sáng vàng ấm.\nCao 18 cm." },
+  en: { power: "Power source", usb: "USB port", battery: "Rechargeable battery", solar: "Solar", description: "Ceramic printed night lamp with warm light." },
+};
+// Trang sản phẩm hai thuộc tính "Khủng long T-Rex": cỡ S/M/L × màu xanh/tím/vàng; L chỉ có L-vàng chưa giá, vàng chỉ có thêm S-vàng
+// hết hàng → L và vàng bị khoá.
+const rexVariants = [
+  ["S", "green", 120000, "in_stock"],
+  ["M", "green", 150000, "in_stock"],
+  ["M", "purple", 160000, "made_to_order"],
+  ["L", "yellow", null, "made_to_order"],
+  ["S", "yellow", 110000, "out_of_stock"],
+].map(([size, color, price, label], index) => ({
+  id: id(31 + index), sku: `REX-${size}-${color}`.toUpperCase(), price, hasFile: true, label,
+  options: [{ code: "size", value: size }, { code: "color", value: color }],
+}));
 const subtree = { [toys]: [toys, dino], [dino]: [dino], [decor]: [decor] };
 
 const search = (params) => {
@@ -68,6 +91,42 @@ http
       const count = (name) => matched.filter((v) => v[name]).length;
       body = { categories, attributes: [], flags: { inStock: count("inStock"), needsPrint: count("needsPrint"), hasFile: count("hasFile") } };
     } else if (redirect && redirect[1] === "category" && redirect[2] === "do-choi") body = { locale, slug: "do-choi-khop-noi" };
+    else if (redirect && redirect[1] === "product" && redirect[2] === "den-ngu") body = { locale, slug: "den-ngu-gom" };
+    else if (url.pathname === "/products/khung-long-t-rex")
+      body = {
+        id: id(11), locale: "vi", name: names.vi.rex, description: null, slug: "khung-long-t-rex", seoTitle: null, seoDescription: null,
+        categoryId: dino, taxonIds: [winter], attributes: [],
+        specs: [{ code: "jointed", label: "Khớp cử động", dataType: "boolean", unit: null, values: ["true"] }],
+        options: [
+          { code: "size", label: "Cỡ", values: ["S", "M", "L"].map((code) => ({ code, label: code })) },
+          { code: "color", label: "Màu", values: [["green", "Xanh lá"], ["purple", "Tím"], ["yellow", "Vàng"]].map(([code, label]) => ({ code, label })) },
+        ],
+        variants: rexVariants.map(({ label, ...variant }) => variant),
+        media: [],
+        alternates: [{ locale: "vi", slug: "khung-long-t-rex" }],
+      };
+    else if (url.pathname === `/products/${id(11)}/safety`) body = { warning: null, usage: null, claims: [] };
+    else if (url.pathname === "/products/den-ngu-gom" || url.pathname === "/products/ceramic-night-lamp") {
+      const own = locale === "en" && url.pathname.endsWith("ceramic-night-lamp") ? "en" : "vi";
+      const words = lampText[own];
+      body = {
+        id: id(13), locale: own, name: names[own].lamp, description: words.description, slug: own === "en" ? "ceramic-night-lamp" : "den-ngu-gom",
+        seoTitle: null, seoDescription: null, categoryId: decor, taxonIds: [winter], attributes: [],
+        specs: [
+          { code: "material", label: own === "en" ? "Material" : "Chất liệu", dataType: "select", unit: null, values: [own === "en" ? "Ceramic" : "Gốm"] },
+          { code: "height", label: own === "en" ? "Height" : "Chiều cao", dataType: "number", unit: "cm", values: ["18"] },
+        ],
+        options: [{ code: "power-source", label: words.power, values: ["usb", "battery", "solar"].map((code) => ({ code, label: words[code] })) }],
+        variants: lampVariants.map(({ label, ...variant }) => variant),
+        media: [],
+        alternates: [{ locale: "vi", slug: "den-ngu-gom" }, { locale: "en", slug: "ceramic-night-lamp" }],
+      };
+    } else if (url.pathname === `/products/${id(13)}/safety`)
+      body = { warning: "Không để trẻ dưới 3 tuổi chơi một mình.", usage: "Rút điện khi không dùng.", claims: [{ kind: "material", statement: "Men gốm không chì" }] };
+    else if (url.pathname.startsWith("/variants/") && url.pathname.endsWith("/supply")) {
+      const variant = [...lampVariants, ...rexVariants].find((item) => item.id === url.pathname.split("/")[2]);
+      if (variant) body = { supplyMethod: "stock_then_make", available: 1, fromStock: 1, toMake: 0, unavailable: 0, labels: [variant.label] };
+    } else if (url.pathname === "/media") body = [];
     res.writeHead(body ? 200 : 404, { "content-type": "application/json" });
     res.end(JSON.stringify(body ?? { status: 404, title: "not_found", type: "about:blank" }));
   })

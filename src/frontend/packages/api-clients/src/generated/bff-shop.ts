@@ -68,6 +68,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/products/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trang sản phẩm published theo slug hiện hành ở locale của trang (công khai) — chi tiết, thuộc tính tạo biến thể, biến thể kèm giá và nhãn cung cấp, ảnh công khai, cảnh báo an toàn; 404 nếu không có. */
+        get: operations["getProductPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/currencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tiền tệ hiển thị đang bật kèm tỷ giá hiện hành, để shop hiện giá quy đổi ước tính (công khai; giao dịch luôn VND). */
+        get: operations["listCurrencies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/slug-redirects/{kind}/{slug}": {
         parameters: {
             query?: never;
@@ -373,6 +407,103 @@ export interface components {
             /** Format: int32 */
             count: number;
         };
+        ProductPage: {
+            id: string;
+            /** @description Locale của bản dịch đang hiện; khác locale của trang là fallback (trang đặt noindex). */
+            locale: string;
+            name: string;
+            /** @description Nguyên văn, shop hiển thị dạng text (escape). */
+            description: string | null;
+            /** @description Slug hiện hành theo locale; khác slug trong URL thì shop chuyển về slug này. */
+            slug: string;
+            categoryId: string;
+            taxonIds: string[];
+            /** @description Thuộc tính tạo biến thể theo thứ tự, nhãn theo locale. */
+            options: components["schemas"]["ProductOption"][];
+            /** @description Thông số (thuộc tính mô tả có giá trị) theo thứ tự của nhóm, nhãn theo locale. */
+            specs: components["schemas"]["ProductSpec"][];
+            /** @description Biến thể đang bán. */
+            variants: components["schemas"]["ProductVariant"][];
+            /** @description Ảnh công khai đã xử lý xong theo thứ tự bộ ảnh. */
+            images: components["schemas"]["ProductImage"][];
+            safety: components["schemas"]["ProductSafety"];
+            /** @description Slug ở mọi locale có bản dịch. */
+            alternates: components["schemas"]["LocaleSlug"][];
+        };
+        ProductOption: {
+            code: string;
+            label: string;
+            values: components["schemas"]["ProductOptionValue"][];
+        };
+        ProductSpec: {
+            label: string;
+            /** @description text, number, boolean ("true"/"false", shop dịch), select, multi_select (giá trị đã là nhãn). */
+            dataType: string;
+            /** @description Đơn vị (chỉ number); null = không có. */
+            unit: string | null;
+            values: string[];
+        };
+        ProductOptionValue: {
+            code: string;
+            label: string;
+        };
+        ProductVariant: {
+            id: string;
+            sku: string;
+            /** @description Mã thuộc tính → mã giá trị của biến thể. */
+            options: {
+                [key: string]: string;
+            };
+            /**
+             * Format: int64
+             * @description Giá VND; null = chưa có giá (không mua được).
+             */
+            price: number | null;
+            /** @description Có file in 3D. */
+            hasFile: boolean;
+            /** @description Nhãn cung cấp với số lượng 1 (in_stock, made_to_order, out_of_stock). */
+            labels: string[];
+        };
+        ProductImage: {
+            /** @description Biến thể gắn ảnh; null = ảnh chung. */
+            variantId: string | null;
+            alt: string | null;
+            /** Format: int32 */
+            width: number;
+            /** Format: int32 */
+            height: number;
+            /** @description Các bản theo chiều rộng tăng dần. */
+            renditions: components["schemas"]["ImageRendition"][];
+        };
+        ImageRendition: {
+            /** Format: int32 */
+            width: number;
+            /** @description avif, webp hoặc jpeg. */
+            format: string;
+            /** @description /media/{sha256}.{đuôi} (Caddy phục vụ). */
+            path: string;
+        };
+        ProductSafety: {
+            warning: string | null;
+            usage: string | null;
+            claims: components["schemas"]["SafetyClaim"][];
+        };
+        SafetyClaim: {
+            kind: string;
+            statement: string;
+        };
+        Currency: {
+            code: string;
+            name: string;
+            symbol: string;
+            /** Format: int32 */
+            minorUnit: number;
+            /**
+             * Format: double
+             * @description Số đồng cho 1 đơn vị; null = chưa có tỷ giá (không quy đổi).
+             */
+            vndPerUnit: number | null;
+        };
         LocaleSlug: {
             locale: string;
             slug: string;
@@ -551,6 +682,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SearchResults"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getProductPage: {
+        parameters: {
+            query?: {
+                /** @description Tiền tố `/<locale>/` trên URL của trang như `/api/ui`; bỏ trống là trang `vi` ở gốc. */
+                locale?: components["parameters"]["PageLocale"];
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listCurrencies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Currency"][];
                 };
             };
             default: components["responses"]["Problem"];

@@ -166,6 +166,121 @@ type Problem struct {
 	Type   string    `json:"type"`
 }
 
+// ProductAttributeDto defines model for ProductAttributeDto.
+type ProductAttributeDto struct {
+	Code string `json:"code"`
+
+	// Values Một giá trị, trừ multi_select (một hoặc nhiều mã cho phép). Number trả dạng chuẩn hoá (bỏ số 0 thừa).
+	Values []string `json:"values"`
+}
+
+// ProductSafetyView defines model for ProductSafetyView.
+type ProductSafetyView struct {
+	Claims []SafetyClaimView `json:"claims"`
+
+	// Usage Thông tin sử dụng/an toàn; null = không có.
+	Usage *string `json:"usage"`
+
+	// Warning Cảnh báo chung của nhóm; null = không có.
+	Warning *string `json:"warning"`
+}
+
+// PublicMediaView defines model for PublicMediaView.
+type PublicMediaView struct {
+	// Alt Alt theo chuỗi fallback của locale.
+	Alt     *string            `json:"alt"`
+	MediaId openapi_types.UUID `json:"mediaId"`
+
+	// VariantId Biến thể gắn ảnh; null = ảnh chung.
+	VariantId *openapi_types.UUID `json:"variantId"`
+}
+
+// PublicOptionValueView defines model for PublicOptionValueView.
+type PublicOptionValueView struct {
+	Code string `json:"code"`
+
+	// Label Nhãn theo chuỗi fallback; thiếu hết thì là mã.
+	Label string `json:"label"`
+}
+
+// PublicOptionView defines model for PublicOptionView.
+type PublicOptionView struct {
+	Code string `json:"code"`
+
+	// Label Nhãn theo chuỗi fallback; thiếu hết thì là mã.
+	Label string `json:"label"`
+
+	// Values Giá trị cho phép theo thứ tự.
+	Values []PublicOptionValueView `json:"values"`
+}
+
+// PublicProductView defines model for PublicProductView.
+type PublicProductView struct {
+	// Alternates Slug ở mọi locale có bản dịch (hreflang).
+	Alternates []LocaleSlug          `json:"alternates"`
+	Attributes []ProductAttributeDto `json:"attributes"`
+	CategoryId openapi_types.UUID    `json:"categoryId"`
+
+	// Description Nguyên văn, shop phải escape.
+	Description *string            `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// Locale Locale của bản dịch đang hiển thị; khác locale yêu cầu là fallback (trang đặt noindex).
+	Locale string            `json:"locale"`
+	Media  []PublicMediaView `json:"media"`
+	Name   string            `json:"name"`
+
+	// Options Thuộc tính tạo biến thể của nhóm theo thứ tự, nhãn theo chuỗi fallback của locale (cho bộ chọn biến thể).
+	Options        []PublicOptionView `json:"options"`
+	SeoDescription *string            `json:"seoDescription"`
+	SeoTitle       *string            `json:"seoTitle"`
+
+	// Slug Slug theo locale; khác slug trong URL thì shop chuyển về slug này.
+	Slug string `json:"slug"`
+
+	// Specs Thông số (thuộc tính mô tả có giá trị, không gồm thuộc tính tạo biến thể) theo thứ tự của nhóm, nhãn theo chuỗi fallback.
+	Specs    []PublicSpecView     `json:"specs"`
+	TaxonIds []openapi_types.UUID `json:"taxonIds"`
+
+	// Variants Biến thể đang hoạt động.
+	Variants []PublicVariantView `json:"variants"`
+}
+
+// PublicSpecView defines model for PublicSpecView.
+type PublicSpecView struct {
+	Code string `json:"code"`
+
+	// DataType text, number, boolean, select, multi_select (shop dịch boolean "true"/"false").
+	DataType string `json:"dataType"`
+
+	// Label Nhãn theo chuỗi fallback; thiếu hết thì là mã.
+	Label string `json:"label"`
+
+	// Unit Đơn vị (chỉ number); null = không có.
+	Unit *string `json:"unit"`
+
+	// Values Giá trị hiển thị; select/multi_select đã đổi mã sang nhãn theo chuỗi fallback.
+	Values []string `json:"values"`
+}
+
+// PublicVariantView defines model for PublicVariantView.
+type PublicVariantView struct {
+	// HasFile Có file in 3D gắn với biến thể hoặc cả sản phẩm (nhãn "có file").
+	HasFile bool               `json:"hasFile"`
+	Id      openapi_types.UUID `json:"id"`
+	Options []VariantOptionDto `json:"options"`
+
+	// Price Giá bán hiện hành (VND); null = chưa đặt giá.
+	Price *int64 `json:"price"`
+	Sku   string `json:"sku"`
+}
+
+// SafetyClaimView defines model for SafetyClaimView.
+type SafetyClaimView struct {
+	Kind      string `json:"kind"`
+	Statement string `json:"statement"`
+}
+
 // SearchFacets defines model for SearchFacets.
 type SearchFacets struct {
 	Attributes []AttributeFacet `json:"attributes"`
@@ -203,11 +318,38 @@ type TaxonView struct {
 	Slug   string `json:"slug"`
 }
 
+// VariantOptionDto defines model for VariantOptionDto.
+type VariantOptionDto struct {
+	// Code Mã thuộc tính tạo biến thể của nhóm.
+	Code string `json:"code"`
+
+	// Value Mã giá trị cho phép.
+	Value string `json:"value"`
+}
+
+// VariantSupplyView defines model for VariantSupplyView.
+type VariantSupplyView struct {
+	Available int32 `json:"available"`
+	FromStock int32 `json:"fromStock"`
+
+	// Labels in_stock, made_to_order, out_of_stock.
+	Labels       []string `json:"labels"`
+	SupplyMethod string   `json:"supplyMethod"`
+	ToMake       int32    `json:"toMake"`
+	Unavailable  int32    `json:"unavailable"`
+}
+
+// Id defines model for Id.
+type Id = openapi_types.UUID
+
 // Locale defines model for Locale.
 type Locale = string
 
 // Slug defines model for Slug.
 type Slug = string
+
+// VariantId defines model for VariantId.
+type VariantId = openapi_types.UUID
 
 // TaxonViews defines model for TaxonViews.
 type TaxonViews = []TaxonView
@@ -220,6 +362,18 @@ type GetCategoryTreeParams struct {
 
 // GetCollectionsParams defines parameters for GetCollections.
 type GetCollectionsParams struct {
+	// Locale Locale BCP 47 của request; vắng = vi.
+	Locale *Locale `form:"locale,omitempty" json:"locale,omitempty"`
+}
+
+// GetPublicProductSafetyParams defines parameters for GetPublicProductSafety.
+type GetPublicProductSafetyParams struct {
+	// Locale Locale BCP 47 của request; vắng = vi.
+	Locale *Locale `form:"locale,omitempty" json:"locale,omitempty"`
+}
+
+// GetPublicProductParams defines parameters for GetPublicProduct.
+type GetPublicProductParams struct {
 	// Locale Locale BCP 47 của request; vắng = vi.
 	Locale *Locale `form:"locale,omitempty" json:"locale,omitempty"`
 }
@@ -311,6 +465,12 @@ type ResolveSlugRedirectParams struct {
 // ResolveSlugRedirectParamsKind defines parameters for ResolveSlugRedirect.
 type ResolveSlugRedirectParamsKind string
 
+// GetVariantSupplyParams defines parameters for GetVariantSupply.
+type GetVariantSupplyParams struct {
+	// Quantity Số lượng; vắng = 1.
+	Quantity *int32 `form:"quantity,omitempty" json:"quantity,omitempty"`
+}
+
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
 
@@ -395,6 +555,16 @@ type ClientInterface interface {
 	// Corresponds with GET /collections (the `GetCollections` operationId).
 	GetCollections(ctx context.Context, params *GetCollectionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetPublicProductSafety Cảnh báo của nhóm, thông tin sử dụng và tuyên bố an toàn của sản phẩm published theo locale có fallback (công khai; không lộ tệp căn cứ).
+	//
+	// Corresponds with GET /products/{id}/safety (the `GetPublicProductSafety` operationId).
+	GetPublicProductSafety(ctx context.Context, id Id, params *GetPublicProductSafetyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPublicProduct Chi tiết sản phẩm published theo slug hiện hành ở một locale thuộc chuỗi fallback (công khai; chỉ trường hiển thị, không khoá bucket catalog-files).
+	//
+	// Corresponds with GET /products/{slug} (the `GetPublicProduct` operationId).
+	GetPublicProduct(ctx context.Context, slug Slug, params *GetPublicProductParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SearchCatalog Tìm biến thể đang bán theo SKU chính xác → tên chứa cụm tìm (bỏ dấu) → gợi ý gần đúng (pg_trgm); lọc và sắp xếp (công khai). Cần q, categoryId hoặc taxonId.
 	//
 	// Corresponds with GET /search (the `SearchCatalog` operationId).
@@ -409,6 +579,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /slug-redirects/{kind}/{slug} (the `ResolveSlugRedirect` operationId).
 	ResolveSlugRedirect(ctx context.Context, kind ResolveSlugRedirectParamsKind, slug Slug, params *ResolveSlugRedirectParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetVariantSupply Tách số lượng lấy từ tồn/in theo đơn/không đáp ứng và nhãn theo phương thức cung cấp (công khai; biến thể đang bán của sản phẩm published).
+	//
+	// Corresponds with GET /variants/{variantId}/supply (the `GetVariantSupply` operationId).
+	GetVariantSupply(ctx context.Context, variantId VariantId, params *GetVariantSupplyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetCategoryTree Cây danh mục đang hoạt động theo locale, bản dịch theo chuỗi fallback (công khai).
@@ -431,6 +606,36 @@ func (c *Client) GetCategoryTree(ctx context.Context, params *GetCategoryTreePar
 // Corresponds with GET /collections (the `GetCollections` operationId).
 func (c *Client) GetCollections(ctx context.Context, params *GetCollectionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetCollectionsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPublicProductSafety Cảnh báo của nhóm, thông tin sử dụng và tuyên bố an toàn của sản phẩm published theo locale có fallback (công khai; không lộ tệp căn cứ).
+//
+// Corresponds with GET /products/{id}/safety (the `GetPublicProductSafety` operationId).
+func (c *Client) GetPublicProductSafety(ctx context.Context, id Id, params *GetPublicProductSafetyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPublicProductSafetyRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPublicProduct Chi tiết sản phẩm published theo slug hiện hành ở một locale thuộc chuỗi fallback (công khai; chỉ trường hiển thị, không khoá bucket catalog-files).
+//
+// Corresponds with GET /products/{slug} (the `GetPublicProduct` operationId).
+func (c *Client) GetPublicProduct(ctx context.Context, slug Slug, params *GetPublicProductParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPublicProductRequest(c.Server, slug, params)
 	if err != nil {
 		return nil, err
 	}
@@ -476,6 +681,21 @@ func (c *Client) SearchCatalogFacets(ctx context.Context, params *SearchCatalogF
 // Corresponds with GET /slug-redirects/{kind}/{slug} (the `ResolveSlugRedirect` operationId).
 func (c *Client) ResolveSlugRedirect(ctx context.Context, kind ResolveSlugRedirectParamsKind, slug Slug, params *ResolveSlugRedirectParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewResolveSlugRedirectRequest(c.Server, kind, slug, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetVariantSupply Tách số lượng lấy từ tồn/in theo đơn/không đáp ứng và nhãn theo phương thức cung cấp (công khai; biến thể đang bán của sản phẩm published).
+//
+// Corresponds with GET /variants/{variantId}/supply (the `GetVariantSupply` operationId).
+func (c *Client) GetVariantSupply(ctx context.Context, variantId VariantId, params *GetVariantSupplyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetVariantSupplyRequest(c.Server, variantId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -550,6 +770,128 @@ func NewGetCollectionsRequest(server string, params *GetCollectionsParams) (*htt
 	}
 
 	operationPath := "/collections"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Locale != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "locale", *params.Locale, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetPublicProductSafetyRequest constructs an http.Request for the GetPublicProductSafety method
+func NewGetPublicProductSafetyRequest(server string, id Id, params *GetPublicProductSafetyParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/products/" + pathParam0 + "/safety"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Locale != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "locale", *params.Locale, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetPublicProductRequest constructs an http.Request for the GetPublicProduct method
+func NewGetPublicProductRequest(server string, slug Slug, params *GetPublicProductParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "slug", slug, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/products/" + pathParam0
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -1058,6 +1400,67 @@ func NewResolveSlugRedirectRequest(server string, kind ResolveSlugRedirectParams
 	return req, nil
 }
 
+// NewGetVariantSupplyRequest constructs an http.Request for the GetVariantSupply method
+func NewGetVariantSupplyRequest(server string, variantId VariantId, params *GetVariantSupplyParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "variantId", variantId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/variants/" + pathParam0 + "/supply"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Quantity != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "quantity", *params.Quantity, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -1116,6 +1519,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /collections (the `GetCollections` operationId).
 	GetCollectionsWithResponse(ctx context.Context, params *GetCollectionsParams, reqEditors ...RequestEditorFn) (*GetCollectionsResponse, error)
 
+	// GetPublicProductSafetyWithResponse Cảnh báo của nhóm, thông tin sử dụng và tuyên bố an toàn của sản phẩm published theo locale có fallback (công khai; không lộ tệp căn cứ).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /products/{id}/safety (the `GetPublicProductSafety` operationId).
+	GetPublicProductSafetyWithResponse(ctx context.Context, id Id, params *GetPublicProductSafetyParams, reqEditors ...RequestEditorFn) (*GetPublicProductSafetyResponse, error)
+
+	// GetPublicProductWithResponse Chi tiết sản phẩm published theo slug hiện hành ở một locale thuộc chuỗi fallback (công khai; chỉ trường hiển thị, không khoá bucket catalog-files).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /products/{slug} (the `GetPublicProduct` operationId).
+	GetPublicProductWithResponse(ctx context.Context, slug Slug, params *GetPublicProductParams, reqEditors ...RequestEditorFn) (*GetPublicProductResponse, error)
+
 	// SearchCatalogWithResponse Tìm biến thể đang bán theo SKU chính xác → tên chứa cụm tìm (bỏ dấu) → gợi ý gần đúng (pg_trgm); lọc và sắp xếp (công khai). Cần q, categoryId hoặc taxonId.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -1136,6 +1553,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /slug-redirects/{kind}/{slug} (the `ResolveSlugRedirect` operationId).
 	ResolveSlugRedirectWithResponse(ctx context.Context, kind ResolveSlugRedirectParamsKind, slug Slug, params *ResolveSlugRedirectParams, reqEditors ...RequestEditorFn) (*ResolveSlugRedirectResponse, error)
+
+	// GetVariantSupplyWithResponse Tách số lượng lấy từ tồn/in theo đơn/không đáp ứng và nhãn theo phương thức cung cấp (công khai; biến thể đang bán của sản phẩm published).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /variants/{variantId}/supply (the `GetVariantSupply` operationId).
+	GetVariantSupplyWithResponse(ctx context.Context, variantId VariantId, params *GetVariantSupplyParams, reqEditors ...RequestEditorFn) (*GetVariantSupplyResponse, error)
 }
 
 type GetCategoryTreeResponse struct {
@@ -1228,6 +1652,102 @@ func (r GetCollectionsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetCollectionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPublicProductSafetyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProductSafetyView
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPublicProductSafetyResponse) GetJSON200() *ProductSafetyView {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r GetPublicProductSafetyResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPublicProductSafetyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPublicProductSafetyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPublicProductSafetyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPublicProductSafetyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPublicProductResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PublicProductView
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPublicProductResponse) GetJSON200() *PublicProductView {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r GetPublicProductResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPublicProductResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPublicProductResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPublicProductResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPublicProductResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -1378,6 +1898,54 @@ func (r ResolveSlugRedirectResponse) ContentType() string {
 	return ""
 }
 
+type GetVariantSupplyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *VariantSupplyView
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetVariantSupplyResponse) GetJSON200() *VariantSupplyView {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r GetVariantSupplyResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetVariantSupplyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetVariantSupplyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetVariantSupplyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetVariantSupplyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetCategoryTreeWithResponse Cây danh mục đang hoạt động theo locale, bản dịch theo chuỗi fallback (công khai).
 //
 // Returns a wrapper object for the known response body format(s).
@@ -1402,6 +1970,32 @@ func (c *ClientWithResponses) GetCollectionsWithResponse(ctx context.Context, pa
 		return nil, err
 	}
 	return ParseGetCollectionsResponse(rsp)
+}
+
+// GetPublicProductSafetyWithResponse Cảnh báo của nhóm, thông tin sử dụng và tuyên bố an toàn của sản phẩm published theo locale có fallback (công khai; không lộ tệp căn cứ).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /products/{id}/safety (the `GetPublicProductSafety` operationId).
+func (c *ClientWithResponses) GetPublicProductSafetyWithResponse(ctx context.Context, id Id, params *GetPublicProductSafetyParams, reqEditors ...RequestEditorFn) (*GetPublicProductSafetyResponse, error) {
+	rsp, err := c.GetPublicProductSafety(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPublicProductSafetyResponse(rsp)
+}
+
+// GetPublicProductWithResponse Chi tiết sản phẩm published theo slug hiện hành ở một locale thuộc chuỗi fallback (công khai; chỉ trường hiển thị, không khoá bucket catalog-files).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /products/{slug} (the `GetPublicProduct` operationId).
+func (c *ClientWithResponses) GetPublicProductWithResponse(ctx context.Context, slug Slug, params *GetPublicProductParams, reqEditors ...RequestEditorFn) (*GetPublicProductResponse, error) {
+	rsp, err := c.GetPublicProduct(ctx, slug, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPublicProductResponse(rsp)
 }
 
 // SearchCatalogWithResponse Tìm biến thể đang bán theo SKU chính xác → tên chứa cụm tìm (bỏ dấu) → gợi ý gần đúng (pg_trgm); lọc và sắp xếp (công khai). Cần q, categoryId hoặc taxonId.
@@ -1441,6 +2035,19 @@ func (c *ClientWithResponses) ResolveSlugRedirectWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseResolveSlugRedirectResponse(rsp)
+}
+
+// GetVariantSupplyWithResponse Tách số lượng lấy từ tồn/in theo đơn/không đáp ứng và nhãn theo phương thức cung cấp (công khai; biến thể đang bán của sản phẩm published).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /variants/{variantId}/supply (the `GetVariantSupply` operationId).
+func (c *ClientWithResponses) GetVariantSupplyWithResponse(ctx context.Context, variantId VariantId, params *GetVariantSupplyParams, reqEditors ...RequestEditorFn) (*GetVariantSupplyResponse, error) {
+	rsp, err := c.GetVariantSupply(ctx, variantId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetVariantSupplyResponse(rsp)
 }
 
 // ParseGetCategoryTreeResponse parses an HTTP response from a GetCategoryTreeWithResponse call
@@ -1492,6 +2099,72 @@ func ParseGetCollectionsResponse(rsp *http.Response) (*GetCollectionsResponse, e
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest TaxonViews
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPublicProductSafetyResponse parses an HTTP response from a GetPublicProductSafetyWithResponse call
+func ParseGetPublicProductSafetyResponse(rsp *http.Response) (*GetPublicProductSafetyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPublicProductSafetyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProductSafetyView
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPublicProductResponse parses an HTTP response from a GetPublicProductWithResponse call
+func ParseGetPublicProductResponse(rsp *http.Response) (*GetPublicProductResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPublicProductResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PublicProductView
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -1591,6 +2264,39 @@ func ParseResolveSlugRedirectResponse(rsp *http.Response) (*ResolveSlugRedirectR
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest LocaleSlug
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetVariantSupplyResponse parses an HTTP response from a GetVariantSupplyWithResponse call
+func ParseGetVariantSupplyResponse(rsp *http.Response) (*GetVariantSupplyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetVariantSupplyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest VariantSupplyView
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

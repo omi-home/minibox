@@ -122,7 +122,9 @@ test("#636 e2e trên CI: next build + next start (cache .next/cache), BFF binary
   assert.ok(jobs.e2e.includes("path: src/frontend/apps/*/.next/cache\n"));
   assert.ok(jobs.e2e.indexOf(".next/cache") < jobs.e2e.indexOf("run: node scripts/test.mjs e2e"));
   const config = readFileSync(join(root, "src", "frontend", "playwright.config.ts"), "utf8");
-  assert.match(config, /CI \? `pnpm -C apps\/\$\{app\} build && pnpm -C apps\/\$\{app\} exec next start -p \$\{port\}`/);
+  assert.match(config, /`pnpm -C apps\/\$\{app\} build && .*exec next start -p \$\{port\}`/);
+  // #521: fetch cache khôi phục từ lần chạy trước giữ dữ liệu BFF cũ → xoá trước next start.
+  assert.match(config, /rmSync\('apps\/\$\{app\}\/\.next\/cache\/fetch-cache'/);
   assert.match(config, /CI \? `go build -o "\$\{output\}" \.\/bff\/\$\{app\}\/cmd\/bff-\$\{app\} && "\$\{output\}"`/);
   assert.match(config, /fullyParallel: true/);
   assert.match(config, /workers: CI \? 4 : undefined/);

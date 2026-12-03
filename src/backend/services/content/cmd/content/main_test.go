@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -240,4 +241,44 @@ func pgtestExec(connectionString, sql string, arguments ...any) (int64, error) {
 	defer pool.Close()
 	tag, err := pool.Exec(context.Background(), sql, arguments...)
 	return tag.RowsAffected(), err
+}
+
+func Test_ac250_2_anh_cong_khai_theo_ids_chi_tra_anh_ready(t *testing.T) {
+	client := startContent(t, nil)
+	const ready, pending, missing = "0197a8c4-0000-7000-8000-000000000001", "0197a8c4-0000-7000-8000-000000000002", "0197a8c4-0000-7000-8000-000000000003"
+	sha := strings.Repeat("a", 64)
+	if _, err := pgtestExec(client.migrator, `INSERT INTO media_image (id, file_name, kind, declared_size, status, width, height, created_by, created_at, updated_at)
+		VALUES ($1, 'a.png', 'png', 10, 'ready', 1200, 900, 'staff-1', now(), now()), ($2, 'b.png', 'png', 10, 'processing', NULL, NULL, 'staff-1', now(), now());
+		`, ready, pending); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pgtestExec(client.migrator, `INSERT INTO media_rendition (media_id, key, width, height, format, size) VALUES
+		($1, 'public/'||$2||'.webp', 1200, 900, 'webp', 300), ($1, 'public/'||$3||'.webp', 480, 360, 'webp', 100)`,
+		ready, sha, strings.Repeat("b", 64)); err != nil {
+		t.Fatal(err)
+	}
+	request, _ := http.NewRequest(http.MethodGet, client.server.URL+"/media?ids="+ready+"&ids="+pending+"&ids="+missing, nil)
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	var images []struct {
+		ID         string `json:"id"`
+		Width      int32  `json:"width"`
+		Height     int32  `json:"height"`
+		Renditions []struct {
+			Width int32  `json:"width"`
+			Path  string `json:"path"`
+		} `json:"renditions"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&images); err != nil || response.StatusCode != http.StatusOK {
+		t.Fatalf("%d %v", response.StatusCode, err)
+	}
+	if fmt.Sprint(images) != fmt.Sprintf("[{%s 1200 900 [{480 /media/%s.webp} {1200 /media/%s.webp}]}]", ready, strings.Repeat("b", 64), sha) {
+		t.Fatalf("ảnh công khai (ẩn danh, chỉ ready): %v", images)
+	}
+	if status, _ := client.send(http.MethodGet, "/media", "", "", ""); status != http.StatusBadRequest {
+		t.Fatalf("thiếu ids: %d", status)
+	}
 }

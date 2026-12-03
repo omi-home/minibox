@@ -290,12 +290,17 @@ export type RadioGroupProps = Omit<ComponentProps<typeof RRadioGroup.Root>, "chi
   FieldBase & {
     /** Các lựa chọn. */
     options: RadioOption[];
-    /** `card`: mỗi lựa chọn là thẻ hộp (phương thức giao hàng, thanh toán); `list`: dòng gọn. Mặc định `list`. */
-    variant?: "list" | "card";
+    /**
+     * `card`: mỗi lựa chọn là thẻ hộp (phương thức giao hàng, thanh toán); `list`: dòng gọn; `chips`: ô ngắn nằm ngang, xuống dòng
+     * khi hết chỗ (biến thể sản phẩm: cỡ, màu), chỉ hiện `label` (`description` đọc cho trình đọc màn hình, `aside` bỏ qua).
+     * Mặc định `list`.
+     */
+    variant?: "list" | "card" | "chips";
   };
 
 /**
- * Nhóm chọn một (Radix RadioGroup): phím mũi tên di chuyển giữa các lựa chọn; biến thể `card` cho lựa chọn có mô tả và giá.
+ * Nhóm chọn một (Radix RadioGroup): phím mũi tên di chuyển giữa các lựa chọn; biến thể `card` cho lựa chọn có mô tả và giá,
+ * `chips` cho giá trị ngắn như cỡ, màu (lựa chọn bị khoá gạch ngang).
  *
  * @param props - {@link RadioGroupProps}.
  * @returns Nhóm radio có tiêu đề.
@@ -314,10 +319,26 @@ export const RadioGroup = ({ label, hint, error, options, variant = "list", clas
         aria-labelledby={`${gid}-label`}
         aria-invalid={error ? true : undefined}
         aria-describedby={cx(hintId, errorId) || undefined}
-        className={cx("flex flex-col", card ? "gap-2" : "gap-0", className)}
+        className={cx(variant === "chips" ? "flex flex-wrap gap-2" : "flex flex-col", card ? "gap-2" : variant === "list" && "gap-0", className)}
         {...props}
       >
         {options.map((o) => {
+          if (variant === "chips")
+            return (
+              <RRadioGroup.Item
+                key={o.value}
+                value={o.value}
+                disabled={o.disabled}
+                className={cx(
+                  "chamfer-sm inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm border border-border bg-surface px-3 text-sm font-medium shadow-box-1 transition-[border-color,box-shadow,background-color]",
+                  "hover:border-border-strong data-[state=checked]:border-primary data-[state=checked]:bg-accent/40 data-[state=checked]:ring-1 data-[state=checked]:ring-primary",
+                  "disabled:cursor-not-allowed disabled:text-muted disabled:line-through disabled:opacity-60 disabled:shadow-none",
+                )}
+              >
+                {o.label}
+                {o.description && <span className="sr-only"> {o.description}</span>}
+              </RRadioGroup.Item>
+            );
           const oid = `${gid}-${o.value}`;
           return (
             <label

@@ -105,12 +105,37 @@ type LocaleSlug struct {
 	Slug   string
 }
 
-// PublicVariant là biến thể đang hoạt động trên trang shop (không khoá ảnh catalog-files, giá vốn, phương thức cung cấp).
+// PublicVariant là biến thể đang hoạt động trên trang shop (không khoá ảnh catalog-files, giá vốn, phương thức cung cấp);
+// HasFile = có file in 3D gắn với biến thể hoặc cả sản phẩm.
 type PublicVariant struct {
 	ID      string
 	SKU     string
 	Options []domain.VariantOption
 	Price   *int64
+	HasFile bool
+}
+
+// PublicOptionValue là giá trị cho phép của thuộc tính tạo biến thể, nhãn theo chuỗi fallback (thiếu hết thì là mã).
+type PublicOptionValue struct {
+	Code  string
+	Label string
+}
+
+// PublicSpec là một thông số trên trang shop: thuộc tính mô tả có giá trị, nhãn theo chuỗi fallback (thiếu hết thì là mã); Values
+// của select/multi_select là nhãn của giá trị; Unit rỗng = không có.
+type PublicSpec struct {
+	Code     string
+	Label    string
+	DataType string
+	Unit     string
+	Values   []string
+}
+
+// PublicOption là thuộc tính tạo biến thể của nhóm (theo thứ tự nhóm), nhãn theo chuỗi fallback (thiếu hết thì là mã).
+type PublicOption struct {
+	Code   string
+	Label  string
+	Values []PublicOptionValue
 }
 
 // PublicMedia là ảnh công khai với alt chọn theo chuỗi fallback (rỗng = không có).
@@ -128,6 +153,8 @@ type PublicProduct struct {
 	CategoryID string
 	TaxonIDs   []string
 	Attributes []domain.AttributeValueInput
+	Options    []PublicOption
+	Specs      []PublicSpec
 	Variants   []PublicVariant
 	Media      []PublicMedia
 	Alternates []LocaleSlug
@@ -154,6 +181,10 @@ type StorefrontReader interface {
 	ProductDetail(ctx context.Context, id string) (detail ProductAdminDetail, found bool, err error)
 	// ProductSafety trả hồ sơ an toàn (mọi trạng thái).
 	ProductSafety(ctx context.Context, productID string) (view ProductSafetyAdminView, found bool, err error)
+	// ProductFiles trả file số của sản phẩm (rỗng nếu không có).
+	ProductFiles(ctx context.Context, productID string) ([]DigitalFileView, error)
+	// ListAllProductTypes trả mọi nhóm sản phẩm (kể cả đã xóa) kèm bộ thuộc tính.
+	ListAllProductTypes(ctx context.Context) ([]ProductTypeAdminRow, error)
 	// PublishedProductBySlug trả id sản phẩm published có slug hiện hành ở một locale thuộc locales.
 	PublishedProductBySlug(ctx context.Context, slug string, locales []string) (id string, found bool, err error)
 	// IsProductPublished báo sản phẩm có tồn tại và đang published không.
@@ -232,11 +263,46 @@ func (handler *Storefront) Product(ctx context.Context, slug, locale string) (Pu
 	if err != nil {
 		return PublicProduct{}, err
 	}
+	files, err := handler.reader.ProductFiles(ctx, id)
+	if err != nil {
+		return PublicProduct{}, err
+	}
+	// ponytail: đọc mọi nhóm để lấy một nhóm (vài chục dòng); thêm query theo id nếu số nhóm lớn.
+	productTypes, err := handler.reader.ListAllProductTypes(ctx)
+	if err != nil {
+		return PublicProduct{}, err
+	}
 	product := PublicProduct{ID: detail.ID, Text: best, CategoryID: detail.CategoryID, TaxonIDs: detail.TaxonIDs, Attributes: detail.Attributes,
-		Variants: []PublicVariant{}, Media: []PublicMedia{}, Alternates: []LocaleSlug{}}
+		Options: []PublicOption{}, Specs: []PublicSpec{}, Variants: []PublicVariant{}, Media: []PublicMedia{}, Alternates: []LocaleSlug{}}
+	label := func(labels []domain.Label, code string) string {
+		best, ok := pickOne(labels, func(label domain.Label) string { return label.Locale }, chain)
+		if !ok {
+			return code
+		}
+		return best.Label
+	}
+	for _, productType := range productTypes {
+		if productType.ID != detail.ProductTypeID {
+			continue
+		}
+		for _, attribute := range productType.Attributes {
+			if !attribute.Variant {
+				if spec, ok := publicSpec(attribute, detail.Attributes, label); ok {
+					product.Specs = append(product.Specs, spec)
+				}
+				continue
+			}
+			option := PublicOption{Code: attribute.Code, Label: label(attribute.Labels, attribute.Code), Values: []PublicOptionValue{}}
+			for _, value := range attribute.Values {
+				option.Values = append(option.Values, PublicOptionValue{Code: value.Code, Label: label(value.Labels, value.Code)})
+			}
+			product.Options = append(product.Options, option)
+		}
+	}
 	for _, variant := range detail.Variants {
 		if variant.Active {
-			product.Variants = append(product.Variants, PublicVariant{ID: variant.ID, SKU: variant.SKU, Options: variant.Options, Price: variant.Price})
+			hasFile := slices.ContainsFunc(files, func(file DigitalFileView) bool { return file.VariantID == "" || file.VariantID == variant.ID })
+			product.Variants = append(product.Variants, PublicVariant{ID: variant.ID, SKU: variant.SKU, Options: variant.Options, Price: variant.Price, HasFile: hasFile})
 		}
 	}
 	for _, media := range gallery.Media {
@@ -246,6 +312,24 @@ func (handler *Storefront) Product(ctx context.Context, slug, locale string) (Pu
 		product.Alternates = append(product.Alternates, LocaleSlug{Locale: text.Locale, Slug: text.Slug})
 	}
 	return product, nil
+}
+
+// publicSpec dựng thông số từ thuộc tính mô tả và giá trị của sản phẩm; ok = false nếu sản phẩm không có giá trị.
+func publicSpec(attribute domain.Attribute, values []domain.AttributeValueInput, label func([]domain.Label, string) string) (PublicSpec, bool) {
+	index := slices.IndexFunc(values, func(value domain.AttributeValueInput) bool { return value.Code == attribute.Code })
+	if index < 0 || len(values[index].Values) == 0 {
+		return PublicSpec{}, false
+	}
+	spec := PublicSpec{Code: attribute.Code, Label: label(attribute.Labels, attribute.Code), DataType: attribute.DataType, Unit: attribute.Unit,
+		Values: make([]string, 0, len(values[index].Values))}
+	for _, code := range values[index].Values {
+		display := code
+		if allowed := slices.IndexFunc(attribute.Values, func(value domain.AttributeValue) bool { return value.Code == code }); allowed >= 0 {
+			display = label(attribute.Values[allowed].Labels, code)
+		}
+		spec.Values = append(spec.Values, display)
+	}
+	return spec, true
 }
 
 // Safety trả cảnh báo của nhóm, thông tin sử dụng và tuyên bố an toàn của sản phẩm published theo chuỗi fallback của locale.

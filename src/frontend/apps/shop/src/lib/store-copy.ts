@@ -1,7 +1,7 @@
 /**
- * Chuỗi khung shop, trang chủ và trang danh mục (namespace `shop`, key `shell.*`, `home.*`, `route.*`, `catalog.*`): bản tiếng Việt
+ * Chuỗi khung shop, trang chủ, trang danh mục và trang sản phẩm (namespace `shop`, key `shell.*`, `home.*`, `route.*`, `catalog.*`, `product.*`): bản tiếng Việt
  * làm mặc định khi localization chưa có key hoặc tạm lỗi. Bản xuất bản (vi, en) seed ở các migration
- * src/backend/services/localization/database/scripts/migrations/0013_shop-store-messages.sql và 0014_shop-catalog-messages.sql,
+ * src/backend/services/localization/database/scripts/migrations/0013_shop-store-messages.sql, 0014_shop-catalog-messages.sql và 0015_shop-product-messages.sql,
  * sửa được ở trang Bản dịch của admin; `store-copy.test.ts` giữ bản vi của seed khớp bảng này.
  */
 export const STORE_TEXT = {
@@ -101,6 +101,32 @@ export const STORE_TEXT = {
   "catalog.error.title": "Chưa tải được sản phẩm",
   "catalog.error.description": "Hệ thống đang bận. Thử lại sau ít phút.",
   "catalog.error.retry": "Thử lại",
+  "product.options": "Chọn biến thể",
+  "product.selection": "Đang chọn: {summary}",
+  "product.selection.none": "Chưa chọn đủ biến thể",
+  "product.selection.change": "Đổi biến thể",
+  "product.option.unavailable": "hết",
+  "product.price.none": "Chưa có giá",
+  "product.price.estimate": "Quy đổi ước tính, thanh toán bằng VND",
+  "product.label.in_stock": "Có sẵn",
+  "product.label.made_to_order": "In theo đơn",
+  "product.label.out_of_stock": "Hết hàng",
+  "product.label.hasFile": "Có file in 3D",
+  "product.buy": "Thêm vào giỏ",
+  "product.buy.choose": "Chọn biến thể để mua",
+  "product.buy.unavailable": "Tạm hết biến thể để mua",
+  "product.sheet.done": "Xong",
+  "product.safety": "Lưu ý an toàn",
+  "product.description": "Mô tả",
+  "product.images": "Ảnh sản phẩm",
+  "product.image.show": "Xem ảnh {index}",
+  "product.specs": "Thông số",
+  "product.spec.yes": "Có",
+  "product.spec.no": "Không",
+  "product.sku": "Mã",
+  "product.error.title": "Chưa tải được sản phẩm",
+  "product.error.description": "Hệ thống đang bận. Tải lại trang sau ít phút.",
+  "product.error.retry": "Tải lại",
 } as const;
 
 /** Key chuỗi khung shop và trang chủ. */

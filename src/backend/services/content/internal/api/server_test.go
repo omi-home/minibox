@@ -7,7 +7,7 @@ import (
 	"minibox/services/content/internal/api/gen"
 )
 
-// Mọi operation trong hợp đồng phải có quyền ở routePermissions (route quên khai bị chặn 403 khi chạy, test bắt sớm);
+// Mọi operation trong hợp đồng phải khai quyền (hoặc public) ở routePermissions (route quên khai bị chặn 403 khi chạy, test bắt sớm);
 // bảng không được thừa route không còn trong hợp đồng.
 func TestMoiRouteCoQuyen(t *testing.T) {
 	spec, err := gen.GetSwagger()
@@ -19,7 +19,7 @@ func TestMoiRouteCoQuyen(t *testing.T) {
 		for method := range pathItem.Operations() {
 			route := strings.ToUpper(method) + " " + path
 			inSpec[route] = true
-			if routePermissions[route] == "" {
+			if _, ok := routePermissions[route]; !ok {
 				t.Errorf("route %s chưa khai quyền trong routePermissions", route)
 			}
 		}

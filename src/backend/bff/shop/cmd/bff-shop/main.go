@@ -1,8 +1,8 @@
 // Command bff-shop chạy BFF của app shop (composition root, spec §1.1, §5.1): phục vụ /api/* ở BFF_ADDRESS (mặc định :8080)
 // tới khi nhận SIGINT/SIGTERM. Caddy định tuyến shop.<domain>/api/* tới đây; Next shop gọi qua mạng nội bộ.
 //
-// Cấu hình (biến môi trường, hoặc file Docker secret /run/secrets/<TÊN> khi biến trống): IDENTITY_URL, LOCALIZATION_URL, CATALOG_URL (URL
-// nội bộ của service), SHOP_ORIGIN (origin công khai của app shop: kiểm Origin chống CSRF, redirect URI OAuth), SHOP_SESSION_KEY
+// Cấu hình (biến môi trường, hoặc file Docker secret /run/secrets/<TÊN> khi biến trống): IDENTITY_URL, LOCALIZATION_URL, CATALOG_URL,
+// CONTENT_URL (URL nội bộ của service), SHOP_ORIGIN (origin công khai của app shop: kiểm Origin chống CSRF, redirect URI OAuth), SHOP_SESSION_KEY
 // (base64 32 byte, khoá cookie; ở staging/production chỉ đọc từ Docker secret), SHOP_OAUTH_GOOGLE_CLIENT_ID,
 // SHOP_OAUTH_FACEBOOK_CLIENT_ID (rỗng = tắt provider), SHOP_OAUTH_FAKE=1 (provider giả cho dev/e2e, production từ chối),
 // MESSAGES_CACHE_TTL (thời gian Go, mặc định 1m; e2e đặt 1ms để thấy ngay chuỗi vừa xuất bản), MINIBOX_ENVIRONMENT.
@@ -26,6 +26,7 @@ import (
 
 	"minibox/bff/shop/internal/api"
 	"minibox/bff/shop/internal/clients/catalog"
+	"minibox/bff/shop/internal/clients/content"
 	"minibox/bff/shop/internal/clients/identity"
 	"minibox/bff/shop/internal/clients/localization"
 	"minibox/bff/shop/internal/integrations/messages"
@@ -91,6 +92,10 @@ func newHandler(environment string) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	contentURL, err := setting("CONTENT_URL")
+	if err != nil {
+		return nil, err
+	}
 	origin, err := setting("SHOP_ORIGIN")
 	if err != nil {
 		return nil, err
@@ -126,6 +131,10 @@ func newHandler(environment string) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	contentClient, err := content.NewClientWithResponses(contentURL, content.WithHTTPClient(httpClient))
+	if err != nil {
+		return nil, err
+	}
 	cacheTTL, err := time.ParseDuration(optionalSetting("MESSAGES_CACHE_TTL", messagesCacheTTL.String()))
 	if err != nil {
 		return nil, fmt.Errorf("MESSAGES_CACHE_TTL: %w", err)
@@ -140,7 +149,7 @@ func newHandler(environment string) (http.Handler, error) {
 	}
 	now := func() time.Time { return time.Now().UTC() }
 	apiHandler, err := api.NewServer(api.Config{
-		Identity: identityClient, Catalog: catalogClient, Messages: messages.NewCache(localizationClient, cacheTTL, now),
+		Identity: identityClient, Catalog: catalogClient, Content: contentClient, Localization: localizationClient, Messages: messages.NewCache(localizationClient, cacheTTL, now),
 		Sealer: sealer, Origin: strings.TrimRight(origin, "/"), OAuth: oauth, Now: now,
 	}).Handler()
 	if err != nil {

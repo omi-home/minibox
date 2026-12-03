@@ -10,6 +10,7 @@ import (
 	"compress/flate"
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -69,6 +70,16 @@ type Problem struct {
 	Type   string    `json:"type"`
 }
 
+// PublicMediaView defines model for PublicMediaView.
+type PublicMediaView struct {
+	Height int32              `json:"height"`
+	Id     openapi_types.UUID `json:"id"`
+
+	// Renditions Các bản công khai theo chiều rộng tăng dần.
+	Renditions []MediaRenditionView `json:"renditions"`
+	Width      int32                `json:"width"`
+}
+
 // RequestMediaUploadRequest defines model for RequestMediaUploadRequest.
 type RequestMediaUploadRequest struct {
 	// ContentType image/png, image/jpeg hoặc image/webp.
@@ -90,6 +101,11 @@ type RequestMediaUploadParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
+// ListPublicMediaParams defines parameters for ListPublicMedia.
+type ListPublicMediaParams struct {
+	Ids []openapi_types.UUID `form:"ids" json:"ids"`
+}
+
 // RequestMediaUploadJSONRequestBody defines body for RequestMediaUpload for application/json ContentType.
 type RequestMediaUploadJSONRequestBody = RequestMediaUploadRequest
 
@@ -104,6 +120,9 @@ type ServerInterface interface {
 	// CompleteMediaUpload Báo đã PUT xong; ảnh chuyển sang kiểm + xử lý chạy nền (cần quyền content.media.manage). Gọi lặp an toàn khi đang xử lý.
 	// (POST /admin/media/{id}/complete)
 	CompleteMediaUpload(w http.ResponseWriter, r *http.Request, id Id)
+	// ListPublicMedia Các bản công khai của ảnh đã xử lý xong theo id (công khai; id không có hoặc chưa ready bị bỏ qua).
+	// (GET /media)
+	ListPublicMedia(w http.ResponseWriter, r *http.Request, params ListPublicMediaParams)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -203,6 +222,39 @@ func (siw *ServerInterfaceWrapper) CompleteMediaUpload(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CompleteMediaUpload(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPublicMedia operation middleware
+func (siw *ServerInterfaceWrapper) ListPublicMedia(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPublicMediaParams
+
+	// ------------- Required query parameter "ids" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "ids", r.URL.Query(), &params.Ids, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ids"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ids", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPublicMedia(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -332,6 +384,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/media", wrapper.ListPublicMedia)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/media", wrapper.RequestMediaUpload)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/media/{id}/complete", wrapper.CompleteMediaUpload)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/media/{id}", wrapper.GetMediaImage)
@@ -453,6 +506,45 @@ func (response CompleteMediaUploaddefaultApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
+type ListPublicMediaRequestObject struct {
+	Params ListPublicMediaParams
+}
+
+type ListPublicMediaResponseObject interface {
+	VisitListPublicMediaResponse(w http.ResponseWriter) error
+}
+
+type ListPublicMedia200JSONResponse []PublicMediaView
+
+func (response ListPublicMedia200JSONResponse) VisitListPublicMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPublicMediadefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListPublicMediadefaultApplicationProblemPlusJSONResponse) VisitListPublicMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// RequestMediaUpload Xin presigned PUT vào quarantine/ cho ảnh công khai (cần quyền content.media.manage); client PUT xong gọi /complete.
@@ -464,6 +556,9 @@ type StrictServerInterface interface {
 	// CompleteMediaUpload Báo đã PUT xong; ảnh chuyển sang kiểm + xử lý chạy nền (cần quyền content.media.manage). Gọi lặp an toàn khi đang xử lý.
 	// (POST /admin/media/{id}/complete)
 	CompleteMediaUpload(ctx context.Context, request CompleteMediaUploadRequestObject) (CompleteMediaUploadResponseObject, error)
+	// ListPublicMedia Các bản công khai của ảnh đã xử lý xong theo id (công khai; id không có hoặc chưa ready bị bỏ qua).
+	// (GET /media)
+	ListPublicMedia(ctx context.Context, request ListPublicMediaRequestObject) (ListPublicMediaResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -593,34 +688,62 @@ func (sh *strictHandler) CompleteMediaUpload(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// ListPublicMedia operation middleware
+func (sh *strictHandler) ListPublicMedia(w http.ResponseWriter, r *http.Request, params ListPublicMediaParams) {
+	var request ListPublicMediaRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPublicMedia(ctx, request.(ListPublicMediaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPublicMedia")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPublicMediaResponseObject); ok {
+		if err := validResponse.VisitListPublicMediaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"tFdNb9vGFv0rF/PewkYYSVHivFd51bhoEOSjgeEEBQIvRuQ1OTE5pIdDx6rARZBlUaBeBV0UiOGFkaYB",
-	"UiBAUAldUcj/4D8pZoakSImK3DbdCPy4d+bOOYfnXo2JHQZRyJHLmAzGJKKCBihR6Ls7jvplnAxIRKVH",
-	"LMJpgGRAmEMsIvAoYQIdMpAiQYvEtocBVRkHoQioJAOSJDpSjiKVFUvBuEvS1CJ3HAyiUCK3R3dxVO3i",
-	"IXVQzPephV1VcZ/aNKAn95C70iODa/3/WyRgvLq/uVxDqtaKo5DHqM/6UIRDHwN1aYdcIpfqkkaRz2wq",
-	"Wci7kYm48jQOuXo33/q/Ag/IgPynOweza97G3XJdvaODsS1YpJYjA3Ivn75kID0MYffrHfjixtb/Ohqd",
-	"IlctfR8dRu8E1MXHDJ9pikQYoZDMlH3AfHygwRovHtEiHjLXkw1GGJfX+xUlT9Q9ugbyxPfJfmopctdz",
-	"qNB7irbcRVrAUa5YRNQWFMgdps6sK25isJOd2TDMJ+cc7Ow9d+HQowUmtsfy6fMERD79ibsgZy+4C04+",
-	"ueCwIfLpSx3MwPY+vqMgkDqjzQ6xCJMYxOtY0bDulnVpaNPqjFQIOlL3saQyaSk6UonctSASoY1xrK91",
-	"BRYYWNDptGH2jDnSa6C7lo+0rvkn5surSK9KXKCj3KmSQIOE/aqycKiSVGUtgCxrrSh6EQ56zA4seIbD",
-	"CLwwn3yw4WmEbisAaxVZAZBaxnOWdpv9+PFdPv3ZaOFNQzZHCYUd6igauoE6UHcce7S/dTPtjGenSfae",
-	"pa1Vxew7XKzp5o3WmtYxOI9dIG6JkGIBq7RWXcRKah5FfkidPWYfolxmpnCsPZ3aYgR4EjGB8ZdN5B0q",
-	"8apkWkdLKZd0gUT4yxQ9FBgzl6MDDx/twXH2KlTUCMol49gFO59eUBgm6ixQlH5V87WtEyIvn5wzcPPp",
-	"WwamJcBOEaaOqPziN+5C7dSdOaADkgjW2nSWviNVvNUArw5VGxe1LrHIgNMOvYOSMr/1FQoRmkZbedZS",
-	"zGpLWtamZNLHT6wyXoOJNAiYZaqt2mDYxaMEY1lTZvFkrTSbQmGqsXUjZZ/mUhlHaSLmibIVxW69vfd6",
-	"zfbeost6X6yl9re21qaWbtAs9auEu+Ar6znnLmwMRxI3LZD59JTB7JRCvwf32a1tOPRUR3Ma0dLLJ28l",
-	"SC/7FYb59HuV9gZsTyerHnbI8umLoCHiVRa0wFmtFTR1vMJOVD7jB6FWg9FLmUgscowiNsftd3qdnkIj",
-	"jJDTiJEBud651rlW+JWmtkudgHHjtJr40AhA0a9HJjU/tmiFWI0580l7q56HdBemxXTfYICxvBU6o0+M",
-	"bH9tVFut6jRNF0fPxfmx3+t9tkKWHb9lenycvQapjdLPfuGwYezSzycfIrCz37kLC9MzSJFPzlXEGYPj",
-	"7LW6uuAwO80nF8lmx5jVAU18uaq+6sC1qdYicRIEVIzIgHzLOERrvN8LQU17Xr1vb9i6kqNklE+f89LX",
-	"O1pYnYBy6uLmNtg+Qy71sichd1V/+IGBrs9HqVuApK4SlGmZZniqi7Q7Zk6qDudii1Bvo5xP239Do4Uu",
-	"/01NzP8ItAjim7ufgcI9kU/OtGVlWiWvwG6d0E0PN0xehr7LslPRudpQdoqIf+YobWzdWLb9B2E5enwG",
-	"cG9lZyHMTrPzSsTb5cfgKfBecIgpd4t2AFfgJJ++BT/7Q/WKydkIuAb4UnjDbf15GD+gHGSYveK62cxO",
-	"1R7l0q3EpNWzcflX3LxL99M/BwA=",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

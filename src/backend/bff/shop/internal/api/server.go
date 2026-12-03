@@ -19,7 +19,9 @@ import (
 
 	"minibox/bff/shop/internal/api/gen"
 	"minibox/bff/shop/internal/clients/catalog"
+	"minibox/bff/shop/internal/clients/content"
 	"minibox/bff/shop/internal/clients/identity"
+	"minibox/bff/shop/internal/clients/localization"
 	"minibox/bff/shop/internal/integrations/messages"
 	"minibox/pkg/apperr"
 )
@@ -33,6 +35,10 @@ type Config struct {
 	Identity *identity.ClientWithResponses
 	// Catalog là client route công khai của service catalog (mạng nội bộ).
 	Catalog *catalog.ClientWithResponses
+	// Content là client route công khai của service content (ảnh sản phẩm).
+	Content *content.ClientWithResponses
+	// Localization là client của service localization (tiền tệ và tỷ giá; chuỗi đi qua Messages).
+	Localization *localization.ClientWithResponses
 	// Messages là cache chuỗi giao diện và locale đang bật.
 	Messages *messages.Cache
 	// Sealer mã hoá cookie phiên, luồng OAuth, liên kết.
@@ -48,19 +54,21 @@ type Config struct {
 
 // Server cài gen.StrictServerInterface.
 type Server struct {
-	identity  *identity.ClientWithResponses
-	catalog   *catalog.ClientWithResponses
-	messages  *messages.Cache
-	sealer    *Sealer
-	refresher *sessionRefresher
-	origin    string
-	oauth     OAuthConfig
-	now       func() time.Time
+	identity     *identity.ClientWithResponses
+	catalog      *catalog.ClientWithResponses
+	content      *content.ClientWithResponses
+	localization *localization.ClientWithResponses
+	messages     *messages.Cache
+	sealer       *Sealer
+	refresher    *sessionRefresher
+	origin       string
+	oauth        OAuthConfig
+	now          func() time.Time
 }
 
 // NewServer tạo Server từ config.
 func NewServer(config Config) *Server {
-	server := &Server{identity: config.Identity, catalog: config.Catalog, messages: config.Messages, sealer: config.Sealer, origin: config.Origin,
+	server := &Server{identity: config.Identity, catalog: config.Catalog, content: config.Content, localization: config.Localization, messages: config.Messages, sealer: config.Sealer, origin: config.Origin,
 		oauth: config.OAuth, now: config.Now}
 	server.refresher = &sessionRefresher{exchange: server.exchangeRefreshToken}
 	return server

@@ -20,7 +20,7 @@ export const IDENTITY_FAKE = "http://127.0.0.1:3103";
 /** bff-admin (Go, src/backend) mà app admin gọi; dùng identity giả và stub localization. */
 export const BFF_ADMIN = "http://127.0.0.1:3104";
 
-/** Stub route công khai của catalog (e2e/catalog-stub.mjs) mà bff-shop gọi cho điều hướng và trang chủ. */
+/** Stub route công khai của catalog và `GET /media` của content (e2e/catalog-stub.mjs) mà bff-shop gọi. */
 export const CATALOG_STUB = "http://127.0.0.1:3106";
 
 /** bff-shop (Go) mà app shop gọi; cache chuỗi 1 ms để thấy ngay chuỗi vừa xuất bản qua admin (e2e không có RabbitMQ). */
@@ -42,9 +42,14 @@ const bff = (app: "admin" | "shop") => {
   return CI ? `go build -o "${output}" ./bff/${app}/cmd/bff-${app} && "${output}"` : `go run ./bff/${app}/cmd/bff-${app}`;
 };
 
-/** Lệnh chạy app Next: CI build rồi next start (cache .next/cache ở job CI); máy dev next dev. */
+/**
+ * Lệnh chạy app Next: CI build rồi next start (cache .next/cache ở job CI); máy dev next dev. Trước khi start xoá fetch cache
+ * (.next/cache/fetch-cache): cache khôi phục từ lần chạy trước còn giữ dữ liệu BFF cũ (vd. locale ja đã bật) và Next trả bản cũ một lần.
+ */
 const next = (app: string, port: string) =>
-  CI ? `pnpm -C apps/${app} build && pnpm -C apps/${app} exec next start -p ${port}` : `pnpm -C apps/${app} exec next dev -p ${port}`;
+  CI
+    ? `pnpm -C apps/${app} build && node -e "require('node:fs').rmSync('apps/${app}/.next/cache/fetch-cache', { recursive: true, force: true })" && pnpm -C apps/${app} exec next start -p ${port}`
+    : `pnpm -C apps/${app} exec next dev -p ${port}`;
 
 // E2E (spec §9.3): test tự chọn app bằng URL tuyệt đối trong APPS. Test chạy song song (mỗi test một context, tài khoản/email
 // riêng); localization.spec thêm locale vào stub dùng chung (đổi thanh ngôn ngữ mọi trang) nên chạy riêng sau cùng.
@@ -94,6 +99,7 @@ export default defineConfig({
         IDENTITY_URL: IDENTITY_FAKE,
         LOCALIZATION_URL: LOCALIZATION_STUB,
         CATALOG_URL: CATALOG_STUB,
+        CONTENT_URL: CATALOG_STUB, // stub catalog trả luôn GET /media của content
         SHOP_SESSION_KEY: E2E_SHOP_SESSION_KEY,
         SHOP_ORIGIN: APPS.shop,
         SHOP_OAUTH_FAKE: "1",

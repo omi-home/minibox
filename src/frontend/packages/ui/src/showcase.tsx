@@ -419,6 +419,17 @@ export const DesignShowcase = () => {
                     { value: "bank", label: "Chuyển khoản VietQR" },
                   ]}
                 />
+                <RadioGroup
+                  label="Cỡ (biến thể, dạng chip)"
+                  variant="chips"
+                  defaultValue="m"
+                  options={[
+                    { value: "s", label: "S" },
+                    { value: "m", label: "M" },
+                    { value: "l", label: "L" },
+                    { value: "xl", label: "XL", disabled: true, description: "hết" },
+                  ]}
+                />
                 <div className="flex flex-col border-t border-border pt-2">
                   <Switch label="Thông báo trạng thái đơn" hint="Qua email và Zalo" defaultChecked />
                   <Switch label="Nhận ưu đãi" />

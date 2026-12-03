@@ -1,0 +1,8 @@
+# oapi-codegen (spec §6.5): type + client Go để bff-shop gọi route công khai của service content (chỉ operation cần dùng).
+package: content
+output: client.gen.go
+generate:
+  models: true
+  client: true
+output-options:
+  include-operation-ids: [listPublicMedia]

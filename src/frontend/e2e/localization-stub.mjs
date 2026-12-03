@@ -65,6 +65,11 @@ http
     const p = url.pathname.split("/").slice(1).map(decodeURIComponent);
     const m = req.method;
     if (url.pathname === "/__reset") return reset(), send(res, 204);
+    if (url.pathname === "/currencies")
+      return send(res, 200, [
+        { code: "VND", name: "Việt Nam đồng", symbol: "₫", minorUnit: 0, vndPerUnit: 1, rateEffectiveAt: null },
+        { code: "USD", name: "US dollar", symbol: "$", minorUnit: 2, vndPerUnit: 25000, rateEffectiveAt: "2026-12-01T00:00:00Z" },
+      ]);
     if (url.pathname === "/locales")
       return send(res, 200, locales.filter((l) => l.enabled).sort((a, b) => a.sortOrder - b.sortOrder).map(({ code, name, fallbackCode }) => ({ code, name, fallbackCode })));
     if (p[0] === "messages" && p.length === 3) {

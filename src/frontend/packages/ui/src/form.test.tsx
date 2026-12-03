@@ -102,6 +102,29 @@ test("ac231_2 nhóm radio dạng thẻ: có tên nhóm, chọn một", () => {
   expect(screen.getByRole("radio", { name: /Tiêu chuẩn/ }).getAttribute("aria-checked")).toBe("false");
 });
 
+test("nhóm radio dạng chip: nằm ngang, giá trị khoá không chọn được và có mô tả cho trình đọc màn hình, chọn một", () => {
+  render(
+    <RadioGroup
+      label="Cỡ"
+      variant="chips"
+      defaultValue="m"
+      options={[
+        { value: "s", label: "S", disabled: true, description: "hết" },
+        { value: "m", label: "M" },
+        { value: "l", label: "L" },
+      ]}
+    />,
+  );
+  const group = screen.getByRole("radiogroup", { name: "Cỡ" });
+  expect(group.className).toContain("flex-wrap");
+  const small = screen.getByRole("radio", { name: /^Ss*hết$/ });
+  expect(small.hasAttribute("disabled")).toBe(true);
+  const large = screen.getByRole("radio", { name: "L" });
+  fireEvent.click(large);
+  expect(large.getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByRole("radio", { name: "M" }).getAttribute("aria-checked")).toBe("false");
+});
+
 test("ô mật khẩu: nút hiện/ẩn đổi type, có aria-pressed và nhãn đã dịch, không gửi form", () => {
   render(
     <form>

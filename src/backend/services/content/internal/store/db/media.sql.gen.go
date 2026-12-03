@@ -168,6 +168,78 @@ func (q *Queries) ListMediaRenditions(ctx context.Context, mediaID string) ([]Li
 	return items, nil
 }
 
+const listReadyMediaImages = `-- name: ListReadyMediaImages :many
+SELECT id, width::integer AS width, height::integer AS height FROM media_image
+WHERE id = ANY($1::uuid[]) AND status = 'ready' AND width IS NOT NULL AND height IS NOT NULL
+`
+
+type ListReadyMediaImagesRow struct {
+	ID     string
+	Width  int32
+	Height int32
+}
+
+func (q *Queries) ListReadyMediaImages(ctx context.Context, ids []string) ([]ListReadyMediaImagesRow, error) {
+	rows, err := q.db.Query(ctx, listReadyMediaImages, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListReadyMediaImagesRow
+	for rows.Next() {
+		var i ListReadyMediaImagesRow
+		if err := rows.Scan(&i.ID, &i.Width, &i.Height); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRenditionsOf = `-- name: ListRenditionsOf :many
+SELECT media_id, width, height, format, key, size FROM media_rendition
+WHERE media_id = ANY($1::uuid[]) ORDER BY media_id, width, format
+`
+
+type ListRenditionsOfRow struct {
+	MediaID string
+	Width   int32
+	Height  int32
+	Format  string
+	Key     string
+	Size    int64
+}
+
+func (q *Queries) ListRenditionsOf(ctx context.Context, ids []string) ([]ListRenditionsOfRow, error) {
+	rows, err := q.db.Query(ctx, listRenditionsOf, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRenditionsOfRow
+	for rows.Next() {
+		var i ListRenditionsOfRow
+		if err := rows.Scan(
+			&i.MediaID,
+			&i.Width,
+			&i.Height,
+			&i.Format,
+			&i.Key,
+			&i.Size,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const nextProcessingMediaImage = `-- name: NextProcessingMediaImage :one
 SELECT id, file_name, kind, declared_size, status, created_by, created_at, updated_at, version
 FROM media_image

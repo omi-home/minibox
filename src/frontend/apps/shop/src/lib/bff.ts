@@ -124,3 +124,24 @@ export async function slugRedirect(kind: "product" | "category" | "collection", 
     .catch(() => undefined);
   return response?.data?.slug ?? null;
 }
+
+/** Trang sản phẩm của bff-shop `GET /api/products/{slug}`. */
+export type ProductPage = BffShopComponents["schemas"]["ProductPage"];
+
+/** Tiền tệ hiển thị kèm tỷ giá (`GET /api/currencies`). */
+export type Currency = BffShopComponents["schemas"]["Currency"];
+
+/**
+ * Trang sản phẩm theo slug ở locale của trang (dữ liệu công khai, xem {@link publicBff}).
+ *
+ * @param slug - Slug trên URL.
+ * @param locale - Locale của trang.
+ * @returns Trang sản phẩm; `"missing"` khi không có sản phẩm published với slug đó; BFF lỗi thì `null`.
+ */
+export async function productPage(slug: string, locale: string): Promise<ProductPage | "missing" | null> {
+  const result = await publicBff()
+    .GET("/api/products/{slug}", { params: { path: { slug }, query: locale === "vi" ? {} : { locale } } })
+    .catch(() => undefined);
+  if (result?.response.status === 404) return "missing";
+  return result?.data ?? null;
+}

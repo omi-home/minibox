@@ -48,6 +48,28 @@ func (reader *Reader) GetMediaImage(ctx context.Context, id string) (query.Media
 	return image, nil
 }
 
+// ListReadyMedia cài query.MediaReader: ảnh ready trong ids kèm bản công khai theo chiều rộng tăng dần (key public/x → /media/x).
+func (reader *Reader) ListReadyMedia(ctx context.Context, ids []string) ([]query.PublicMediaDTO, error) {
+	images, err := reader.queries.ListReadyMediaImages(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("store: đọc ảnh công khai: %w", err)
+	}
+	renditions, err := reader.queries.ListRenditionsOf(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("store: đọc bản công khai: %w", err)
+	}
+	byImage := map[string][]query.MediaRenditionDTO{}
+	for _, rendition := range renditions {
+		byImage[rendition.MediaID] = append(byImage[rendition.MediaID], query.MediaRenditionDTO{Width: rendition.Width, Height: rendition.Height,
+			Format: rendition.Format, Path: "/media/" + strings.TrimPrefix(rendition.Key, app.MediaPublicPrefix), Size: rendition.Size})
+	}
+	result := make([]query.PublicMediaDTO, 0, len(images))
+	for _, image := range images {
+		result = append(result, query.PublicMediaDTO{ID: image.ID, Width: image.Width, Height: image.Height, Renditions: byImage[image.ID]})
+	}
+	return result, nil
+}
+
 func optionalText(value pgtype.Text) *string {
 	if !value.Valid {
 		return nil
