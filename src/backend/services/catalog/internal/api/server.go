@@ -63,6 +63,7 @@ var routePermissions = map[string]string{
 	"GET /search":                                           public,
 	"GET /search/facets":                                    public,
 	"GET /slug-redirects/{kind}/{slug}":                     public,
+	"GET /slugs/{kind}":                                     public,
 	"POST /admin/products":                                  app.PermissionProductManage,
 	"GET /admin/products/{id}":                              app.PermissionProductManage,
 	"PUT /admin/products/{id}":                              app.PermissionProductManage,

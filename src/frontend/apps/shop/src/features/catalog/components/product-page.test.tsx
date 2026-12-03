@@ -149,6 +149,42 @@ test("ac250_2 slug cũ hoặc slug khác bản đang hiện chuyển hướng v�
   await expect(ProductPage({ locale: "vi", section: "san-pham", slug: "khong-co" })).rejects.toThrow("NEXT_NOT_FOUND");
 });
 
+test("ac250_1 trang sản phẩm: hreflang hai chiều theo mọi bản dịch + x-default; JSON-LD Product (VND) và BreadcrumbList thoát </script>", async () => {
+  const page = state.page as ProductPageData;
+  state.page = { ...page, name: "Đèn </script><script>alert(1)</script>", alternates: [{ locale: "en", slug: "night-lamp" }, { locale: "vi", slug: "den-ngu" }] };
+  const languages = { vi: "http://localhost:3000/san-pham/den-ngu", en: "http://localhost:3000/en/products/night-lamp", "x-default": "http://localhost:3000/san-pham/den-ngu" };
+  expect((await productMetadata({ locale: "vi", section: "san-pham", slug: "den-ngu" })).alternates?.languages).toEqual(languages);
+  state.page = { ...(state.page as ProductPageData), locale: "en", slug: "night-lamp" };
+  const en = await productMetadata({ locale: "en", section: "products", slug: "night-lamp" });
+  expect(en.alternates).toEqual({ canonical: "http://localhost:3000/en/products/night-lamp", languages });
+  expect(en.robots).toBeUndefined();
+
+  const { container } = render(await ProductPage({ locale: "en", section: "products", slug: "night-lamp" }));
+  const scripts = [...container.querySelectorAll('script[type="application/ld+json"]')];
+  expect(scripts.map((script) => script.innerHTML).join("")).not.toContain("</script>");
+  const [product, breadcrumb] = scripts.map((script) => JSON.parse(script.textContent!));
+  expect(product).toMatchObject({
+    "@type": "Product",
+    name: "Đèn </script><script>alert(1)</script>",
+    url: "http://localhost:3000/en/products/night-lamp",
+    image: ["http://localhost:3000/media/a.webp"],
+    offers: { "@type": "AggregateOffer", priceCurrency: "VND", lowPrice: 150000, highPrice: 180000, offerCount: 2, availability: "https://schema.org/InStock" },
+  });
+  expect(breadcrumb["@type"]).toBe("BreadcrumbList");
+  expect(breadcrumb.itemListElement.map((item: { item: string }) => item.item)).toEqual([
+    "http://localhost:3000/en",
+    "http://localhost:3000/en/categories/do-choi",
+    "http://localhost:3000/en/categories/den",
+    "http://localhost:3000/en/products/night-lamp",
+  ]);
+
+  // Chưa có bản en: trang /en hiện bản vi → noindex, hreflang không có en.
+  state.page = { ...page, alternates: [{ locale: "vi", slug: "den-ngu" }] };
+  const fallback = await productMetadata({ locale: "en", section: "products", slug: "den-ngu" });
+  expect(fallback.robots).toEqual({ index: false, follow: true });
+  expect(fallback.alternates?.languages).toEqual({ vi: languages.vi, "x-default": languages.vi });
+});
+
 test("metadata: tiêu đề theo tên, canonical tự trỏ; bản dịch fallback thì noindex; BFF lỗi thì trang báo lỗi kèm tải lại", async () => {
   const metadata = await productMetadata({ locale: "vi", section: "san-pham", slug: "den-ngu" });
   expect(metadata.title).toBe("Đèn ngủ gốm");

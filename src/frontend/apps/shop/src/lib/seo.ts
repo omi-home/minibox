@@ -85,6 +85,38 @@ export function slugTarget(requested: string, slugs: { current: string; history:
 }
 
 /**
+ * Chuỗi JSON-LD an toàn để đặt trong `<script type="application/ld+json">`: dữ liệu catalog lưu nguyên văn (finding 235.12) nên
+ * `<` đổi thành `<` để chuỗi như `</script>` không đóng thẻ sớm.
+ *
+ * @param data - Đối tượng schema.org.
+ * @returns JSON đã thoát `<`.
+ */
+export function jsonLd(data: object): string {
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
+/**
+ * JSON-LD `BreadcrumbList` từ đường dẫn của trang; mục không có `href` (trang hiện tại) dùng `url`.
+ *
+ * @param site - Gốc URL công khai.
+ * @param items - Các mục theo thứ tự, `href` là đường dẫn trong site.
+ * @param url - URL tuyệt đối của trang hiện tại.
+ * @returns Đối tượng schema.org.
+ */
+export function breadcrumbJsonLd(site: string, items: { label: string; href?: string }[], url: string): object {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: item.label,
+      item: item.href ? site + item.href.replace(/^\/$/, "") : url,
+    })),
+  };
+}
+
+/**
  * Gốc URL công khai của shop cho `canonical`/`hreflang`/sitemap (URL tuyệt đối).
  *
  * @returns `SHOP_PUBLIC_URL` bỏ `/` cuối; rỗng/không đặt (Compose để chuỗi rỗng) thì `http://localhost:3000`.

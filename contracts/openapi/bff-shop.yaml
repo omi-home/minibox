@@ -171,6 +171,29 @@ paths:
                   $ref: "#/components/schemas/Currency"
         default:
           $ref: "#/components/responses/Problem"
+  /api/slugs/{kind}:
+    get:
+      operationId: listPublicSlugs
+      tags: [Storefront]
+      summary: Slug hiện hành ở mọi locale có bản dịch của mọi sản phẩm published/danh mục/bộ sưu tập công khai, cho sitemap và hreflang (công khai).
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [product, category, collection]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PublicSlug"
+        default:
+          $ref: "#/components/responses/Problem"
   /api/slug-redirects/{kind}/{slug}:
     get:
       operationId: resolveSlugRedirect
@@ -763,6 +786,18 @@ components:
       type: object
       required: [locale, slug]
       properties:
+        locale:
+          type: string
+        slug:
+          type: string
+    PublicSlug:
+      type: object
+      description: Slug hiện hành của đối tượng `id` ở một locale có bản dịch.
+      required: [id, locale, slug]
+      properties:
+        id:
+          type: string
+          format: uuid
         locale:
           type: string
         slug:

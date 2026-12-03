@@ -812,6 +812,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/slugs/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Slug hiện hành ở mọi locale có bản dịch của mọi đối tượng công khai cùng loại (sản phẩm published, danh mục/taxon chưa xóa), cho sitemap và hreflang của shop. */
+        get: operations["listPublicSlugs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1474,6 +1491,12 @@ export interface components {
             alt: string | null;
         };
         LocaleSlug: {
+            locale: string;
+            slug: string;
+        };
+        PublicSlug: {
+            /** Format: uuid */
+            id: string;
             locale: string;
             slug: string;
         };
@@ -3043,6 +3066,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LocaleSlug"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listPublicSlugs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "product" | "category" | "collection" | "tag";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSlug"][];
                 };
             };
             default: components["responses"]["Problem"];

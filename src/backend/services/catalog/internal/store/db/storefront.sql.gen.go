@@ -41,6 +41,49 @@ func (q *Queries) IsProductPublished(ctx context.Context, id string) (bool, erro
 	return exists, err
 }
 
+const listPublicSlugs = `-- name: ListPublicSlugs :many
+SELECT t.product_id AS id, t.locale, t.slug
+FROM product_translation t JOIN product p ON p.id = t.product_id
+WHERE $1::text = 'product' AND p.status = 'published'
+UNION ALL
+SELECT t.category_id, t.locale, t.slug
+FROM category_translation t JOIN category c ON c.id = t.category_id
+WHERE $1::text = 'category' AND c.archived_at IS NULL
+UNION ALL
+SELECT t.taxon_id, t.locale, t.slug
+FROM taxon_translation t JOIN taxon x ON x.id = t.taxon_id
+WHERE x.kind = $1::text AND x.archived_at IS NULL
+ORDER BY 1, 2
+`
+
+type ListPublicSlugsRow struct {
+	ID     string
+	Locale string
+	Slug   string
+}
+
+// Slug hiện hành ở mọi locale có bản dịch của đối tượng công khai loại @kind (sitemap, hreflang): sản phẩm published, danh mục và
+// taxon (collection/tag) chưa xóa. ponytail: trả hết một lần; chia trang khi số URL tiến gần giới hạn 50.000 của một sitemap.
+func (q *Queries) ListPublicSlugs(ctx context.Context, kind string) ([]ListPublicSlugsRow, error) {
+	rows, err := q.db.Query(ctx, listPublicSlugs, kind)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPublicSlugsRow
+	for rows.Next() {
+		var i ListPublicSlugsRow
+		if err := rows.Scan(&i.ID, &i.Locale, &i.Slug); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRedirectSlugs = `-- name: ListRedirectSlugs :many
 WITH live AS (
   SELECT 'product'::text AS kind, t.product_id AS id, t.locale, t.slug

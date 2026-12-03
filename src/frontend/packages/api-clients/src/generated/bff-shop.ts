@@ -102,6 +102,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/slugs/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Slug hiện hành ở mọi locale có bản dịch của mọi sản phẩm published/danh mục/bộ sưu tập công khai, cho sitemap và hreflang (công khai). */
+        get: operations["listPublicSlugs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/slug-redirects/{kind}/{slug}": {
         parameters: {
             query?: never;
@@ -508,6 +525,13 @@ export interface components {
             locale: string;
             slug: string;
         };
+        /** @description Slug hiện hành của đối tượng `id` ở một locale có bản dịch. */
+        PublicSlug: {
+            /** Format: uuid */
+            id: string;
+            locale: string;
+            slug: string;
+        };
         LocaleOption: {
             code: string;
             name: string;
@@ -729,6 +753,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Currency"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listPublicSlugs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "product" | "category" | "collection";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSlug"][];
                 };
             };
             default: components["responses"]["Problem"];

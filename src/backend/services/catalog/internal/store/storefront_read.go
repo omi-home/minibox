@@ -41,6 +41,19 @@ func (reader *Reader) RedirectSlugs(ctx context.Context, kind, slug string, loca
 	return slugs, nil
 }
 
+// PublicSlugs cài query.StorefrontReader: slug hiện hành mọi locale của đối tượng công khai loại kind.
+func (reader *Reader) PublicSlugs(ctx context.Context, kind string) ([]query.PublicSlug, error) {
+	rows, err := reader.queries.ListPublicSlugs(ctx, kind)
+	if err != nil {
+		return nil, fmt.Errorf("store: đọc slug công khai: %w", err)
+	}
+	slugs := make([]query.PublicSlug, 0, len(rows))
+	for _, row := range rows {
+		slugs = append(slugs, query.PublicSlug{ID: row.ID, Locale: row.Locale, Slug: row.Slug})
+	}
+	return slugs, nil
+}
+
 // Search cài query.StorefrontReader bằng một câu SQL (lọc, sắp xếp, facet) trên search_document.
 func (reader *Reader) Search(ctx context.Context, criteria query.SearchCriteria) (query.SearchResult, error) {
 	row, err := reader.queries.SearchCatalog(ctx, db.SearchCatalogParams{RowLimit: criteria.Limit, Text: criteria.Text, Locale: criteria.Locale,

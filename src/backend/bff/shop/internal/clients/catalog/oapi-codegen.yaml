@@ -5,4 +5,4 @@ generate:
   models: true
   client: true
 output-options:
-  include-operation-ids: [getCategoryTree, getCollections, searchCatalog, searchCatalogFacets, resolveSlugRedirect, getPublicProduct, getPublicProductSafety, getVariantSupply]
+  include-operation-ids: [getCategoryTree, getCollections, searchCatalog, searchCatalogFacets, resolveSlugRedirect, listPublicSlugs, getPublicProduct, getPublicProductSafety, getVariantSupply]

@@ -192,6 +192,8 @@ type StorefrontReader interface {
 	// RedirectSlugs trả slug hiện hành (thuộc locales) của đối tượng công khai loại kind đổi khỏi slug gần nhất; rỗng nếu slug
 	// đang là slug hiện hành của đối tượng công khai cùng loại, không có trong lịch sử, hoặc đối tượng không công khai.
 	RedirectSlugs(ctx context.Context, kind, slug string, locales []string) ([]LocaleSlug, error)
+	// PublicSlugs trả slug hiện hành ở mọi locale có bản dịch của đối tượng công khai loại kind, sắp theo id rồi locale.
+	PublicSlugs(ctx context.Context, kind string) ([]PublicSlug, error)
 	// Search tìm trên search_document (đã kiểm và chuẩn hoá criteria).
 	Search(ctx context.Context, criteria SearchCriteria) (SearchResult, error)
 }
@@ -376,6 +378,22 @@ func (handler *Storefront) ResolveSlugRedirect(ctx context.Context, kind, slug, 
 		return LocaleSlug{}, notFound
 	}
 	return best, nil
+}
+
+// PublicSlug là slug hiện hành của đối tượng công khai ID ở một locale.
+type PublicSlug struct {
+	ID     string
+	Locale string
+	Slug   string
+}
+
+// PublicSlugs trả slug hiện hành ở mọi locale có bản dịch của mọi đối tượng công khai loại kind (sản phẩm published, danh mục và
+// taxon chưa xóa) cho sitemap và hreflang của shop. Lỗi: domain.ErrValidationFailed (loại lạ).
+func (handler *Storefront) PublicSlugs(ctx context.Context, kind string) ([]PublicSlug, error) {
+	if !slices.Contains([]string{SlugKindProduct, SlugKindCategory, SlugKindCollection, SlugKindTag}, kind) {
+		return nil, domain.ErrValidationFailed
+	}
+	return handler.reader.PublicSlugs(ctx, kind)
 }
 
 // pickOne chọn phần tử có locale đứng trước nhất trong chain; ok = false nếu không phần tử nào thuộc chain.

@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   queries: [] as SearchQuery[],
   redirects: {} as Record<string, string>,
   fetched: [] as string[],
+  slugs: {} as Record<string, { id: string; locale: string; slug: string }[]>,
 }));
 
 vi.mock("@/lib/bff", () => ({
@@ -18,6 +19,7 @@ vi.mock("@/lib/bff", () => ({
     return state.results;
   },
   slugRedirect: async (kind: string, slug: string) => state.redirects[`${kind}/${slug}`] ?? null,
+  publicSlugs: async (kind: string) => state.slugs[kind] ?? [],
 }));
 
 vi.mock("@/lib/i18n", async () => {
@@ -64,6 +66,7 @@ afterEach(() => {
   state.queries = [];
   state.fetched = [];
   state.redirects = {};
+  state.slugs = {};
   window.history.replaceState(null, "", "/");
 });
 
@@ -115,6 +118,35 @@ test("ac250_1 metadata: tiêu đề theo taxon, canonical tự trỏ; bản dị
   const fallback = await taxonMetadata({ locale: "en", section: "categories", slug: "do-choi" });
   expect(fallback.robots).toEqual({ index: false, follow: true });
   expect(fallback.alternates?.canonical).toBe("http://localhost:3000/en/categories/do-choi");
+  expect(fallback.alternates?.languages).toEqual({}); // chưa có bản dịch nào trong danh sách công khai
+});
+
+test("ac250_1 hreflang hai chiều theo bản dịch đã xuất bản + x-default; fallback noindex không tự nhận bản en; JSON-LD BreadcrumbList", async () => {
+  state.slugs.category = [
+    { id: "toys", locale: "en", slug: "toys" },
+    { id: "toys", locale: "vi", slug: "do-choi" },
+    { id: "toys", locale: "ja", slug: "omocha" }, // locale đã tắt: bỏ
+  ];
+  const languages = { vi: "http://localhost:3000/danh-muc/do-choi", en: "http://localhost:3000/en/categories/toys", "x-default": "http://localhost:3000/danh-muc/do-choi" };
+  const vi = await taxonMetadata({ locale: "vi", section: "danh-muc", slug: "do-choi" });
+  expect(vi.alternates?.languages).toEqual(languages);
+  expect(vi.openGraph).toMatchObject({ locale: "vi", alternateLocale: ["en"] });
+  state.storefront!.categories[0] = { ...state.storefront!.categories[0], locale: "en", name: "Toys", slug: "toys" };
+  const en = await taxonMetadata({ locale: "en", section: "categories", slug: "toys" });
+  expect(en.alternates).toEqual({ canonical: "http://localhost:3000/en/categories/toys", languages });
+  expect(en.robots).toBeUndefined();
+
+  const { container } = render(await TaxonPage({ locale: "en", section: "categories", slug: "toys" }));
+  const breadcrumb = JSON.parse(container.querySelector('script[type="application/ld+json"]')!.textContent!);
+  expect(breadcrumb).toMatchObject({ "@type": "BreadcrumbList" });
+  expect(breadcrumb.itemListElement.at(-1)).toEqual({ "@type": "ListItem", position: 2, name: "Toys", item: "http://localhost:3000/en/categories/toys" });
+
+  // Bản en chưa có: trang /en hiện bản vi (fallback) → noindex, hreflang chỉ trỏ bản vi.
+  state.slugs.category = [{ id: "toys", locale: "vi", slug: "do-choi" }];
+  state.storefront!.categories[0] = { ...state.storefront!.categories[0], locale: "vi", name: "Đồ chơi", slug: "do-choi" };
+  const fallback = await taxonMetadata({ locale: "en", section: "categories", slug: "do-choi" });
+  expect(fallback.robots).toEqual({ index: false, follow: true });
+  expect(fallback.alternates?.languages).toEqual({ vi: languages.vi, "x-default": languages.vi });
 });
 
 test("ac250_1 đổi bộ lọc: gọi /api/search với điều kiện của trang + bộ lọc, ghi bộ lọc vào URL, lưới đổi theo; bộ lọc trong URL áp dụng khi mở trang", async () => {

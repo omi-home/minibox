@@ -1,5 +1,5 @@
 // Stub route công khai của service catalog cho e2e (contracts/openapi/catalog.yaml: GET /categories, /collections, /search,
-// /search/facets, /slug-redirects/{kind}/{slug}, /products/{slug}, /products/{id}/safety, /variants/{id}/supply) và GET /media của
+// /search/facets, /slug-redirects/{kind}/{slug}, /slugs/{kind}, /products/{slug}, /products/{id}/safety, /variants/{id}/supply) và GET /media của
 // content mà bff-shop gọi để dựng điều hướng, trang chủ, trang danh mục/bộ sưu tập và trang sản phẩm. Dữ liệu
 // cố định, tên theo locale yêu cầu (thiếu bản dịch thì trả bản vi như catalog). Tìm kiếm lọc như catalog: danh mục gồm danh mục con,
 // bộ sưu tập theo taxonId, giá, cờ cung cấp, sắp xếp theo giá.
@@ -44,6 +44,14 @@ const rexVariants = [
   id: id(31 + index), sku: `REX-${size}-${color}`.toUpperCase(), price, hasFile: true, label,
   options: [{ code: "size", value: size }, { code: "color", value: color }],
 }));
+// Slug công khai theo locale (sitemap, hreflang): danh mục/bộ sưu tập có cả bản en (stub trả cùng slug), đèn ngủ có bản en,
+// T-Rex chỉ có bản vi (trang /en hiện fallback).
+const both = (n, slug) => ["vi", "en"].map((locale) => ({ id: id(n), locale, slug }));
+const publicSlugs = {
+  category: [...both(1, "do-choi-khop-noi"), ...both(2, "khung-long"), ...both(3, "trang-tri-ban")],
+  collection: both(4, "qua-mua-dong"),
+  product: [{ id: id(11), locale: "vi", slug: "khung-long-t-rex" }, { id: id(13), locale: "en", slug: "ceramic-night-lamp" }, { id: id(13), locale: "vi", slug: "den-ngu-gom" }],
+};
 const subtree = { [toys]: [toys, dino], [dino]: [dino], [decor]: [decor] };
 
 const search = (params) => {
@@ -127,6 +135,7 @@ http
       const variant = [...lampVariants, ...rexVariants].find((item) => item.id === url.pathname.split("/")[2]);
       if (variant) body = { supplyMethod: "stock_then_make", available: 1, fromStock: 1, toMake: 0, unavailable: 0, labels: [variant.label] };
     } else if (url.pathname === "/media") body = [];
+    else if (url.pathname.startsWith("/slugs/")) body = publicSlugs[url.pathname.slice("/slugs/".length)];
     res.writeHead(body ? 200 : 404, { "content-type": "application/json" });
     res.end(JSON.stringify(body ?? { status: 404, title: "not_found", type: "about:blank" }));
   })

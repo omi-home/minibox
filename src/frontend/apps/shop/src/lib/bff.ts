@@ -125,6 +125,21 @@ export async function slugRedirect(kind: "product" | "category" | "collection", 
   return response?.data?.slug ?? null;
 }
 
+/** Slug hiện hành của một đối tượng công khai ở một locale có bản dịch (`GET /api/slugs/{kind}`). */
+export type PublicSlug = BffShopComponents["schemas"]["PublicSlug"];
+
+/**
+ * Slug hiện hành ở mọi locale có bản dịch của mọi đối tượng công khai cùng loại, cho sitemap và hreflang (dữ liệu công khai, xem
+ * {@link publicBff}). Cùng một lần gọi trong một lần render (React `cache`).
+ *
+ * @param kind - Loại đối tượng.
+ * @returns Danh sách slug; BFF lỗi thì `null`.
+ */
+export const publicSlugs = cache(
+  async (kind: "product" | "category" | "collection"): Promise<PublicSlug[] | null> =>
+    (await publicBff().GET("/api/slugs/{kind}", { params: { path: { kind } } }).catch(() => undefined))?.data ?? null,
+);
+
 /** Trang sản phẩm của bff-shop `GET /api/products/{slug}`. */
 export type ProductPage = BffShopComponents["schemas"]["ProductPage"];
 

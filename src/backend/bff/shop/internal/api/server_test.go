@@ -704,6 +704,21 @@ func Test_ac250_1_slug_cu_tra_slug_hien_hanh_khong_co_thi_404(t *testing.T) {
 	}
 }
 
+func Test_ac250_1_slug_cong_khai_moi_locale_cho_sitemap(t *testing.T) {
+	harness := newHarness(t, api.OAuthConfig{})
+	const productID = "0190f5a0-0000-7000-8000-000000000001"
+	harness.upstream.on("GET /slugs/product", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, []map[string]any{{"id": productID, "locale": "en", "slug": "night-lamp"}, {"id": productID, "locale": "vi", "slug": "den-ngu"}})
+	})
+	slugs := decode[[]map[string]any](t, harness.do(t, call{method: http.MethodGet, path: "/api/slugs/product"}))
+	if len(slugs) != 2 || slugs[0]["id"] != productID || slugs[0]["locale"] != "en" || slugs[1]["slug"] != "den-ngu" {
+		t.Fatalf("slug công khai %v", slugs)
+	}
+	if recorder := harness.do(t, call{method: http.MethodGet, path: "/api/slugs/tag"}); recorder.Code != http.StatusBadRequest {
+		t.Fatalf("loại sai: %d", recorder.Code)
+	}
+}
+
 func Test_ac250_2_trang_san_pham_gom_chi_tiet_bien_the_nhan_cung_cap_anh_va_canh_bao(t *testing.T) {
 	harness := newHarness(t, api.OAuthConfig{})
 	const (

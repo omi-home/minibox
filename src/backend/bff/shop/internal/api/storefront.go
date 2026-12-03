@@ -123,6 +123,22 @@ func (server *Server) ResolveSlugRedirect(ctx context.Context, request gen.Resol
 	return gen.ResolveSlugRedirect200JSONResponse{Locale: current.JSON200.Locale, Slug: current.JSON200.Slug}, nil
 }
 
+// ListPublicSlugs cài GET /api/slugs/{kind}: slug hiện hành mọi locale của đối tượng công khai loại kind từ catalog.
+func (server *Server) ListPublicSlugs(ctx context.Context, request gen.ListPublicSlugsRequestObject) (gen.ListPublicSlugsResponseObject, error) {
+	slugs, err := server.catalog.ListPublicSlugsWithResponse(ctx, catalog.ListPublicSlugsParamsKind(request.Kind))
+	if err != nil {
+		return nil, fmt.Errorf("%w: gọi catalog: %w", ErrServiceUnavailable, err)
+	}
+	if slugs.JSON200 == nil {
+		return nil, catalogError(slugs.StatusCode(), slugs.ApplicationproblemJSONDefault)
+	}
+	response := make(gen.ListPublicSlugs200JSONResponse, 0, len(*slugs.JSON200))
+	for _, slug := range *slugs.JSON200 {
+		response = append(response, gen.PublicSlug{Id: slug.Id, Locale: slug.Locale, Slug: slug.Slug})
+	}
+	return response, nil
+}
+
 // catalogError đổi lỗi catalog (mã + ProblemDetails, có thể nil) thành lỗi của BFF cùng mã (xem upstreamError).
 func catalogError(status int, problem *catalog.Problem) error {
 	if problem == nil {
