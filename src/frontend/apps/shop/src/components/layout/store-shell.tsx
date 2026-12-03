@@ -1,10 +1,11 @@
 import { CubeIcon, HouseIcon, SquaresFourIcon, UserIcon } from "@phosphor-icons/react/ssr";
-import { Logo, ShopShell } from "@minibox/ui";
+import { Logo } from "@minibox/ui";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { currentSession, currentStorefront } from "@/lib/bff";
 import { getTranslator, locales as enabledLocales } from "@/lib/i18n";
 import { localePath } from "@/lib/seo";
+import { ShopFrame } from "./shop-frame";
 
 /** Mục điều hướng chính của shop; `account` đổi đích theo phiên. */
 export type StoreSection = "home" | "categories" | "collections" | "account";
@@ -75,15 +76,14 @@ export const StoreShell = async ({ locale, current, children }: { locale: string
     </div>
   );
   return (
-    <ShopShell
+    <ShopFrame
       nav={nav}
-      link={Link}
       homeHref={path("/")}
       cartHref={path("/gio-hang")}
-      labels={{ skip: t("shell.skip"), navigation: t("shell.navigation"), home: t("shell.home"), cart: (count) => t("shell.cart", { count }) }}
+      labels={{ skip: t("shell.skip"), navigation: t("shell.navigation"), home: t("shell.home"), cart: t("shell.cart") }}
       footer={footer}
     >
       {children}
-    </ShopShell>
+    </ShopFrame>
   );
 };
